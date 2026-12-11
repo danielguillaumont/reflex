@@ -1,14 +1,17 @@
+import sys
 from importlib.metadata import version
+from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
 
-from reflex_responder import __version__
-from reflex_responder.cli import NOT_BUILT, app
+from reflex_responder import __version__, cli
+from reflex_responder.cli import EXIT_ERROR, EXIT_REFUSED, NOT_BUILT, app
+from tests import fakes
 
 runner = CliRunner()
 
-COMMANDS = ["explain", "replay", "doctor", "verify"]
+STUBS = ["replay", "doctor", "verify"]
 
 
 def test_version_matches_installed_package() -> None:
@@ -21,12 +24,70 @@ def test_version_matches_installed_package() -> None:
 def test_help_lists_every_command() -> None:
     result = runner.invoke(app, ["--help"])
     assert result.exit_code == 0
-    for command in COMMANDS:
+    for command in ["explain", *STUBS]:
         assert command in result.output
 
 
-@pytest.mark.parametrize("command", COMMANDS)
+@pytest.mark.parametrize("command", STUBS)
 def test_unbuilt_commands_fail_loudly(command: str) -> None:
     result = runner.invoke(app, [command])
     assert result.exit_code == NOT_BUILT
     assert "Not built yet" in result.output
+
+
+@pytest.mark.parametrize(
+    "make", [fakes.github_classic, fakes.github_fine_grained, fakes.entra_secret]
+)
+def test_explain_from_stdin_never_prints_the_secret(make: object) -> None:
+    assert callable(make)
+    secret: str = make()
+    result = runner.invoke(app, ["explain", "--stdin"], input=secret + "\n")
+    assert secret not in result.output
+    assert f"{secret[:4]}…{secret[-4:]}" in result.output
+    assert result.exit_code == NOT_BUILT
+
+
+def test_explain_from_file(tmp_path: Path) -> None:
+    secret = fakes.github_classic()
+    path = tmp_path / "leak.txt"
+    path.write_text(f"token: {secret}\n", encoding="utf-8")
+    result = runner.invoke(app, ["explain", "--from-file", str(path)])
+    assert "GitHub classic personal access token" in result.output
+    assert secret not in result.output
+
+
+def test_explain_aws_key_id_without_secret() -> None:
+    key_id = fakes.aws_key_id()
+    result = runner.invoke(app, ["explain", "--aws-key-id", key_id])
+    assert "AWS access key" in result.output
+    assert result.exit_code == NOT_BUILT
+
+
+def test_explain_needs_exactly_one_source() -> None:
+    assert runner.invoke(app, ["explain"]).exit_code == 2
+    assert runner.invoke(app, ["explain", "--stdin", "--aws-key-id", "x"]).exit_code == 2
+
+
+def test_explain_rejects_unknown_input_without_echoing_it() -> None:
+    result = runner.invoke(app, ["explain", "--stdin"], input="my-private-notes\n")
+    assert result.exit_code == EXIT_ERROR
+    assert "my-private-notes" not in result.output
+
+
+def test_explain_reports_out_of_scope_kinds() -> None:
+    result = runner.invoke(app, ["explain", "--stdin"], input=fakes.github_oauth())
+    assert result.exit_code == EXIT_ERROR
+    assert "isn't supported" in result.output
+
+
+def test_run_refuses_a_secret_in_argv(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    secret = fakes.github_classic()
+    monkeypatch.setattr(sys, "argv", ["reflex", "explain", secret])
+    with pytest.raises(SystemExit) as exc:
+        cli.run()
+    assert exc.value.code == EXIT_REFUSED
+    err = capsys.readouterr().err
+    assert "shell history" in err
+    assert secret not in err

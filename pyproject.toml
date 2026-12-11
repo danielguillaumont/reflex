@@ -17,7 +17,7 @@ dependencies = [
 ]
 
 [project.scripts]
-reflex = "reflex_responder.cli:app"
+reflex = "reflex_responder.cli:run"
 
 [build-system]
 requires = ["hatchling"]
@@ -35,7 +35,9 @@ extend-exclude = ["*.md"]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "N", "S", "PT", "TID", "C4", "PTH"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]
+"tests/**" = ["S101", "S311"]
+# Enum values like "github_oauth_token" are kind names, not passwords.
+"src/reflex_responder/intake.py" = ["S105"]
 
 [tool.mypy]
 python_version = "3.12"
