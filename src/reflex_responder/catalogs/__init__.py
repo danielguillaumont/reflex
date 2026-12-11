@@ -59,3 +59,20 @@ def entra() -> EntraCatalog:
         children_audit={k.lower(): v for k, v in raw["children_audit"].items()},
         children_azure={k.lower(): v for k, v in raw["children_azure"].items()},
     )
+
+
+@dataclass(frozen=True)
+class GitHubCatalog:
+    scopes: dict[str, CatalogEntry]
+    fine_grained: dict[str, CatalogEntry]
+    children: dict[str, str]
+
+
+@cache
+def github() -> GitHubCatalog:
+    raw = yaml.safe_load(files(__package__).joinpath("github.yaml").read_text("utf-8"))
+    return GitHubCatalog(
+        scopes=_entries(raw["scopes"]),
+        fine_grained=_entries(raw["fine_grained"]),
+        children={k.lower(): v for k, v in raw["children"].items()},
+    )

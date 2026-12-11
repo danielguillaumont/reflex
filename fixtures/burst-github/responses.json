@@ -1,0 +1,231 @@
+[
+  {
+    "provider": "github",
+    "account": "reflex-lab",
+    "region": null,
+    "service": "api.github.com",
+    "op": "GET",
+    "params": {
+      "url": "https://api.github.com/orgs/reflex-lab/audit-log",
+      "params": {
+        "phrase": "hashed_token:\"ignMBCgzQg1hJydeC8ye/oWEbBmxls8CxOn281TaVj8=\" created:>=2026-09-12",
+        "include": "all",
+        "per_page": "100"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "link": "<https://api.github.com/orgs/reflex-lab/audit-log?phrase=hashed_token&after=cursor-2&per_page=100>; rel=\"next\""
+      },
+      "body": [
+        {
+          "@timestamp": 1796985540000,
+          "_document_id": "doc-0030",
+          "action": "repo.access",
+          "actor": "dana-dev",
+          "actor_ip": "192.0.2.10",
+          "user_agent": "reflex/0.1.0.dev0 case/RFX-20261211-0b0b",
+          "org": "reflex-lab",
+          "hashed_token": "ignMBCgzQg1hJydeC8ye/oWEbBmxls8CxOn281TaVj8=",
+          "token_id": "987654",
+          "programmatic_access_type": "Personal access token (classic)",
+          "repo": "reflex-lab/app"
+        },
+        {
+          "@timestamp": 1796983515000,
+          "_document_id": "doc-0013",
+          "action": "public_key.create",
+          "actor": "dana-dev",
+          "actor_ip": "203.0.113.99",
+          "user_agent": "python-httpx/0.28.1 agent/autopilot",
+          "org": "reflex-lab",
+          "hashed_token": "ignMBCgzQg1hJydeC8ye/oWEbBmxls8CxOn281TaVj8=",
+          "token_id": "987654",
+          "programmatic_access_type": "Personal access token (classic)",
+          "repo": "reflex-lab/infra",
+          "fingerprint": "SHA256:fakeDeployKeyFingerprint0000000000000000000"
+        },
+        {
+          "@timestamp": 1796983509000,
+          "_document_id": "doc-0012",
+          "action": "hook.create",
+          "actor": "dana-dev",
+          "actor_ip": "203.0.113.99",
+          "user_agent": "python-httpx/0.28.1 agent/autopilot",
+          "org": "reflex-lab",
+          "hashed_token": "ignMBCgzQg1hJydeC8ye/oWEbBmxls8CxOn281TaVj8=",
+          "token_id": "987654",
+          "programmatic_access_type": "Personal access token (classic)",
+          "repo": "reflex-lab/infra",
+          "hook_id": "77"
+        },
+        {
+          "@timestamp": 1796983502000,
+          "_document_id": "doc-0011",
+          "action": "repo.download_zip",
+          "actor": "dana-dev",
+          "actor_ip": "203.0.113.99",
+          "user_agent": "python-httpx/0.28.1 agent/autopilot",
+          "org": "reflex-lab",
+          "hashed_token": "ignMBCgzQg1hJydeC8ye/oWEbBmxls8CxOn281TaVj8=",
+          "token_id": "987654",
+          "programmatic_access_type": "Personal access token (classic)",
+          "repo": "reflex-lab/infra"
+        },
+        {
+          "@timestamp": 1796983500000,
+          "_document_id": "doc-0010",
+          "action": "repo.download_zip",
+          "actor": "dana-dev",
+          "actor_ip": "203.0.113.99",
+          "user_agent": "python-httpx/0.28.1 agent/autopilot",
+          "org": "reflex-lab",
+          "hashed_token": "ignMBCgzQg1hJydeC8ye/oWEbBmxls8CxOn281TaVj8=",
+          "token_id": "987654",
+          "programmatic_access_type": "Personal access token (classic)",
+          "repo": "reflex-lab/app"
+        }
+      ]
+    },
+    "error": null
+  },
+  {
+    "provider": "github",
+    "account": "reflex-lab",
+    "region": null,
+    "service": "api.github.com",
+    "op": "GET",
+    "params": {
+      "url": "https://api.github.com/orgs/reflex-lab/audit-log?phrase=hashed_token&after=cursor-2&per_page=100",
+      "params": {},
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {},
+      "body": [
+        {
+          "@timestamp": 1796886000000,
+          "_document_id": "doc-0001",
+          "action": "pull_request.create",
+          "actor": "dana-dev",
+          "actor_ip": "198.51.100.40",
+          "user_agent": "octokit-rest.js/21.0.0 ci/github-actions",
+          "org": "reflex-lab",
+          "hashed_token": "ignMBCgzQg1hJydeC8ye/oWEbBmxls8CxOn281TaVj8=",
+          "token_id": "987654",
+          "programmatic_access_type": "Personal access token (classic)",
+          "repo": "reflex-lab/app"
+        },
+        {
+          "@timestamp": 1796799600000,
+          "_document_id": "doc-0002",
+          "action": "pull_request.create",
+          "actor": "dana-dev",
+          "actor_ip": "198.51.100.40",
+          "user_agent": "octokit-rest.js/21.0.0 ci/github-actions",
+          "org": "reflex-lab",
+          "hashed_token": "ignMBCgzQg1hJydeC8ye/oWEbBmxls8CxOn281TaVj8=",
+          "token_id": "987654",
+          "programmatic_access_type": "Personal access token (classic)",
+          "repo": "reflex-lab/app"
+        },
+        {
+          "@timestamp": 1796713200000,
+          "_document_id": "doc-0003",
+          "action": "pull_request.create",
+          "actor": "dana-dev",
+          "actor_ip": "198.51.100.40",
+          "user_agent": "octokit-rest.js/21.0.0 ci/github-actions",
+          "org": "reflex-lab",
+          "hashed_token": "ignMBCgzQg1hJydeC8ye/oWEbBmxls8CxOn281TaVj8=",
+          "token_id": "987654",
+          "programmatic_access_type": "Personal access token (classic)",
+          "repo": "reflex-lab/app"
+        },
+        {
+          "@timestamp": 1796626800000,
+          "_document_id": "doc-0004",
+          "action": "pull_request.create",
+          "actor": "dana-dev",
+          "actor_ip": "198.51.100.40",
+          "user_agent": "octokit-rest.js/21.0.0 ci/github-actions",
+          "org": "reflex-lab",
+          "hashed_token": "ignMBCgzQg1hJydeC8ye/oWEbBmxls8CxOn281TaVj8=",
+          "token_id": "987654",
+          "programmatic_access_type": "Personal access token (classic)",
+          "repo": "reflex-lab/app"
+        }
+      ]
+    },
+    "error": null
+  },
+  {
+    "provider": "github-probe",
+    "account": "reflex-lab",
+    "region": null,
+    "service": "api.github.com",
+    "op": "GET",
+    "params": {
+      "url": "https://api.github.com/user",
+      "params": {},
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "x-oauth-scopes": "repo, workflow, read:org",
+        "github-authentication-token-expiration": "2027-03-01 00:00:00 UTC"
+      },
+      "body": {
+        "login": "dana-dev",
+        "id": 1001
+      }
+    },
+    "error": null
+  },
+  {
+    "provider": "github",
+    "account": "reflex-lab",
+    "region": null,
+    "service": "api.github.com",
+    "op": "GET",
+    "params": {
+      "url": "https://api.github.com/orgs/reflex-lab/memberships/dana-dev",
+      "params": {},
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {},
+      "body": {
+        "role": "member",
+        "state": "active"
+      }
+    },
+    "error": null
+  },
+  {
+    "provider": "github",
+    "account": "reflex-lab",
+    "region": null,
+    "service": "api.github.com",
+    "op": "GET",
+    "params": {
+      "url": "https://api.github.com/orgs/reflex-lab/personal-access-tokens",
+      "params": {
+        "owner[]": "dana-dev",
+        "per_page": "100"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {},
+      "body": []
+    },
+    "error": null
+  }
+]

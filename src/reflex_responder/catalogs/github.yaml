@@ -1,0 +1,52 @@
+# GitHub catalog. TODO(verify): confirm names against a lab org and fill `verified`.
+sources:
+  scopes: https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps
+  fine_grained: https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens
+  audit_events: https://docs.github.com/en/enterprise-cloud@latest/admin/monitoring-activity-in-your-enterprise/reviewing-audit-logs-for-your-enterprise/audit-log-events-for-your-enterprise
+verified: null
+
+# Classic PAT scopes.
+scopes:
+  - {name: "repo", tier0: true, why: "read and write every repository the owner can"}
+  - {name: "workflow", tier0: true, why: "change GitHub Actions workflows, the classic route to CI secrets"}
+  - {name: "admin:org", tier0: true, why: "manage the organization, its members and settings"}
+  - {name: "write:org", tier0: true, why: "change org membership and teams"}
+  - {name: "admin:repo_hook", tier0: true, why: "add webhooks that receive every event"}
+  - {name: "admin:org_hook", tier0: true, why: "add org webhooks"}
+  - {name: "write:packages", tier0: true, why: "publish packages (supply chain)"}
+  - {name: "delete_repo", tier0: true, why: "delete repositories"}
+  - {name: "admin:public_key", tier0: true, why: "add SSH keys to the account (persistence)"}
+  - {name: "admin:enterprise", tier0: true, why: "manage the enterprise"}
+  - {name: "codespace", tier0: true, why: "run code with the owner's access"}
+  - {name: "read:org", tier0: false, why: "read org membership"}
+  - {name: "gist", tier0: false, why: "create gists"}
+
+# Fine-grained permissions at write level or higher; read levels are never tier0 here.
+fine_grained:
+  - {name: "actions", tier0: true, why: "run and change workflows"}
+  - {name: "workflows", tier0: true, why: "change workflow files, the route to CI secrets"}
+  - {name: "secrets", tier0: true, why: "change Actions secrets"}
+  - {name: "administration", tier0: true, why: "change repository settings, collaborators and deploy keys"}
+  - {name: "contents", tier0: true, why: "push code"}
+  - {name: "members", tier0: true, why: "change org membership"}
+  - {name: "organization_administration", tier0: true, why: "change org settings"}
+  - {name: "organization_hooks", tier0: true, why: "add org webhooks"}
+  - {name: "repository_hooks", tier0: true, why: "add repository webhooks"}
+  - {name: "packages", tier0: true, why: "publish packages"}
+  - {name: "environments", tier0: true, why: "change deployment environments and their secrets"}
+
+# Audit log action -> child kind. TODO(verify) exact action names in a lab org.
+children:
+  "public_key.create": ssh_key
+  "deploy_key.create": deploy_key
+  "repo.add_member": collaborator
+  "org.add_member": org_member
+  "org.invite_member": org_invitation
+  "org.add_outside_collaborator": outside_collaborator
+  "hook.create": webhook
+  "integration_installation.create": app_installation
+  "oauth_authorization.create": oauth_authorization
+  "personal_access_token.request_created": token_request
+  "repository_secret.create": actions_secret
+  "org_secret.create": actions_secret
+  "workflows.created_workflow_run": workflow_run

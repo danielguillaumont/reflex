@@ -7,6 +7,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- M7: GitHub personal access tokens. Identify and Trace from the org audit log searched by
+  `hashed_token` (no token needed); an opt-in `--probe` asks GitHub for the owner, classic
+  scopes and expiry. Reach from scopes, the owner's org role and the org's fine-grained token
+  list. Children from a catalog of audit actions. Git events are always shown as a gap; no
+  Enterprise Cloud means Trace is Unknown. Synthetic fixture `fixtures/burst-github`.
+
 - M6: Entra ID client secrets. Identify the app from the secret's 3-character hint (never
   guessing when several match), its service principal, owners and the secret's dates. Reach:
   app roles resolved by name at runtime, directory roles and eligibility, Azure RBAC and Key

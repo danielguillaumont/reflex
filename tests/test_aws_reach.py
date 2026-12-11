@@ -25,7 +25,7 @@ def _guarded_client(service: str) -> Any:
         service,
         region_name="us-east-1",
         aws_access_key_id="test",
-        aws_secret_access_key="test",  # noqa: S106 - never valid, never sent
+        aws_secret_access_key="test",
         endpoint_url="http://127.0.0.1:9",
         config=Config(retries={"max_attempts": 1}, connect_timeout=1, read_timeout=1),
     )

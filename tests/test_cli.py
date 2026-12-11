@@ -44,8 +44,8 @@ def test_explain_from_stdin_never_prints_the_secret(make: object) -> None:
     result = runner.invoke(app, ["explain", "--stdin"], input=secret + "\n")
     assert secret not in result.output
     assert f"{secret[:4]}…{secret[-4:]}" in result.output
-    # Entra needs --entra-tenant (usage error); GitHub arrives in M7.
-    assert result.exit_code == (2 if make is fakes.entra_secret else NOT_BUILT)
+    # Entra needs --entra-tenant and GitHub needs --github-org: both are usage errors here.
+    assert result.exit_code == 2
 
 
 def test_explain_from_file(tmp_path: Path) -> None:

@@ -5,6 +5,7 @@ Recorded or synthetic API responses that `reflex replay` runs offline.
 | Fixture | Provider | Kind | What it shows |
 |---|---|---|---|
 | `burst-aws` | AWS | **synthetic** | The Burst: 27 calls in 23 seconds after a leak, a new access key, an assumed role, a user created by the new key |
+| `burst-github` | GitHub | **synthetic** | A leaked classic PAT downloads two repos, adds a webhook and a deploy key; Reflex's own probe stays out of the suspect timeline |
 | `burst-entra` | Entra ID | **synthetic** | A leaked client secret signs in from a new network, fails to grant itself a role, and adds a new secret to its own app |
 
 Each folder holds:

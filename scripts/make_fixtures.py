@@ -12,9 +12,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from tests import aws_burst, entra_burst  # noqa: E402
+from tests import aws_burst, entra_burst, github_burst  # noqa: E402
 
-FIXTURES = {"burst-aws": aws_burst.write, "burst-entra": entra_burst.write}
+FIXTURES = {
+    "burst-aws": aws_burst.write,
+    "burst-entra": entra_burst.write,
+    "burst-github": github_burst.write,
+}
 
 
 def main() -> None:

@@ -12,12 +12,13 @@ from typing import Any
 
 from reflex_responder import __version__
 from reflex_responder.findings import evaluate
-from reflex_responder.intake import CredentialKind, CredentialRef, build_ref
+from reflex_responder.intake import CredentialKind, CredentialRef, Secret, build_ref
 from reflex_responder.ledger import Ledger
 from reflex_responder.models import Case, CredentialSummary
 from reflex_responder.providers.aws import AwsProvider
 from reflex_responder.providers.base import Ctx, Provider
 from reflex_responder.providers.entra import EntraProvider
+from reflex_responder.providers.github import GitHubProvider
 from reflex_responder.sources.aws import RESPONDER_ROLE, AwsSource
 from reflex_responder.sources.base import ResponseStore
 from reflex_responder.sources.http import HttpSource
@@ -45,6 +46,17 @@ class Settings:
     entra_tenant: str | None = None
     workspace_id: str | None = None
     github_org: str | None = None
+    probe: bool = False
+
+
+def github_token() -> str:
+    """Reflex's own GitHub token (an org owner's, with read:audit_log and read:org)."""
+    import os
+
+    for var in ("REFLEX_GITHUB_TOKEN", "GITHUB_TOKEN"):
+        if os.environ.get(var):
+            return os.environ[var]
+    raise RuntimeError("Set REFLEX_GITHUB_TOKEN to an org owner token for Reflex itself.")
 
 
 def azure_tokens(tenant: str | None) -> Callable[[str], str]:
@@ -72,6 +84,7 @@ def build_provider(
     ledger: Ledger | None,
     replay: ResponseStore | None = None,
     record: ResponseStore | None = None,
+    secret: Secret | None = None,
 ) -> Provider:
     if ref.kind is CredentialKind.AWS_ACCESS_KEY:
         return AwsProvider(
@@ -95,7 +108,48 @@ def build_provider(
             token=None if replay is not None else azure_tokens(settings.entra_tenant),
         )
         return EntraProvider(src, workspace_id=settings.workspace_id)
-    raise NotBuilt(f"{ref.label} arrives in M7.")
+    if ref.kind in {CredentialKind.GITHUB_CLASSIC_PAT, CredentialKind.GITHUB_FINE_GRAINED_PAT}:
+        if not settings.github_org:
+            raise ValueError("GitHub tokens need --github-org.")
+        live = replay is None
+        org_token: Callable[[str], str] | None = None
+        if live:
+            responder = github_token()
+
+            def org_token(_host: str) -> str:
+                return responder
+
+        org_src = HttpSource(
+            "github",
+            case_id,
+            ledger=ledger,
+            replay=replay,
+            record=record,
+            account=settings.github_org,
+            token=org_token,
+        )
+        probe_src = None
+        if settings.probe:
+            if live and secret is None:
+                raise ValueError("--probe needs the token itself (from --stdin or --from-file).")
+            probe_token: Callable[[str], str] | None = None
+            if live and secret is not None:
+                leaked = secret
+
+                def probe_token(_host: str) -> str:
+                    return leaked.reveal()
+
+            probe_src = HttpSource(
+                "github-probe",
+                case_id,
+                ledger=ledger,
+                replay=replay,
+                record=record,
+                account=settings.github_org,
+                token=probe_token,
+            )
+        return GitHubProvider(org_src, settings.github_org, probe_src)
+    raise NotBuilt(f"{ref.label} isn't supported in v0.1.")
 
 
 def run_explain(
@@ -195,6 +249,7 @@ class Fixture:
             entra_tenant=m.get("tenant"),
             workspace_id=m.get("workspace_id"),
             github_org=m.get("github_org"),
+            probe=bool(m.get("probe", False)),
         )
 
     @property

@@ -1,0 +1,8 @@
+# Default gitleaks rules plus one narrow exception.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "GitHub audit-log hashed_token values are SHA-256 digests of a token, not secrets"
+regexTarget = "line"
+regexes = ['''hashed_token["']?\s*[:=]''']

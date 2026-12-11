@@ -42,8 +42,8 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "N", "S", "PT", "TID", "C
 ignore = ["N818"]  # exception names read better without an Error suffix here
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S311"]
-"tests/entra_burst.py" = ["S101", "S311", "RUF001"]  # Microsoft activity names use an en dash
+"tests/**" = ["S101", "S105", "S106", "S311"]  # fake credentials built at runtime
+"tests/entra_burst.py" = ["S101", "S105", "S106", "S311", "RUF001"]  # Microsoft activity names use an en dash
 # Enum values like "github_oauth_token" are kind names, not passwords.
 "src/reflex_responder/intake.py" = ["S105"]
 

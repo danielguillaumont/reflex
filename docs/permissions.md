@@ -86,4 +86,20 @@ the sign-ins are for the whole app. A workspace with `--workspace` gives exact m
 
 ## GitHub
 
-Arrives in M7.
+Reflex's own token goes in `REFLEX_GITHUB_TOKEN` (or `GITHUB_TOKEN`). Use an **org owner's**
+token with `read:audit_log` and `read:org`. Pass the org with `--github-org`.
+
+| Call | Needs | Why |
+|---|---|---|
+| `GET /orgs/{org}/audit-log?phrase=hashed_token:"…"` | GitHub Enterprise Cloud, org owner, `read:audit_log` | Find the token's owner and everything it did, without the token |
+| `GET /orgs/{org}/memberships/{user}` | `read:org` | The owner's org role, which caps what the token can do |
+| `GET /orgs/{org}/personal-access-tokens` (and `/repositories`) | Org owner, fine-grained token policy enabled | A fine-grained token's permissions, repositories and expiry |
+| `GET /user` **with the leaked token** | `--probe` only | Owner, classic scopes (`X-OAuth-Scopes`) and expiry |
+
+The probe is opt-in because it uses the leaked token. It talks only to `api.github.com`, is
+written to the ledger, and carries Reflex's user agent, so it's kept out of the suspect
+timeline.
+
+**Limits:** without Enterprise Cloud there's no audit log API, so Trace is **Unknown** and the
+report says so; `--probe` still gives Identify and Reach. Audit log search never returns Git
+events (clone, fetch, push), so those always show as a gap.

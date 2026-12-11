@@ -142,6 +142,8 @@ def _provider(ref: CredentialRef, settings: Settings, **kwargs: Any) -> Provider
         return build_provider(ref, settings, **kwargs)
     except NotBuilt as exc:
         _not_built(str(exc))
+    except (ValueError, RuntimeError) as exc:
+        raise typer.BadParameter(str(exc)) from None
 
 
 def _finish(case: Case, out: Path, ledger: Ledger) -> None:
@@ -188,6 +190,16 @@ def explain(
         str | None,
         typer.Option("--workspace", help="Log Analytics workspace ID with Entra sign-in logs."),
     ] = None,
+    github_org: Annotated[
+        str | None, typer.Option("--github-org", help="GitHub organization to search.")
+    ] = None,
+    probe: Annotated[
+        bool,
+        typer.Option(
+            "--probe",
+            help="GitHub: call GET /user with the leaked token to learn its owner and scopes.",
+        ),
+    ] = False,
     record: Annotated[
         Path | None,
         typer.Option("--record", help="Also save raw responses here as a replay fixture."),
@@ -212,10 +224,14 @@ def explain(
         aws_role_name=aws_role_name,
         entra_tenant=entra_tenant,
         workspace_id=workspace,
+        github_org=github_org,
+        probe=probe,
     )
     if ref.kind is CredentialKind.ENTRA_CLIENT_SECRET and not entra_tenant:
         raise typer.BadParameter("Entra secrets need --entra-tenant.")
-    provider = _provider(ref, settings, case_id=case_id, ledger=ledger, record=store)
+    provider = _provider(
+        ref, settings, case_id=case_id, ledger=ledger, record=store, secret=intake.secret
+    )
     ctx = make_ctx(case_id, now=None, since=window, leaked_at=leaked)
     secrets_ = [intake.secret] if intake.secret else []
     with redaction(secrets_):
