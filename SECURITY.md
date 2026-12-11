@@ -1,0 +1,25 @@
+# Security policy
+
+## Reporting a vulnerability
+
+Please report vulnerabilities privately through GitHub's
+[private vulnerability reporting](https://github.com/danielguillaumont/reflex/security/advisories/new).
+Don't open a public issue. Expect an acknowledgement within a few days.
+
+Especially welcome:
+
+- any way Reflex could write to, change or delete something in a cloud account before v0.4;
+- any way a leaked secret passed to Reflex could end up on disk, in a log, in a report or in an
+  error message;
+- any way an attacker's activity could be hidden in, or mislabelled as, Reflex's own activity.
+
+## Design commitments
+
+- **Read-only by construction** until v0.4 (see `docs/adr/0001-read-only-by-construction.md`).
+- **Secrets stay in memory.** Only derived fingerprints are stored.
+- **Your credentials only.** Reflex is for investigating credentials that belong to your own
+  organization, using a least-privilege responder identity.
+
+## If you leaked a secret into this repository
+
+Revoke it at the provider first, then tell us. Removing it from git history doesn't make it safe.

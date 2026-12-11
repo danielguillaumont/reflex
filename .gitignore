@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+dist/
+build/
+*.egg-info/
+.coverage
+coverage.xml
+htmlcov/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Reflex case folders hold real incident data. Never commit them.
+cases/
+
+# Lab: credentials and Terraform state stay local.
+lab/**/*.tfstate
+lab/**/*.tfstate.*
+lab/**/.terraform/
+lab/**/*.tfvars
+lab/**/secrets/
+*.key
+*.pem
+.env
+.env.*
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

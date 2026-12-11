@@ -1,0 +1,595 @@
+# Reflex — Master Build Plan
+
+> **Contain in seconds. Explain in minutes. Heal for good.**
+> Reflex is an open-source responder for stolen and leaked cloud credentials. This plan covers
+> **v0.1 Explain** in full detail. Later versions are outlined in section 12.
+
+Concept and market research: https://claude.ai/artifact/FfrgZZfPrmuHejpj4vyjmX
+
+Planning baseline: 11 December 2026. This is a build specification, not evidence that any
+feature exists. Every cloud API, field name, permission and retention period marked
+**(verify)** must be checked against current vendor docs before it is coded. Mark anything
+unverified in code with `# TODO(verify):`.
+
+---
+
+## 0. Product summary
+
+| | |
+|---|---|
+| **Problem** | A secret leaks or a token is stolen. Scanners say "found it, and it's live." Then a responder spends hours or days answering four questions by hand across CloudTrail, Entra logs and the GitHub audit log. AI-driven attackers (ARTEX and similar frameworks) now go from a stolen credential to admin in minutes to hours. |
+| **v0.1 answer** | `reflex explain` takes one credential and produces a **case report** in minutes: **whose it is, what it can reach, what it did, and what it created.** Read-only, so it's safe to run on day one. |
+| **Users** | Incident responders, cloud security engineers, AppSec teams handling secret-scanning alerts, SOC analysts |
+| **Providers in v0.1** | AWS access keys, Entra ID app (client) secrets, GitHub personal access tokens |
+| **Positioning** | Starts where TruffleHog, Gitleaks and GitGuardian stop. TruffleHog Analyze answers "what can it do"; Reflex adds "what did it do," "what did it create," and an evidence-graded report. It consumes scanner output and doesn't replace scanners. |
+| **Stack** | Python 3.12 (distribution `reflex-responder`, import `reflex_responder`, see ADR-0002), uv, Typer CLI, Pydantic v2, boto3, httpx + azure-identity, Jinja2 HTML report, plain JSON/JSONL case folders, pytest, GitHub Actions |
+
+### The road to v1.0
+
+| Version | Theme | Headline | Showcase |
+|---|---|---|---|
+| **v0.1** | **Explain** | Identify, Reach, Trace, Children for 3 providers | One command turns a leaked key into a full case report |
+| v0.2 | Sense | Event intake and detectors (leak, honey touch, tempo + novelty, stolen session, LLM spend) | A lab burst raises one clear alert with reasons |
+| v0.3 | Shadow | YAML reflex policies in "would have fired" mode, benign corpus, false-positive table | Published false-positive rate with denominators |
+| v0.4 | React | Tier 1 reversible containment, undo, ratify window, never-list, caps | The key goes dark seconds into the burst |
+| v0.5 | Heal | Rotation playbooks, prove-dead, short-lived migration, revocation-debt dashboard | Old key retested and refused |
+| v1.0 | The Race | Public benchmark: emulated agentic attacker vs Reflex | Race video and write-up |
+
+**Why Explain ships first:** it is read-only, useful on its own, and everything later depends
+on it. React can't be trusted until Explain can show exactly what a credential is and did.
+
+---
+
+## 1. v0.1 goals
+
+1. **Identify.** From one credential, name the identity behind it: account or tenant, principal,
+   owner, creation date, last use, status. Where possible, **without using the leaked secret**.
+2. **Reach.** List what the identity can do, graded **Confirmed** (granted and evaluated) or
+   **Possible** (granted, but conditions or resource policies could change it). Flag Tier-0
+   powers from a reviewed catalog.
+3. **Trace.** Build one timeline of everything the credential did, from every available log
+   source, split at the leak time into **before** and **after**. Mark activity from networks and
+   user agents never seen before the leak.
+4. **Children.** Find every credential, identity, role grant or persistence the suspect
+   identity created, and trace those too (one level deep in v0.1).
+5. **Report.** One case folder per run: a one-page HTML report, Markdown, JSON, and a
+   hash-chained ledger of every API call Reflex made.
+6. **Honesty.** Every report has a **Coverage** section: which log sources were available,
+   their retention, and what Reflex could not see. Absence of evidence is never shown as
+   evidence of absence.
+7. **Proof.** A lab emulator writes a ground-truth file of every action it took. CI and the
+   live lab score Reflex's timeline against it.
+
+## 2. Non-goals for v0.1
+
+- **No writes to any cloud, ever.** No containment, no rotation, no revocation. The report
+  prints recommended commands for a human to run. Containment is v0.4.
+- No streaming or alerting (v0.2).
+- No providers beyond AWS, Entra and GitHub. No OAuth app grants, Slack, LLM keys yet.
+- No S3 or Lambda data events unless the user points Reflex at a trail or CloudTrail Lake.
+- No web UI. The static HTML report is the UI.
+- No running real offensive tools, ARTEX or otherwise. The lab emulator is a short scripted
+  replay written for this project.
+
+---
+
+## 3. Safety: read-only by construction
+
+| Rule | How it's enforced | Test |
+|---|---|---|
+| Reflex never changes anything | **AWS:** a botocore `before-call` hook rejects any operation not on `ALLOWED_AWS_OPS` before it is sent. **Graph, ARM, GitHub:** one shared `httpx` client allows `GET` only, plus `POST` to Azure Resource Graph query and Graph `$batch` with GET-only inner requests. | Unit tests call a write operation and assert it's blocked before the network |
+| The leaked secret never touches disk or logs | Secrets enter only via `--stdin` or `--from-file`, never as a CLI argument. Held in a `SecretStr`. A logging filter redacts the exact value. Only derived values are stored: type, SHA-256 fingerprint, first 4 and last 4 characters. | A test scans every output file, log line and exception text for the secret: zero hits |
+| Using the leaked secret is opt-in | Identify uses the responder's own read-only access first. Calling the provider *with* the leaked credential (`--probe`) is off by default, and every probe is recorded. | Default runs make zero calls authenticated by the leaked secret |
+| Reflex can tell its own activity apart | Every Reflex call sets a user agent `reflex/0.1 case/<case-id>` (`user_agent_extra` in botocore, a header elsewhere). Trace moves matching events to a **Responder activity** section. | Lab test: zero Reflex calls in the suspect timeline |
+| Reflex audits itself | On start, `reflex doctor` lists the responder's own permissions and warns if it holds any write permission (finding `RFX-R-007`). | Fixture with an over-privileged responder raises the finding |
+| A refused secret argument | If any argv value matches a known secret pattern, refuse and say why (it's now in shell history; treat it as leaked). | CLI test |
+
+---
+
+## 4. Architecture
+
+```
+  credential (stdin / file / key ID)
+            |
+            v
+   +------------------+
+   |  intake          |  classify type, fingerprint, never store the value
+   +------------------+
+            |
+            v
+   +------------------+      provider plugin (aws | entra | github)
+   |  provider.match  |----> identify -> reach -> trace -> children
+   +------------------+            |        |        |         |
+                                   v        v        v         v
+                         +-------------------------------------------+
+                         |  case: Identity, Grants, Events, Children |
+                         |  + ledger.jsonl (hash-chained API calls)  |
+                         +-------------------------------------------+
+                                            |
+                        +---------+---------+----------+----------+
+                        v         v         v          v          v
+                    terminal   report.html report.md case.json  findings
+```
+
+Every provider implements the same four functions. That's the whole design:
+
+```python
+class Provider(Protocol):
+    name: str
+    def matches(self, cred: CredentialRef) -> bool: ...
+    def identify(self, cred: CredentialRef, ctx: Ctx) -> Identity: ...
+    def reach(self, ident: Identity, ctx: Ctx) -> list[Grant]: ...
+    def trace(self, ident: Identity, window: Window, ctx: Ctx) -> list[Event]: ...
+    def children(self, ident: Identity, events: list[Event], ctx: Ctx) -> list[Child]: ...
+```
+
+`Ctx` carries the source mode (`live` or `replay`), the ledger, the case ID and the leak time.
+**Every API call goes through a `Source`** with a live and a replay implementation, so tests,
+CI and the demo run offline from recorded fixtures.
+
+### 4.1 Core models (Pydantic)
+
+| Model | Key fields |
+|---|---|
+| `CredentialRef` | `kind` (aws_access_key, entra_client_secret, github_classic_pat, github_fine_grained_pat), `fingerprint`, `display` (`AKIA…WXYZ`), `key_id` (AWS), `hint` (Entra, first 3 chars), `hashed_token` (GitHub), `app_id` (Entra, optional) |
+| `Identity` | `provider`, `account_or_tenant`, `principal_id`, `principal_name`, `principal_type`, `owners`, `created_at`, `last_used_at`, `status`, `credential_id` |
+| `Grant` | `action_or_permission`, `scope`, `via` (direct, group, role, assumable role), `grade` (Confirmed, Possible), `tier0` (bool), `source` |
+| `Event` | `time`, `source` (cloudtrail, entra_signin, entra_audit, azure_activity, github_audit), `action`, `target`, `result` (success, denied, error), `ip`, `user_agent`, `region`, `phase` (before_leak, after_leak), `novel_network`, `novel_agent`, `responder` (bool), `raw_ref` |
+| `Child` | `kind` (access_key, role_session, user, role, app_secret, role_assignment, ssh_key, deploy_key, webhook, …), `id`, `created_at`, `created_by_event`, `still_exists` |
+| `Coverage` | per source: `available`, `retention_days`, `window_covered`, `reason_if_missing` |
+| `Finding` | `id` (RFX-E-xxx), `severity`, `title`, `evidence` (event or grant refs) |
+
+### 4.2 Case folder
+
+```
+cases/RFX-20261211-a1b2/
+  case.json          identity, grants, children, coverage, findings
+  timeline.jsonl     one Event per line, sorted by time
+  ledger.jsonl       every API call Reflex made, hash-chained
+  report.html        self-contained, one page
+  report.md          same content for tickets and PRs
+```
+
+The ledger is the adjudicator pattern: each line holds `prev_hash`, `time`, `op`, `params_digest`,
+`response_digest`, `hash`. `reflex verify <case>` recomputes the chain.
+
+---
+
+## 5. Repo layout
+
+```
+reflex/
+  src/reflex_responder/
+    cli.py                 Typer: explain, replay, doctor, verify
+    intake.py              secret intake, classification, fingerprints, redaction filter
+    models.py              CredentialRef, Identity, Grant, Event, Child, Coverage, Finding
+    case.py                case lifecycle, folder writing
+    ledger.py              hash-chained JSONL
+    safety.py              AWS op allowlist hook, httpx method allowlist, self-audit
+    timeline.py            merge, sort, leak split, novelty marking, burst grouping
+    findings.py            finding rules RFX-E-xxx
+    sources/
+      base.py              Source protocol, record/replay
+      aws.py  entra.py  github.py
+    providers/
+      base.py              Provider protocol
+      aws.py  entra.py  github.py
+    catalogs/
+      aws_tier0.yaml       high-risk IAM actions, with sources
+      entra_tier0.yaml     high-risk Graph permissions, directory roles, Azure roles
+      github_tier0.yaml    high-risk scopes and fine-grained permissions
+      children.yaml        event names that create children, per provider
+    report/
+      render.py
+      templates/case.html.j2  case.md.j2
+  fixtures/
+    burst-aws/             recorded responses + ground_truth.jsonl + expected_case.json
+    burst-entra/
+    burst-github/
+  lab/
+    aws/                   Terraform: sandbox user, key, honey secret, role, budget alarm
+    entra/                 Terraform (azuread + azurerm): app, secret, roles, vault
+    github/                setup notes and script for a lab org
+    emulate/               burst_aws.py  burst_entra.py  burst_github.py
+  tests/
+  docs/
+    permissions.md         exact read-only permissions per provider
+    methodology.md         grades, novelty, children, coverage rules
+    threat-model.md
+    findings/              one page per finding ID
+    adr/
+  .github/workflows/       ci.yml  release.yml  pages.yml
+  BUILD_PLAN.md  CLAUDE.md  README.md  SECURITY.md  CHANGELOG.md  LICENSE (MIT)
+```
+
+---
+
+## 6. CLI
+
+```
+reflex explain --stdin [--app-id <id>] [--org <github-org>] [--leaked-at <ISO time>]
+               [--since 90d] [--probe] [--out cases/]
+reflex explain --aws-key-id AKIA...          # AWS needs only the key ID, not the secret
+reflex replay fixtures/burst-aws             # full run from recorded responses, offline
+reflex doctor [--provider aws|entra|github]  # what can Reflex see, before you need it
+reflex verify cases/RFX-20261211-a1b2        # check the ledger chain
+```
+
+`reflex doctor` is worth demoing on its own: it tells a team which log sources, licences and
+retention they're missing **before** an incident. Example output: "Entra sign-in logs: available
+via Graph, 30-day retention. GitHub audit log: not available, organization is not on Enterprise
+Cloud. Trace for GitHub will be Unknown."
+
+The terminal output ends with a verdict line, for example:
+
+```
+AKIA…WXYZ belongs to IAM user legacy-ci-deployer in 1111…1111. ACTIVE.
+Reach: 3 Tier-0 actions (iam:CreateAccessKey, secretsmanager:GetSecretValue, sts:AssumeRole).
+After the leak (10:02 UTC): 41 calls from 1 new network, 1 new access key, 1 role session.
+Report: cases/RFX-20261211-a1b2/report.html
+```
+
+---
+
+## 7. Providers
+
+### 7.1 Intake and classification
+
+| Kind | Pattern | Derived values |
+|---|---|---|
+| AWS long-term key | `AKIA[0-9A-Z]{16}` (key ID); secret is 40 chars | key ID is enough |
+| AWS temporary key | `ASIA[0-9A-Z]{16}` | traced as a session, not identified as a user |
+| GitHub classic PAT | `ghp_` + 36 | `hashed_token` = base64(SHA-256(token)) |
+| GitHub fine-grained PAT | `github_pat_` + … | `hashed_token` |
+| GitHub OAuth / app tokens | `gho_`, `ghu_`, `ghs_` | classified and reported as out of scope for v0.1 |
+| Entra client secret | contains `Q~` after a 3-character prefix **(verify against test secrets)** | `hint` = first 3 characters |
+
+The `hashed_token` format (SHA-256, then base64) matches GitHub's documented audit-log search.
+Test it against a known lab token before relying on it.
+
+### 7.2 AWS
+
+**Identify, without the secret:**
+1. `sts:GetAccessKeyInfo(AccessKeyId)` from the responder's own account → owning account ID.
+2. If that account is in your organization, assume `ReflexReadOnly` in it. Otherwise stop and
+   report "account outside your organization": Identify gives the account ID only, and Reach
+   and Trace are Unknown.
+3. `iam:GetAccessKeyLastUsed` → user name, last used date, service, region.
+4. `iam:ListAccessKeys` for that user → status (Active/Inactive) and creation date.
+   `iam:GetUser` → tags, creation date, permissions boundary.
+
+**Reach:**
+- Collect identity policies: attached and inline user policies, plus attached and inline
+  policies of each group from `ListGroupsForUser`.
+- Run `iam:SimulatePrincipalPolicy` on the user ARN with the action list from
+  `catalogs/aws_tier0.yaml` (for example `iam:CreateAccessKey`, `iam:AttachUserPolicy`,
+  `iam:PassRole`, `sts:AssumeRole`, `secretsmanager:GetSecretValue`, `ssm:GetParameter`,
+  `kms:Decrypt`, `s3:GetObject`, `ec2:RunInstances`, `lambda:UpdateFunctionCode`,
+  `bedrock:InvokeModel`) with resource `*`. `allowed` → **Confirmed** at `*`; allowed only for
+  specific resources → **Possible**, with the resource listed.
+- **Assumable roles (one hop):** `iam:ListRoles`, parse each trust policy for this user's ARN or
+  the account root, then simulate `sts:AssumeRole` on those role ARNs. Roles that trust the
+  account root depend on the user's own policy: grade them by the simulation.
+- **Limits, stated in the report:** the simulation covers identity policies and the
+  permissions boundary. Whether it reflects SCPs and RCPs **(verify)** decides how they're
+  labelled. Resource-based policies are not evaluated unless passed in. Anything not evaluated
+  is graded Possible, never Confirmed.
+
+**Trace:**
+- `cloudtrail:LookupEvents` with `AttributeKey=AccessKeyId`, in **every enabled region**
+  (`ec2:DescribeRegions`). It covers management events from the last 90 days. The API is limited
+  to **2 requests per second per account per region**, with up to 50 results a page. Run regions
+  in parallel with a per-region token bucket and exponential backoff on throttling.
+- **Follow sessions:** for each `AssumeRole`, `GetSessionToken` or `GetFederationToken` event,
+  read `responseElements.credentials.accessKeyId` (an `ASIA…` key) and trace that key too. These
+  become Children of kind `role_session`.
+- Optional: `--trail-bucket` or `--cloudtrail-lake` for data events and history beyond 90 days.
+  This is a stretch goal for v0.1.
+- Map each event: `eventTime`, `eventName`, `eventSource`, `errorCode` (denied when
+  `AccessDenied*` or `UnauthorizedOperation`), `sourceIPAddress`, `userAgent`, `awsRegion`,
+  request and response targets.
+- **Delivery delay:** CloudTrail events usually appear within minutes, not instantly **(verify
+  typical delay)**. The report records the newest event time seen, and the lab waits for it.
+
+**Children (from `catalogs/children.yaml`):** `CreateAccessKey`, `CreateUser`,
+`CreateLoginProfile`, `CreateRole`, `AttachUserPolicy`, `PutUserPolicy`, `AttachRolePolicy`,
+`PutRolePolicy`, `UpdateAssumeRolePolicy`, `CreatePolicyVersion`, sessions from `AssumeRole`,
+`ImportKeyPair`, `CreateKeyPair`, `RunInstances` (with an instance profile). For each child,
+check `still_exists` with a read call.
+
+**Minimum permissions** (`docs/permissions.md`, role `ReflexReadOnly`):
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Sid": "ReflexReadOnly",
+    "Effect": "Allow",
+    "Action": [
+      "sts:GetAccessKeyInfo", "sts:GetCallerIdentity",
+      "iam:GetAccessKeyLastUsed", "iam:ListAccessKeys", "iam:GetUser", "iam:ListUsers",
+      "iam:ListAttachedUserPolicies", "iam:ListUserPolicies", "iam:GetUserPolicy",
+      "iam:ListGroupsForUser", "iam:ListAttachedGroupPolicies", "iam:ListGroupPolicies",
+      "iam:GetGroupPolicy", "iam:GetPolicy", "iam:GetPolicyVersion",
+      "iam:ListRoles", "iam:GetRole", "iam:SimulatePrincipalPolicy",
+      "cloudtrail:LookupEvents", "cloudtrail:DescribeTrails", "ec2:DescribeRegions"
+    ],
+    "Resource": "*"
+  }]
+}
+```
+
+`ALLOWED_AWS_OPS` in `safety.py` mirrors this list exactly, plus `sts:AssumeRole` into
+`ReflexReadOnly` only.
+
+### 7.3 Entra ID (app client secrets)
+
+**Identify, without the secret:**
+1. With `--app-id`: `GET /applications(appId='{appId}')?$select=id,appId,displayName,passwordCredentials,createdDateTime`.
+   Match the secret's first 3 characters to `passwordCredentials[].hint` to find the exact
+   `keyId`, its start and end dates, and its display name.
+2. Without `--app-id`: page through applications with the same `$select` and match hints. If
+   several match, list the candidates and ask for `--app-id`. Never guess.
+3. `GET /servicePrincipals(appId='{appId}')` → service principal object ID and status.
+   `GET /applications/{id}/owners` → owners, the people to call.
+
+**Reach:**
+- **Graph and other API app roles:** `GET /servicePrincipals/{id}/appRoleAssignments`. Resolve
+  each `appRoleId` to its name from the resource service principal's `appRoles` **at runtime**,
+  never from hard-coded GUIDs.
+- **Directory roles:** `GET /roleManagement/directory/roleAssignments?$filter=principalId eq '{spId}'`,
+  plus eligibility schedules.
+- **Azure RBAC:** one Azure Resource Graph query over `authorizationresources` for role
+  assignments where `principalId` is the service principal, joined to role definition names.
+  Legacy Key Vault access policies come from a Resource Graph query on vault properties
+  **(verify field path)**.
+- **Escalation, one hop:** `GET /servicePrincipals/{id}/ownedObjects`. Owning another app or
+  service principal means it can add a credential and become that app. Grade it Possible and
+  list that app's own Tier-0 grants.
+- `catalogs/entra_tier0.yaml`: for example `RoleManagement.ReadWrite.Directory`,
+  `AppRoleAssignment.ReadWrite.All`, `Application.ReadWrite.All`, `Directory.ReadWrite.All`,
+  `Mail.Read` (app-only), the directory roles Global Administrator, Privileged Role Administrator,
+  Application Administrator and Cloud Application Administrator, and the Azure roles Owner,
+  User Access Administrator, Contributor at subscription scope or higher, and Key Vault Secrets
+  Officer/User. Every entry needs `source:` and `verified:`.
+
+**Trace:**
+- **Service principal sign-ins:** Graph beta `GET /auditLogs/signIns?$filter=appId eq '{appId}'
+  and signInEventTypes/any(t: t eq 'servicePrincipal')` with a date range. Needs Entra P1 or P2
+  and `AuditLog.Read.All`. Filter to the leaked secret using its credential key ID if Graph
+  exposes it **(verify: `servicePrincipalCredentialKeyId` is documented in the Log Analytics
+  table, not yet confirmed on the Graph resource)**.
+- **Preferred when present:** if sign-in logs are exported to Log Analytics or Sentinel, query
+  `AADServicePrincipalSignInLogs` with `ServicePrincipalCredentialKeyId == keyId`. That's the
+  most precise filter, and retention is whatever the workspace keeps.
+- **Directory changes:** `GET /auditLogs/directoryAudits?$filter=initiatedBy/app/appId eq '{appId}'`.
+- **Azure control plane:** the Activity Log, filtered by the service principal as caller, from
+  the last 90 days **(verify which ID appears as caller)**.
+- **Optional, if exported to a workspace:** `MicrosoftGraphActivityLogs` (which Graph calls the
+  app made, so you see what data it read) and Key Vault diagnostic logs (which secrets it read).
+- Retention is typically 30 days for sign-in and audit logs with P1 or P2 **(verify)**. Coverage
+  reports the exact window.
+
+**Children:** directory audit activities such as "Add service principal credentials,"
+"Update application – Certificates and secrets management," "Add app role assignment to service
+principal," "Add member to role," "Add owner to application/service principal," "Consent to
+application," "Add delegated permission grant," "Add user" **(verify exact display names from a
+lab tenant and store them in the catalog)**. Azure: `Microsoft.Authorization/roleAssignments/write`,
+Key Vault access policy writes, `Microsoft.ManagedIdentity/userAssignedIdentities/write`,
+`Microsoft.Compute/virtualMachines/runCommand/action`.
+
+**Minimum permissions:** app `reflex-responder` with certificate auth (no client secret, for
+obvious reasons): `Application.Read.All`, `Directory.Read.All`, `AuditLog.Read.All`,
+`RoleManagement.Read.Directory`. Azure Reader at management group scope. Optional Log Analytics
+Reader on the Sentinel workspace. Verify each one is needed.
+
+### 7.4 GitHub (personal access tokens)
+
+**Identify:**
+1. **Without the token:** compute `hashed_token` and search the org audit log:
+   `GET /orgs/{org}/audit-log?phrase=hashed_token:"<URI-escaped value>"`. A hit names the actor
+   (the token owner) and gives you the token's history in one step. Needs GitHub Enterprise Cloud
+   and an org owner token with audit-log read.
+2. **With `--probe`:** `GET /user` using the leaked token → login. For classic PATs, the
+   `X-OAuth-Scopes` response header lists scopes. The token-expiration response header gives
+   expiry **(verify header name)**. The probe is recorded in the ledger and tagged with Reflex's
+   user agent.
+
+**Reach:**
+- Classic PAT: scopes from the probe, the owner's org role (`GET /orgs/{org}/memberships/{user}`)
+  and repositories where the owner is admin.
+- Fine-grained PAT: org owners can list fine-grained PATs with access to the org via
+  `GET /orgs/{org}/personal-access-tokens` (owner, repository selection, permissions, expiry,
+  last used) and `/personal-access-tokens/{id}/repositories` **(verify fields; check whether any
+  field matches a specific token, otherwise narrow by owner and last-used time and say so)**.
+- `catalogs/github_tier0.yaml`: `workflow`, `admin:org`, `write:packages`, `delete_repo`,
+  `admin:repo_hook`, fine-grained `actions: write`, `secrets: write`, `administration: write`,
+  `contents: write` on repos that deploy. Write access to workflows is the classic route to CI
+  secrets.
+
+**Trace:**
+- Org audit log by `hashed_token` covers API and web events. **Git events (clones, pushes) are
+  not returned by search.** They need an audit-log export or stream **(verify)**. The report
+  says so in Coverage.
+- Without Enterprise Cloud, Trace is **Unknown**, and the report says exactly that. Don't fake
+  coverage.
+
+**Children:** audit events such as `public_key.create`, `repo.add_member`, `org.add_member`,
+`hook.create`, `org.add_outside_collaborator`, `integration_installation.create`,
+`oauth_authorization.create`, deploy-key creation, and workflow file changes **(verify exact
+action names and store them in the catalog)**.
+
+---
+
+## 8. Timeline logic (`timeline.py`)
+
+1. Merge events from all sources, convert to UTC, sort.
+2. **Responder split:** events whose user agent contains `reflex/` go to Responder activity.
+3. **Leak split:** with `--leaked-at`, events are `before_leak` or `after_leak`. Without it, use
+   the earliest secret-scanning alert time if given, otherwise no split, and the report says so.
+4. **Novelty:** build a baseline of networks (IP and, where available, ASN) and user agents
+   from `before_leak` events. Mark `after_leak` events from outside the baseline as
+   `novel_network` or `novel_agent`. This is the seed of v0.2's novelty detector.
+5. **Burst grouping:** consecutive events less than 5 seconds apart from the same network form
+   a burst. Show calls per second, distinct services and denied count. A burst with many denied
+   calls across many services is an enumeration sweep, the agentic signature from published
+   ARTEX reporting (for example 27 AWS probe events in 23 seconds).
+
+## 9. Findings (v0.1)
+
+| ID | Finding | Severity |
+|---|---|---|
+| RFX-E-001 | Credential is still active | High |
+| RFX-E-002 | Used after the leak from a network never seen before | Critical |
+| RFX-E-003 | Created a child credential or identity | Critical |
+| RFX-E-004 | Can reach a Tier-0 permission | High |
+| RFX-E-005 | Enumeration burst (many denied calls across services in seconds) | High |
+| RFX-E-006 | Long-lived credential (older than 90 days, or no expiry) | Medium |
+| RFX-C-001 | Log source missing or retention shorter than the investigation window | Info, always shown |
+| RFX-R-007 | Responder identity holds write permissions | Warning |
+
+Each finding gets a page in `docs/findings/` with meaning, evidence used, and what to do.
+
+## 10. Report (`report.html`)
+
+One page, readable by an analyst in two minutes and by a manager in twenty seconds:
+
+1. **Verdict block:** the verdict sentence from section 6, status badge, finding chips.
+2. **Next moves:** exact commands for a human, for example
+   `aws iam update-access-key --user-name … --access-key-id … --status Inactive`. One line per
+   child too. Reflex never runs them in v0.1.
+3. **Timeline:** before and after the leak, bursts collapsed with a calls-per-second strip,
+   novel events in the accent colour. Each row links to its raw event.
+4. **Reach:** table of grants, graded, Tier-0 first.
+5. **Children:** what was created, when, by which event, and whether it still exists.
+6. **Coverage:** each source, available or not, the window covered, and why if missing.
+7. **Responder activity:** Reflex's own calls, separate.
+8. **Evidence:** ledger head hash and `reflex verify` instructions.
+
+Same visual identity as the concept page: white ground, near-black ink, vermilion accent,
+Sofia Sans Condensed headings, Instrument Sans body. Self-contained file, no external loads.
+
+---
+
+## 11. Lab: "The Burst"
+
+A small, cheap, disposable lab per provider. Each emulator performs a fixed script and writes
+`ground_truth.jsonl`, one line per action: time, API, target, expected result, and whether it
+creates a child.
+
+### 11.1 AWS lab (`lab/aws`, Terraform)
+
+- A **separate sandbox account**, with a budget alarm at a few dollars and everything tagged
+  `reflex-lab`.
+- IAM user `legacy-ci-deployer` with one access key. Its policy allows: list and get on one lab
+  bucket, `secretsmanager:GetSecretValue` on one honey secret, `iam:CreateAccessKey` on itself,
+  `sts:AssumeRole` into `lab-ops-readonly`.
+- The key is written to a git-ignored local file only.
+
+**Emulator script (`lab/emulate/burst_aws.py`):**
+1. Normal "before" traffic from your home IP: a few `ListBuckets` calls with a normal user agent.
+   Record this time as the leak time.
+2. The burst, with a distinct user agent and (ideally) from a different network such as a
+   cloud shell: `GetCallerIdentity`, then about 25 list/describe calls across services in about
+   20 seconds, most of them denied.
+3. `GetObject` on the lab bucket and `GetSecretValue` on the honey secret.
+4. `CreateAccessKey` on itself: the child.
+5. `AssumeRole` into `lab-ops-readonly`, then `ListRoles` with the session: the session child.
+6. Clean-up is a separate command, so the evidence exists while Reflex runs.
+
+### 11.2 Entra lab (`lab/entra`, Terraform azuread + azurerm)
+
+- Use a test tenant with an Entra P1/P2 trial for sign-in logs **(verify availability)**.
+- App `legacy-sync-app` with one client secret, Graph `User.Read.All` (application),
+  `Application.ReadWrite.OwnedBy`, owner of itself, Reader on one resource group, Key Vault
+  Secrets User on a lab vault holding a honey secret.
+- Emulator: client-credentials token, list users, read the honey secret, then add a new client
+  secret to its own app (the child).
+
+### 11.3 GitHub lab (`lab/github`)
+
+- A lab org with a fine-grained PAT scoped to one lab repo.
+- Emulator: read the repo, add a deploy key (the child), create a webhook to a dead address.
+- Audit-log search needs Enterprise Cloud. Use a trial if available **(verify)**. Otherwise
+  record the fixture by hand from documented response shapes, and label the GitHub fixture
+  **synthetic** in the repo and report.
+
+### 11.4 Recording fixtures
+
+`reflex explain --record fixtures/burst-aws` saves every raw response through the `Source` layer,
+then sanitizes: account IDs → `111111111111`, IPs → documentation ranges (`203.0.113.0/24`,
+`198.51.100.0/24`), names kept. Commit the fixture with `ground_truth.jsonl` and the expected
+`case.json`. CI runs `reflex replay` against it.
+
+---
+
+## 12. Milestones
+
+Each milestone is one PR. Each ends with something runnable, automated verification, a merge,
+and a clean stop point. If the build stops after M5, it's still a finished portfolio piece.
+
+| # | Milestone | Build | Done when |
+|---|---|---|---|
+| **M0** | Repo and guardrails | uv project, ruff, mypy, pytest, pre-commit, gitleaks in CI, Typer skeleton, `CLAUDE.md`, ADR-0001 (read-only by construction) | CI green; `reflex --version` |
+| **M1** | Intake | Secret intake (stdin and file), classification table, fingerprints, `hashed_token`, redaction filter, argv refusal | Secret-hygiene test passes; every pattern has positive and negative tests |
+| **M2** | Case, ledger, report | Models, case folder, hash-chained ledger, `reflex verify`, HTML and Markdown report from a hand-written fixture | Snapshot test of the report; tampering with one ledger line fails `verify` |
+| **M3** | AWS Identify and Reach | Source layer (live and replay), safety hook, GetAccessKeyInfo through SimulatePrincipalPolicy, assumable roles, Tier-0 catalog | A blocked write op is proven in tests; Reach fixture matches its expected grants |
+| **M4** | AWS Trace and Children | Multi-region LookupEvents with throttling, session following, responder split, leak split, novelty, bursts, child detection | Unit tests for each timeline rule; throttle test with a fake 2 TPS limit |
+| **M5** | The Burst (AWS) | Terraform lab, emulator with ground truth, record and sanitize, replay test in CI, first findings | **Release gate (13) met for AWS.** Demo GIF of `reflex explain --aws-key-id …` and the report |
+| **M6** | Entra provider | Identify by hint, Reach (app roles, directory roles, Resource Graph, owned objects), Trace (sign-ins, audits, activity), Children, Entra lab and fixture | Release gate met for Entra on its fixture |
+| **M7** | GitHub provider | Hashed-token search, optional probe, Reach, Trace, Children, fixture (live or synthetic, labelled) | Release gate met for GitHub on its fixture |
+| **M8** | Doctor, docs, release | `reflex doctor`, Coverage section polish, `docs/permissions.md`, `methodology.md`, `threat-model.md`, findings pages, README with GIF, a one-page site, signed release `v0.1.0` | A stranger can run the replay demo in under 5 minutes from the README |
+
+## 13. v0.1 release gate
+
+Every number is measured, with its denominator, and published in `docs/results-v0.1.md`:
+
+| Gate | Target |
+|---|---|
+| **Trace recall** vs ground truth (management events the emulator performed) | 100% on fixtures; live lab number published as measured |
+| **Children recall** | 100% of created children found, on fixtures and live |
+| **Responder contamination** | 0 Reflex calls in the suspect timeline |
+| **Secret hygiene** | 0 occurrences of any test secret in any output, log, ledger or exception |
+| **Read-only** | Every write path is blocked in tests; the live lab shows zero write events from `ReflexReadOnly` in CloudTrail |
+| **Time to report** | Measured on the live AWS lab, excluding CloudTrail delivery delay; target under 5 minutes |
+| **Coverage honesty** | Every fixture with a missing source shows it in Coverage and never as "no activity" |
+
+## 14. Risks and how they're handled
+
+| Risk | Handling |
+|---|---|
+| LookupEvents limit (2 req/s per region) makes big accounts slow | Parallel regions, token bucket, progress bar, optional trail or Lake source |
+| CloudTrail delivery delay hides the newest events | Report shows "newest event seen"; lab waits; re-run is cheap |
+| Entra sign-in logs need P1/P2 and keep about 30 days | `doctor` warns ahead of time; Coverage states the window; prefer the workspace |
+| GitHub audit API needs Enterprise Cloud | Trace marked Unknown; synthetic fixture labelled; probe path still gives Identify and Reach |
+| Simulation doesn't see every policy type | Grade Possible, never Confirmed, for anything not evaluated; state it in methodology |
+| A key from an account outside your org | Identify gives the account ID; everything else Unknown; report says who to contact (AWS abuse) |
+| Exact API fields or event names change | Catalogs with `source:` and `verified:`; `TODO(verify)` markers; recorded fixtures catch drift |
+
+## 15. How to talk about v0.1
+
+**One line:** "Give Reflex a leaked key and in a few minutes it tells you whose it is, what it can
+reach, what it did after the leak, and what it created, all read-only, with a report you could
+hand to an incident commander."
+
+**What makes it senior:** read-only by construction, the secret never touches disk, Reflex
+separates its own activity from the attacker's, every claim is graded, missing logs are shown as
+gaps instead of silence, and every number is measured against a lab ground truth.
+
+**How it ties to your portfolio:** snare's honey keys and bomb-squad's malicious-package findings
+are the leaks Reflex investigates; jackal's AiTM and device-code detections become v0.2 triggers;
+case-zero receives the case; adjudicator's ledger pattern is reused.
+
+## 16. Reference
+
+- GitHub: identifying audit log events performed by an access token (organization, Enterprise
+  Cloud): https://docs.github.com/en/enterprise-cloud@latest/organizations/keeping-your-organization-secure/managing-security-settings-for-your-organization/identifying-audit-log-events-performed-by-an-access-token
+- AWS: LookupEvents API (2 TPS per account per region, 90 days, 50 per page):
+  https://docs.aws.amazon.com/awscloudtrail/latest/APIReference/API_LookupEvents.html
+- AWS: CloudTrail quotas: https://docs.aws.amazon.com/general/latest/gr/ct.html
+- Microsoft: service principal sign-ins:
+  https://learn.microsoft.com/en-us/entra/identity/monitoring-health/concept-service-principal-sign-ins
+- Microsoft: service principal sign-in table reference (credential key ID):
+  https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-service-principal-table
+- Concept page with market research and the full v0.1 to v1.0 vision:
+  https://claude.ai/artifact/FfrgZZfPrmuHejpj4vyjmX
