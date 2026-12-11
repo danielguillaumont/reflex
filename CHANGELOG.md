@@ -7,6 +7,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- M5: The Burst (AWS). Terraform lab (`lab/aws`, not yet applied), emulator that writes ground
+  truth as it acts (`lab/emulate/burst_aws.py`), `reflex sanitize` for recorded fixtures,
+  committed synthetic fixture `fixtures/burst-aws`, and the release gate: `reflex replay`
+  scores a fixture against its `ground_truth.jsonl`. Results in `docs/results-v0.1.md`.
+
 - M4: AWS Trace and Children. CloudTrail `LookupEvents` by access key ID in every enabled
   region (throttled to 2 requests per second per region, 90-day limit called out), sessions
   and keys the credential created are found and traced one hop, anything they created is

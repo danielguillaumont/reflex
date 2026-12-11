@@ -1,0 +1,11 @@
+{
+  "case_id": "RFX-20261211-0a0a",
+  "now": "2026-12-11T10:40:00+00:00",
+  "leaked_at": "2026-12-11T10:02:00+00:00",
+  "since": "90d",
+  "synthetic": true,
+  "credential": {
+    "kind": "aws_access_key",
+    "key_id": "AKIA000000001EXAMPLE"
+  }
+}

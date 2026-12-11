@@ -1,0 +1,31 @@
+{"action": "sts:GetCallerIdentity", "creates": null, "credential": "AKIA000000001EXAMPLE", "management": true, "region": "us-east-1", "result": "success", "time": "2026-12-11T10:09:00+00:00"}
+{"action": "iam:ListUsers", "creates": null, "credential": "AKIA000000001EXAMPLE", "management": true, "region": "us-east-1", "result": "denied", "time": "2026-12-11T10:09:00.600000+00:00"}
+{"action": "iam:ListRoles", "creates": null, "credential": "AKIA000000001EXAMPLE", "management": true, "region": "us-east-1", "result": "denied", "time": "2026-12-11T10:09:01.100000+00:00"}
+{"action": "iam:ListAttachedUserPolicies", "creates": null, "credential": "AKIA000000001EXAMPLE", "management": true, "region": "us-east-1", "result": "success", "time": "2026-12-11T10:09:01.500000+00:00"}
+{"action": "iam:ListUserPolicies", "creates": null, "credential": "AKIA000000001EXAMPLE", "management": true, "region": "us-east-1", "result": "success", "time": "2026-12-11T10:09:02+00:00"}
+{"action": "iam:GetUserPolicy", "creates": null, "credential": "AKIA000000001EXAMPLE", "management": true, "region": "us-east-1", "result": "success", "time": "2026-12-11T10:09:02.400000+00:00"}
+{"action": "s3:ListBuckets", "creates": null, "credential": "AKIA000000001EXAMPLE", "management": true, "region": "us-east-1", "result": "denied", "time": "2026-12-11T10:09:03.100000+00:00"}
+{"action": "ec2:DescribeInstances", "creates": null, "credential": "AKIA000000001EXAMPLE", "management": true, "region": "us-east-1", "result": "denied", "time": "2026-12-11T10:09:03.900000+00:00"}
+{"action": "ec2:DescribeInstances", "creates": null, "credential": "AKIA000000001EXAMPLE", "management": true, "region": "eu-west-1", "result": "denied", "time": "2026-12-11T10:09:04.600000+00:00"}
+{"action": "lambda:ListFunctions20150331", "creates": null, "credential": "AKIA000000001EXAMPLE", "management": true, "region": "us-east-1", "result": "denied", "time": "2026-12-11T10:09:05.200000+00:00"}
+{"action": "lambda:ListFunctions20150331", "creates": null, "credential": "AKIA000000001EXAMPLE", "management": true, "region": "eu-west-1", "result": "denied", "time": "2026-12-11T10:09:05.900000+00:00"}
+{"action": "secretsmanager:ListSecrets", "creates": null, "credential": "AKIA000000001EXAMPLE", "management": true, "region": "us-east-1", "result": "denied", "time": "2026-12-11T10:09:06.500000+00:00"}
+{"action": "kms:ListKeys", "creates": null, "credential": "AKIA000000001EXAMPLE", "management": true, "region": "us-east-1", "result": "denied", "time": "2026-12-11T10:09:07.200000+00:00"}
+{"action": "dynamodb:ListTables", "creates": null, "credential": "AKIA000000001EXAMPLE", "management": true, "region": "us-east-1", "result": "denied", "time": "2026-12-11T10:09:07.800000+00:00"}
+{"action": "rds:DescribeDBInstances", "creates": null, "credential": "AKIA000000001EXAMPLE", "management": true, "region": "us-east-1", "result": "denied", "time": "2026-12-11T10:09:08.500000+00:00"}
+{"action": "ssm:DescribeParameters", "creates": null, "credential": "AKIA000000001EXAMPLE", "management": true, "region": "us-east-1", "result": "denied", "time": "2026-12-11T10:09:09.100000+00:00"}
+{"action": "sns:ListTopics", "creates": null, "credential": "AKIA000000001EXAMPLE", "management": true, "region": "us-east-1", "result": "denied", "time": "2026-12-11T10:09:09.800000+00:00"}
+{"action": "sqs:ListQueues", "creates": null, "credential": "AKIA000000001EXAMPLE", "management": true, "region": "us-east-1", "result": "denied", "time": "2026-12-11T10:09:10.400000+00:00"}
+{"action": "cloudtrail:DescribeTrails", "creates": null, "credential": "AKIA000000001EXAMPLE", "management": true, "region": "us-east-1", "result": "denied", "time": "2026-12-11T10:09:11+00:00"}
+{"action": "organizations:DescribeOrganization", "creates": null, "credential": "AKIA000000001EXAMPLE", "management": true, "region": "us-east-1", "result": "denied", "time": "2026-12-11T10:09:11.700000+00:00"}
+{"action": "iam:GetAccountAuthorizationDetails", "creates": null, "credential": "AKIA000000001EXAMPLE", "management": true, "region": "us-east-1", "result": "denied", "time": "2026-12-11T10:09:12.300000+00:00"}
+{"action": "iam:ListAccessKeys", "creates": null, "credential": "AKIA000000001EXAMPLE", "management": true, "region": "us-east-1", "result": "success", "time": "2026-12-11T10:09:13+00:00"}
+{"action": "iam:CreateAccessKey", "creates": {"id": "AKIA000000002EXAMPLE", "kind": "access_key"}, "credential": "AKIA000000001EXAMPLE", "management": true, "region": "us-east-1", "result": "success", "time": "2026-12-11T10:09:14.200000+00:00"}
+{"action": "sts:AssumeRole", "creates": {"id": "ASIA000000003EXAMPLE", "kind": "role_session"}, "credential": "AKIA000000001EXAMPLE", "management": true, "region": "us-east-1", "result": "success", "time": "2026-12-11T10:09:16+00:00"}
+{"action": "secretsmanager:GetSecretValue", "creates": null, "credential": "AKIA000000001EXAMPLE", "management": true, "region": "us-east-1", "result": "success", "time": "2026-12-11T10:09:18.500000+00:00"}
+{"action": "s3:GetBucketPolicy", "creates": null, "credential": "AKIA000000001EXAMPLE", "management": true, "region": "us-east-1", "result": "denied", "time": "2026-12-11T10:09:20.900000+00:00"}
+{"action": "iam:CreateLoginProfile", "creates": null, "credential": "AKIA000000001EXAMPLE", "management": true, "region": "us-east-1", "result": "denied", "time": "2026-12-11T10:09:23+00:00"}
+{"action": "ec2:DescribeInstances", "creates": null, "credential": "ASIA000000003EXAMPLE", "management": true, "region": "eu-west-1", "result": "success", "time": "2026-12-11T10:09:40+00:00"}
+{"action": "s3:ListBuckets", "creates": null, "credential": "ASIA000000003EXAMPLE", "management": true, "region": "us-east-1", "result": "success", "time": "2026-12-11T10:09:42+00:00"}
+{"action": "sts:GetCallerIdentity", "creates": null, "credential": "AKIA000000002EXAMPLE", "management": true, "region": "us-east-1", "result": "success", "time": "2026-12-11T10:12:00+00:00"}
+{"action": "iam:CreateUser", "creates": {"id": "svc-backup", "kind": "user"}, "credential": "AKIA000000002EXAMPLE", "management": true, "region": "us-east-1", "result": "success", "time": "2026-12-11T10:12:05+00:00"}

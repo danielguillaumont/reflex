@@ -18,6 +18,7 @@ import typer
 from reflex_responder import __version__
 from reflex_responder.case import LEDGER_FILE, new_case_id, resolve_case_dir
 from reflex_responder.explain import Fixture, make_ctx, open_ledger, parse_since, run_explain
+from reflex_responder.gate import GROUND_TRUTH_FILE, load_truth, score
 from reflex_responder.intake import (
     CredentialKind,
     CredentialRef,
@@ -36,6 +37,7 @@ from reflex_responder.models import Case
 from reflex_responder.providers.aws import AwsProvider
 from reflex_responder.providers.base import Provider
 from reflex_responder.report import verdict, write_case
+from reflex_responder.sanitize import UnsafeFixture, sanitize_folder
 from reflex_responder.sources.aws import RESPONDER_ROLE, AwsSource
 from reflex_responder.sources.base import ResponseStore
 
@@ -234,6 +236,31 @@ def replay(
     typer.echo(f"Replaying {fixture} ({ref.label} {ref.display})")
     case = run_explain(ref, provider, ctx, mode="replay", synthetic=fx.synthetic)
     _finish(case, out, ledger)
+    truth_file = fixture / GROUND_TRUTH_FILE
+    if truth_file.exists():
+        result = score(case, load_truth(truth_file))
+        typer.echo("")
+        typer.echo("Release gate against ground truth:")
+        for name, value, status in result.rows():
+            typer.echo(f"  {name:<24} {value:<14} {status}")
+        for a in result.missing_actions:
+            typer.echo(f"  missing: {a['time']} {a['action']} ({a['credential']})")
+        for c in result.missing_children:
+            typer.echo(f"  missing child: {c['kind']} {c['id']}")
+        if not result.passed:
+            raise typer.Exit(EXIT_ERROR)
+
+
+@app.command()
+def sanitize(
+    fixture: Annotated[Path, typer.Argument(help="A recorded fixture folder to sanitize in place")],
+) -> None:
+    """Replace account IDs and IP addresses in a recorded fixture before committing it."""
+    try:
+        s = sanitize_folder(fixture)
+    except UnsafeFixture as exc:
+        _fail(f"{exc} Don't commit this fixture.")
+    typer.echo(f"Sanitized {fixture}: {len(s.accounts)} account(s), {len(s.ips)} address(es).")
 
 
 @app.command()

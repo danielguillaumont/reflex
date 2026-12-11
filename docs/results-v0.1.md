@@ -1,0 +1,26 @@
+# v0.1 results
+
+Every number has its denominator and says what it was measured on. **Synthetic** means a
+fixture built in code from documented response shapes; **live** means the lab in `lab/`.
+
+## AWS
+
+| Gate (BUILD_PLAN 13) | Target | Synthetic: `fixtures/burst-aws` | Live lab |
+|---|---|---|---|
+| Trace recall (management events) | 100% | **31/31 (100%)** | not measured yet |
+| Children recall | 100% | **3/3 (100%)**: access key, role session, user | not measured yet |
+| Responder contamination | 0 | **0** | not measured yet |
+| Secret hygiene | 0 | **0** (tests: argv refusal, redaction, no secret in case, ledger or fixture) | not measured yet |
+| Read-only | all writes blocked | **5 write calls blocked before the network** in tests; HTTP writes blocked for Entra and GitHub | CloudTrail check for `ReflexReadOnly` write events: not measured yet |
+| Time to report | < 5 min | about 2 s for a replay (3 runs: 2.14, 1.88, 2.45 s) | not measured yet |
+| Coverage honesty | gaps shown | **yes**: windows over 90 days and failed regions show as gaps (tests) | not measured yet |
+
+How to reproduce the synthetic column:
+
+```
+uv run reflex replay fixtures/burst-aws --out cases
+uv run pytest tests/test_aws_trace.py tests/test_fixtures.py
+```
+
+The live column needs the AWS lab (`lab/README.md`). Replay time isn't the live target: a live
+run adds API latency and LookupEvents' 2-requests-per-second limit per region.

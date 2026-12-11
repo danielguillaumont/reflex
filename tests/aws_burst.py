@@ -21,6 +21,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from reflex_responder.gate import GROUND_TRUTH_FILE
 from reflex_responder.sources.base import Recorded
 from tests import aws_fixture as fx
 
@@ -214,24 +215,28 @@ def events() -> list[Ev]:
     return out
 
 
-def ground_truth() -> dict[str, Any]:
-    actions = [
+CREATES: dict[tuple[str, str], dict[str, str]] = {
+    (fx.KEY, "CreateAccessKey"): {"kind": "access_key", "id": CHILD_KEY},
+    (fx.KEY, "AssumeRole"): {"kind": "role_session", "id": SESSION_KEY},
+    (CHILD_KEY, "CreateUser"): {"kind": "user", "id": NEW_USER},
+}
+
+
+def ground_truth() -> list[dict[str, Any]]:
+    """One line per attacker action, in the format ``reflex_responder.gate`` reads."""
+    return [
         {
             "time": e.time.isoformat(),
             "credential": e.key,
             "action": e.action,
             "region": e.region,
-            "denied": e.error is not None,
+            "result": "denied" if e.error else "success",
+            "management": True,
+            "creates": CREATES.get((e.key, e.name)),
         }
         for e in events()
         if e.attacker
     ]
-    children = [
-        {"kind": "access_key", "id": CHILD_KEY},
-        {"kind": "role_session", "id": SESSION_KEY},
-        {"kind": "user", "id": NEW_USER},
-    ]
-    return {"actions": actions, "children": children}
 
 
 def _lookup(
@@ -315,8 +320,8 @@ def trace_calls() -> list[Recorded]:
 
 
 def write(folder: Path) -> Path:
-    """Write the fixture: meta.json, responses.json, ground_truth.json."""
+    """Write the fixture: meta.json, responses.json, ground_truth.jsonl."""
     fx.write_fixture(folder, trace_calls(), extra_keys={CHILD_KEY: "Active"})
-    truth = ground_truth()
-    (folder / "ground_truth.json").write_text(json.dumps(truth, indent=2) + "\n", encoding="utf-8")
+    lines = [json.dumps(a, sort_keys=True) for a in ground_truth()]
+    (folder / GROUND_TRUTH_FILE).write_text("\n".join(lines) + "\n", encoding="utf-8")
     return folder

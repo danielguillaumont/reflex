@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from reflex_responder.explain import Fixture, run_explain
+from reflex_responder.gate import score
 from reflex_responder.models import Case, Phase, Result
 from reflex_responder.providers.aws import AwsProvider
 from reflex_responder.sources.aws import AwsSource, scrub_lookup_events
@@ -24,28 +25,50 @@ def case(tmp_path_factory: pytest.TempPathFactory) -> Case:
     )
 
 
-def _sig(credential: str | None, action: str, region: str | None, time: str) -> tuple[str, ...]:
-    return (str(credential), action, str(region), time[:19])
+def test_release_gate_on_the_burst(case: Case) -> None:
+    result = score(case, aws_burst.ground_truth())
+    assert result.missing_actions == []
+    assert result.missing_children == []
+    assert result.trace.total == len(aws_burst.BURST) + 4
+    assert result.children.total == 3
+    assert result.contamination == 0
+    assert result.passed
 
 
-def test_every_ground_truth_action_is_found(case: Case) -> None:
-    truth = aws_burst.ground_truth()
-    found = {
-        _sig(e.credential_id, e.action, e.region, e.time.isoformat()) for e in case.suspect_events
-    }
-    missing = [
-        a
-        for a in truth["actions"]
-        if _sig(a["credential"], a["action"], a["region"], a["time"]) not in found
+def test_gate_notices_a_missing_action(case: Case) -> None:
+    truth = [
+        *aws_burst.ground_truth(),
+        {
+            "time": "2026-12-11T10:30:00+00:00",
+            "credential": fx.KEY,
+            "action": "iam:DeleteUser",
+            "region": "us-east-1",
+            "management": True,
+            "creates": {"kind": "user", "id": "ghost"},
+        },
     ]
-    assert missing == []
-    assert len(truth["actions"]) == len(aws_burst.BURST) + 4
+    result = score(case, truth)
+    assert not result.passed
+    assert [a["action"] for a in result.missing_actions] == ["iam:DeleteUser"]
+    assert result.missing_children == [{"kind": "user", "id": "ghost"}]
 
 
-def test_every_created_credential_is_found_and_traced(case: Case) -> None:
-    got = {(c.kind, c.id) for c in case.children}
-    for child in aws_burst.ground_truth()["children"]:
-        assert (child["kind"], child["id"]) in got
+def test_data_events_dont_count_toward_trace_recall(case: Case) -> None:
+    truth = [
+        *aws_burst.ground_truth(),
+        {
+            "time": "2026-12-11T10:09:30+00:00",
+            "credential": fx.KEY,
+            "action": "s3:GetObject",
+            "region": "us-east-1",
+            "management": False,
+            "creates": None,
+        },
+    ]
+    assert score(case, truth).passed
+
+
+def test_every_created_credential_is_traced(case: Case) -> None:
     traced = {c.id for c in case.children if c.traced}
     assert traced == {aws_burst.CHILD_KEY, aws_burst.SESSION_KEY}
 

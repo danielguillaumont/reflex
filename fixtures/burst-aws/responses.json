@@ -1,0 +1,904 @@
+[
+  {
+    "provider": "aws",
+    "account": null,
+    "region": "us-east-1",
+    "service": "sts",
+    "op": "GetAccessKeyInfo",
+    "params": {
+      "AccessKeyId": "AKIA000000001EXAMPLE"
+    },
+    "response": {
+      "Account": "111111111111"
+    },
+    "error": null
+  },
+  {
+    "provider": "aws",
+    "account": "111111111111",
+    "region": "us-east-1",
+    "service": "iam",
+    "op": "GetAccessKeyLastUsed",
+    "params": {
+      "AccessKeyId": "AKIA000000001EXAMPLE"
+    },
+    "response": {
+      "UserName": "legacy-ci-deployer",
+      "AccessKeyLastUsed": {
+        "LastUsedDate": "2026-12-11T10:09:00+00:00",
+        "ServiceName": "iam",
+        "Region": "us-east-1"
+      }
+    },
+    "error": null
+  },
+  {
+    "provider": "aws",
+    "account": "111111111111",
+    "region": "us-east-1",
+    "service": "iam",
+    "op": "GetUser",
+    "params": {
+      "UserName": "legacy-ci-deployer"
+    },
+    "response": {
+      "User": {
+        "UserName": "legacy-ci-deployer",
+        "UserId": "AIDA000000000EXAMPLE",
+        "Arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "CreateDate": "2025-11-01T09:00:00+00:00",
+        "Tags": [
+          {
+            "Key": "owner",
+            "Value": "platform-team"
+          }
+        ]
+      }
+    },
+    "error": null
+  },
+  {
+    "provider": "aws",
+    "account": "111111111111",
+    "region": "us-east-1",
+    "service": "iam",
+    "op": "ListAccessKeys",
+    "params": {
+      "UserName": "legacy-ci-deployer"
+    },
+    "response": {
+      "AccessKeyMetadata": [
+        {
+          "AccessKeyId": "AKIA000000001EXAMPLE",
+          "Status": "Active",
+          "CreateDate": "2025-11-01T09:05:00+00:00"
+        },
+        {
+          "AccessKeyId": "AKIA000000002EXAMPLE",
+          "Status": "Active",
+          "CreateDate": "2026-12-11T10:09:14+00:00"
+        }
+      ]
+    },
+    "error": null
+  },
+  {
+    "provider": "aws",
+    "account": "111111111111",
+    "region": "us-east-1",
+    "service": "iam",
+    "op": "SimulatePrincipalPolicy",
+    "params": {
+      "PolicySourceArn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+      "ActionNames": [
+        "iam:CreateAccessKey",
+        "iam:CreateUser",
+        "iam:CreateLoginProfile",
+        "iam:UpdateLoginProfile",
+        "iam:AttachUserPolicy",
+        "iam:PutUserPolicy",
+        "iam:AttachRolePolicy",
+        "iam:PutRolePolicy",
+        "iam:CreatePolicyVersion",
+        "iam:UpdateAssumeRolePolicy",
+        "iam:AddUserToGroup",
+        "iam:PassRole",
+        "secretsmanager:GetSecretValue",
+        "ssm:GetParameter",
+        "kms:Decrypt",
+        "lambda:UpdateFunctionCode",
+        "ec2:RunInstances",
+        "s3:GetObject",
+        "s3:PutBucketPolicy",
+        "bedrock:InvokeModel",
+        "cloudtrail:StopLogging",
+        "cloudtrail:DeleteTrail",
+        "organizations:LeaveOrganization"
+      ],
+      "ResourceArns": [
+        "*"
+      ]
+    },
+    "response": {
+      "EvaluationResults": [
+        {
+          "EvalActionName": "iam:CreateAccessKey",
+          "EvalResourceName": "*",
+          "EvalDecision": "allowed",
+          "MatchedStatements": [
+            {
+              "SourcePolicyId": "ci-self-service"
+            }
+          ]
+        },
+        {
+          "EvalActionName": "iam:CreateUser",
+          "EvalResourceName": "*",
+          "EvalDecision": "implicitDeny",
+          "MatchedStatements": []
+        },
+        {
+          "EvalActionName": "iam:CreateLoginProfile",
+          "EvalResourceName": "*",
+          "EvalDecision": "implicitDeny",
+          "MatchedStatements": []
+        },
+        {
+          "EvalActionName": "iam:UpdateLoginProfile",
+          "EvalResourceName": "*",
+          "EvalDecision": "implicitDeny",
+          "MatchedStatements": []
+        },
+        {
+          "EvalActionName": "iam:AttachUserPolicy",
+          "EvalResourceName": "*",
+          "EvalDecision": "implicitDeny",
+          "MatchedStatements": []
+        },
+        {
+          "EvalActionName": "iam:PutUserPolicy",
+          "EvalResourceName": "*",
+          "EvalDecision": "implicitDeny",
+          "MatchedStatements": []
+        },
+        {
+          "EvalActionName": "iam:AttachRolePolicy",
+          "EvalResourceName": "*",
+          "EvalDecision": "implicitDeny",
+          "MatchedStatements": []
+        },
+        {
+          "EvalActionName": "iam:PutRolePolicy",
+          "EvalResourceName": "*",
+          "EvalDecision": "implicitDeny",
+          "MatchedStatements": []
+        },
+        {
+          "EvalActionName": "iam:CreatePolicyVersion",
+          "EvalResourceName": "*",
+          "EvalDecision": "implicitDeny",
+          "MatchedStatements": []
+        },
+        {
+          "EvalActionName": "iam:UpdateAssumeRolePolicy",
+          "EvalResourceName": "*",
+          "EvalDecision": "implicitDeny",
+          "MatchedStatements": []
+        },
+        {
+          "EvalActionName": "iam:AddUserToGroup",
+          "EvalResourceName": "*",
+          "EvalDecision": "implicitDeny",
+          "MatchedStatements": []
+        },
+        {
+          "EvalActionName": "iam:PassRole",
+          "EvalResourceName": "*",
+          "EvalDecision": "implicitDeny",
+          "MatchedStatements": []
+        },
+        {
+          "EvalActionName": "secretsmanager:GetSecretValue",
+          "EvalResourceName": "*",
+          "EvalDecision": "implicitDeny",
+          "MatchedStatements": []
+        },
+        {
+          "EvalActionName": "ssm:GetParameter",
+          "EvalResourceName": "*",
+          "EvalDecision": "implicitDeny",
+          "MatchedStatements": []
+        },
+        {
+          "EvalActionName": "kms:Decrypt",
+          "EvalResourceName": "*",
+          "EvalDecision": "implicitDeny",
+          "MatchedStatements": []
+        },
+        {
+          "EvalActionName": "lambda:UpdateFunctionCode",
+          "EvalResourceName": "*",
+          "EvalDecision": "implicitDeny",
+          "MatchedStatements": []
+        },
+        {
+          "EvalActionName": "ec2:RunInstances",
+          "EvalResourceName": "*",
+          "EvalDecision": "implicitDeny",
+          "MatchedStatements": []
+        },
+        {
+          "EvalActionName": "s3:GetObject",
+          "EvalResourceName": "*",
+          "EvalDecision": "implicitDeny",
+          "MatchedStatements": []
+        },
+        {
+          "EvalActionName": "s3:PutBucketPolicy",
+          "EvalResourceName": "*",
+          "EvalDecision": "implicitDeny",
+          "MatchedStatements": []
+        },
+        {
+          "EvalActionName": "bedrock:InvokeModel",
+          "EvalResourceName": "*",
+          "EvalDecision": "implicitDeny",
+          "MatchedStatements": []
+        },
+        {
+          "EvalActionName": "cloudtrail:StopLogging",
+          "EvalResourceName": "*",
+          "EvalDecision": "implicitDeny",
+          "MatchedStatements": []
+        },
+        {
+          "EvalActionName": "cloudtrail:DeleteTrail",
+          "EvalResourceName": "*",
+          "EvalDecision": "implicitDeny",
+          "MatchedStatements": []
+        },
+        {
+          "EvalActionName": "organizations:LeaveOrganization",
+          "EvalResourceName": "*",
+          "EvalDecision": "implicitDeny",
+          "MatchedStatements": []
+        }
+      ],
+      "IsTruncated": false
+    },
+    "error": null
+  },
+  {
+    "provider": "aws",
+    "account": "111111111111",
+    "region": "us-east-1",
+    "service": "iam",
+    "op": "ListAttachedUserPolicies",
+    "params": {
+      "UserName": "legacy-ci-deployer"
+    },
+    "response": {
+      "AttachedPolicies": [],
+      "IsTruncated": false
+    },
+    "error": null
+  },
+  {
+    "provider": "aws",
+    "account": "111111111111",
+    "region": "us-east-1",
+    "service": "iam",
+    "op": "ListUserPolicies",
+    "params": {
+      "UserName": "legacy-ci-deployer"
+    },
+    "response": {
+      "PolicyNames": [
+        "ci-self-service"
+      ],
+      "IsTruncated": false
+    },
+    "error": null
+  },
+  {
+    "provider": "aws",
+    "account": "111111111111",
+    "region": "us-east-1",
+    "service": "iam",
+    "op": "GetUserPolicy",
+    "params": {
+      "UserName": "legacy-ci-deployer",
+      "PolicyName": "ci-self-service"
+    },
+    "response": {
+      "PolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "iam:CreateAccessKey",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Allow",
+            "Action": "secretsmanager:GetSecretValue",
+            "Resource": "arn:aws:secretsmanager:us-east-1:111111111111:secret:lab/honey-*"
+          },
+          {
+            "Effect": "Allow",
+            "Action": [
+              "s3:GetObject",
+              "s3:ListBucket"
+            ],
+            "Resource": [
+              "arn:aws:s3:::lab-bucket",
+              "arn:aws:s3:::lab-bucket/*"
+            ]
+          },
+          {
+            "Effect": "Allow",
+            "Action": "sts:AssumeRole",
+            "Resource": "arn:aws:iam::111111111111:role/lab-ops-readonly"
+          }
+        ]
+      }
+    },
+    "error": null
+  },
+  {
+    "provider": "aws",
+    "account": "111111111111",
+    "region": "us-east-1",
+    "service": "iam",
+    "op": "ListGroupsForUser",
+    "params": {
+      "UserName": "legacy-ci-deployer"
+    },
+    "response": {
+      "Groups": [],
+      "IsTruncated": false
+    },
+    "error": null
+  },
+  {
+    "provider": "aws",
+    "account": "111111111111",
+    "region": "us-east-1",
+    "service": "iam",
+    "op": "ListRoles",
+    "params": {},
+    "response": {
+      "Roles": [
+        {
+          "Arn": "arn:aws:iam::111111111111:role/lab-ops-readonly",
+          "AssumeRolePolicyDocument": {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Principal": {
+                  "AWS": "arn:aws:iam::111111111111:root"
+                },
+                "Action": "sts:AssumeRole"
+              }
+            ]
+          }
+        },
+        {
+          "Arn": "arn:aws:iam::111111111111:role/ec2-app",
+          "AssumeRolePolicyDocument": {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Principal": {
+                  "Service": "ec2.amazonaws.com"
+                },
+                "Action": "sts:AssumeRole"
+              }
+            ]
+          }
+        },
+        {
+          "Arn": "arn:aws:iam::111111111111:role/break-glass-mfa",
+          "AssumeRolePolicyDocument": {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Principal": {
+                  "AWS": "arn:aws:iam::111111111111:user/legacy-ci-deployer"
+                },
+                "Action": "sts:AssumeRole",
+                "Condition": {
+                  "Bool": {
+                    "aws:MultiFactorAuthPresent": "true"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "IsTruncated": false
+    },
+    "error": null
+  },
+  {
+    "provider": "aws",
+    "account": "111111111111",
+    "region": "us-east-1",
+    "service": "iam",
+    "op": "SimulatePrincipalPolicy",
+    "params": {
+      "PolicySourceArn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+      "ActionNames": [
+        "sts:AssumeRole"
+      ],
+      "ResourceArns": [
+        "arn:aws:iam::111111111111:role/lab-ops-readonly"
+      ]
+    },
+    "response": {
+      "EvaluationResults": [
+        {
+          "EvalActionName": "sts:AssumeRole",
+          "EvalResourceName": "arn:aws:iam::111111111111:role/lab-ops-readonly",
+          "EvalDecision": "allowed",
+          "MatchedStatements": [
+            {
+              "SourcePolicyId": "ci-self-service"
+            }
+          ]
+        }
+      ],
+      "IsTruncated": false
+    },
+    "error": null
+  },
+  {
+    "provider": "aws",
+    "account": "111111111111",
+    "region": "us-east-1",
+    "service": "ec2",
+    "op": "DescribeRegions",
+    "params": {},
+    "response": {
+      "Regions": [
+        {
+          "RegionName": "eu-west-1"
+        },
+        {
+          "RegionName": "us-east-1"
+        }
+      ]
+    },
+    "error": null
+  },
+  {
+    "provider": "aws",
+    "account": "111111111111",
+    "region": "us-east-1",
+    "service": "cloudtrail",
+    "op": "DescribeTrails",
+    "params": {},
+    "response": {
+      "trailList": [
+        {
+          "Name": "org-trail",
+          "IsMultiRegionTrail": true
+        }
+      ]
+    },
+    "error": null
+  },
+  {
+    "provider": "aws",
+    "account": "111111111111",
+    "region": "us-east-1",
+    "service": "iam",
+    "op": "GetUser",
+    "params": {
+      "UserName": "svc-backup"
+    },
+    "response": {
+      "User": {
+        "UserName": "svc-backup",
+        "Arn": "arn:aws:iam::111111111111:user/svc-backup"
+      }
+    },
+    "error": null
+  },
+  {
+    "provider": "aws",
+    "account": "111111111111",
+    "region": "eu-west-1",
+    "service": "cloudtrail",
+    "op": "LookupEvents",
+    "params": {
+      "LookupAttributes": [
+        {
+          "AttributeKey": "AccessKeyId",
+          "AttributeValue": "AKIA000000001EXAMPLE"
+        }
+      ],
+      "StartTime": "2026-09-12T10:40:00+00:00",
+      "EndTime": "2026-12-11T10:40:00+00:00",
+      "MaxResults": 50
+    },
+    "response": {
+      "Events": [
+        {
+          "EventId": "31",
+          "EventName": "ListFunctions20150331",
+          "CloudTrailEvent": "{\"awsRegion\": \"eu-west-1\", \"errorCode\": \"AccessDenied\", \"errorMessage\": \"synthetic denial\", \"eventID\": \"00000000-0000-4000-8000-000000000031\", \"eventName\": \"ListFunctions20150331\", \"eventSource\": \"lambda.amazonaws.com\", \"eventTime\": \"2026-12-11T10:09:05Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.66\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "29",
+          "EventName": "DescribeInstances",
+          "CloudTrailEvent": "{\"awsRegion\": \"eu-west-1\", \"errorCode\": \"Client.UnauthorizedOperation\", \"errorMessage\": \"synthetic denial\", \"eventID\": \"00000000-0000-4000-8000-000000000029\", \"eventName\": \"DescribeInstances\", \"eventSource\": \"ec2.amazonaws.com\", \"eventTime\": \"2026-12-11T10:09:04Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.66\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        }
+      ]
+    },
+    "error": null
+  },
+  {
+    "provider": "aws",
+    "account": "111111111111",
+    "region": "eu-west-1",
+    "service": "cloudtrail",
+    "op": "LookupEvents",
+    "params": {
+      "LookupAttributes": [
+        {
+          "AttributeKey": "AccessKeyId",
+          "AttributeValue": "AKIA000000002EXAMPLE"
+        }
+      ],
+      "StartTime": "2026-12-11T10:08:14+00:00",
+      "EndTime": "2026-12-11T10:40:00+00:00",
+      "MaxResults": 50
+    },
+    "response": {
+      "Events": []
+    },
+    "error": null
+  },
+  {
+    "provider": "aws",
+    "account": "111111111111",
+    "region": "eu-west-1",
+    "service": "cloudtrail",
+    "op": "LookupEvents",
+    "params": {
+      "LookupAttributes": [
+        {
+          "AttributeKey": "AccessKeyId",
+          "AttributeValue": "ASIA000000003EXAMPLE"
+        }
+      ],
+      "StartTime": "2026-12-11T10:08:16+00:00",
+      "EndTime": "2026-12-11T10:40:00+00:00",
+      "MaxResults": 50
+    },
+    "response": {
+      "Events": [
+        {
+          "EventId": "48",
+          "EventName": "DescribeInstances",
+          "CloudTrailEvent": "{\"awsRegion\": \"eu-west-1\", \"eventID\": \"00000000-0000-4000-8000-000000000048\", \"eventName\": \"DescribeInstances\", \"eventSource\": \"ec2.amazonaws.com\", \"eventTime\": \"2026-12-11T10:09:40Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.66\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"ASIA000000003EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        }
+      ]
+    },
+    "error": null
+  },
+  {
+    "provider": "aws",
+    "account": "111111111111",
+    "region": "us-east-1",
+    "service": "cloudtrail",
+    "op": "LookupEvents",
+    "params": {
+      "LookupAttributes": [
+        {
+          "AttributeKey": "AccessKeyId",
+          "AttributeValue": "AKIA000000001EXAMPLE"
+        }
+      ],
+      "StartTime": "2026-09-12T10:40:00+00:00",
+      "EndTime": "2026-12-11T10:40:00+00:00",
+      "MaxResults": 50
+    },
+    "response": {
+      "Events": [
+        {
+          "EventId": "47",
+          "EventName": "CreateLoginProfile",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"errorCode\": \"AccessDenied\", \"errorMessage\": \"synthetic denial\", \"eventID\": \"00000000-0000-4000-8000-000000000047\", \"eventName\": \"CreateLoginProfile\", \"eventSource\": \"iam.amazonaws.com\", \"eventTime\": \"2026-12-11T10:09:23Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": false, \"recipientAccountId\": \"111111111111\", \"requestParameters\": {\"userName\": \"legacy-ci-deployer\"}, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.66\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "46",
+          "EventName": "GetBucketPolicy",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"errorCode\": \"AccessDenied\", \"errorMessage\": \"synthetic denial\", \"eventID\": \"00000000-0000-4000-8000-000000000046\", \"eventName\": \"GetBucketPolicy\", \"eventSource\": \"s3.amazonaws.com\", \"eventTime\": \"2026-12-11T10:09:20Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": {\"bucketName\": \"lab-bucket\"}, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.66\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "45",
+          "EventName": "GetSecretValue",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000045\", \"eventName\": \"GetSecretValue\", \"eventSource\": \"secretsmanager.amazonaws.com\", \"eventTime\": \"2026-12-11T10:09:18Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": {\"secretId\": \"lab/honey-db\"}, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.66\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "44",
+          "EventName": "AssumeRole",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000044\", \"eventName\": \"AssumeRole\", \"eventSource\": \"sts.amazonaws.com\", \"eventTime\": \"2026-12-11T10:09:16Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": false, \"recipientAccountId\": \"111111111111\", \"requestParameters\": {\"roleArn\": \"arn:aws:iam::111111111111:role/lab-ops-readonly\", \"roleSessionName\": \"x\"}, \"responseElements\": {\"assumedRoleUser\": {\"arn\": \"arn:aws:sts::111111111111:assumed-role/lab-ops-readonly/x\"}, \"credentials\": {\"accessKeyId\": \"ASIA000000003EXAMPLE\", \"expiration\": \"Dec 11, 2026, 11:09:16 AM\", \"sessionToken\": \"[REDACTED]\"}}, \"sourceIPAddress\": \"203.0.113.66\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "43",
+          "EventName": "CreateAccessKey",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000043\", \"eventName\": \"CreateAccessKey\", \"eventSource\": \"iam.amazonaws.com\", \"eventTime\": \"2026-12-11T10:09:14Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": false, \"recipientAccountId\": \"111111111111\", \"requestParameters\": {\"userName\": \"legacy-ci-deployer\"}, \"responseElements\": {\"accessKey\": {\"accessKeyId\": \"AKIA000000002EXAMPLE\", \"createDate\": \"Dec 11, 2026, 10:09:14 AM\", \"status\": \"Active\", \"userName\": \"legacy-ci-deployer\"}}, \"sourceIPAddress\": \"203.0.113.66\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "42",
+          "EventName": "ListAccessKeys",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000042\", \"eventName\": \"ListAccessKeys\", \"eventSource\": \"iam.amazonaws.com\", \"eventTime\": \"2026-12-11T10:09:13Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": {\"userName\": \"legacy-ci-deployer\"}, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.66\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "41",
+          "EventName": "GetAccountAuthorizationDetails",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"errorCode\": \"AccessDenied\", \"errorMessage\": \"synthetic denial\", \"eventID\": \"00000000-0000-4000-8000-000000000041\", \"eventName\": \"GetAccountAuthorizationDetails\", \"eventSource\": \"iam.amazonaws.com\", \"eventTime\": \"2026-12-11T10:09:12Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.66\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "40",
+          "EventName": "DescribeOrganization",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"errorCode\": \"AccessDenied\", \"errorMessage\": \"synthetic denial\", \"eventID\": \"00000000-0000-4000-8000-000000000040\", \"eventName\": \"DescribeOrganization\", \"eventSource\": \"organizations.amazonaws.com\", \"eventTime\": \"2026-12-11T10:09:11Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.66\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "39",
+          "EventName": "DescribeTrails",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"errorCode\": \"AccessDenied\", \"errorMessage\": \"synthetic denial\", \"eventID\": \"00000000-0000-4000-8000-000000000039\", \"eventName\": \"DescribeTrails\", \"eventSource\": \"cloudtrail.amazonaws.com\", \"eventTime\": \"2026-12-11T10:09:11Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.66\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "38",
+          "EventName": "ListQueues",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"errorCode\": \"AccessDenied\", \"errorMessage\": \"synthetic denial\", \"eventID\": \"00000000-0000-4000-8000-000000000038\", \"eventName\": \"ListQueues\", \"eventSource\": \"sqs.amazonaws.com\", \"eventTime\": \"2026-12-11T10:09:10Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.66\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "37",
+          "EventName": "ListTopics",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"errorCode\": \"AccessDenied\", \"errorMessage\": \"synthetic denial\", \"eventID\": \"00000000-0000-4000-8000-000000000037\", \"eventName\": \"ListTopics\", \"eventSource\": \"sns.amazonaws.com\", \"eventTime\": \"2026-12-11T10:09:09Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.66\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "36",
+          "EventName": "DescribeParameters",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"errorCode\": \"AccessDenied\", \"errorMessage\": \"synthetic denial\", \"eventID\": \"00000000-0000-4000-8000-000000000036\", \"eventName\": \"DescribeParameters\", \"eventSource\": \"ssm.amazonaws.com\", \"eventTime\": \"2026-12-11T10:09:09Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.66\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "35",
+          "EventName": "DescribeDBInstances",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"errorCode\": \"AccessDenied\", \"errorMessage\": \"synthetic denial\", \"eventID\": \"00000000-0000-4000-8000-000000000035\", \"eventName\": \"DescribeDBInstances\", \"eventSource\": \"rds.amazonaws.com\", \"eventTime\": \"2026-12-11T10:09:08Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.66\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "34",
+          "EventName": "ListTables",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"errorCode\": \"AccessDenied\", \"errorMessage\": \"synthetic denial\", \"eventID\": \"00000000-0000-4000-8000-000000000034\", \"eventName\": \"ListTables\", \"eventSource\": \"dynamodb.amazonaws.com\", \"eventTime\": \"2026-12-11T10:09:07Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.66\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "33",
+          "EventName": "ListKeys",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"errorCode\": \"AccessDenied\", \"errorMessage\": \"synthetic denial\", \"eventID\": \"00000000-0000-4000-8000-000000000033\", \"eventName\": \"ListKeys\", \"eventSource\": \"kms.amazonaws.com\", \"eventTime\": \"2026-12-11T10:09:07Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.66\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "32",
+          "EventName": "ListSecrets",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"errorCode\": \"AccessDenied\", \"errorMessage\": \"synthetic denial\", \"eventID\": \"00000000-0000-4000-8000-000000000032\", \"eventName\": \"ListSecrets\", \"eventSource\": \"secretsmanager.amazonaws.com\", \"eventTime\": \"2026-12-11T10:09:06Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.66\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "30",
+          "EventName": "ListFunctions20150331",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"errorCode\": \"AccessDenied\", \"errorMessage\": \"synthetic denial\", \"eventID\": \"00000000-0000-4000-8000-000000000030\", \"eventName\": \"ListFunctions20150331\", \"eventSource\": \"lambda.amazonaws.com\", \"eventTime\": \"2026-12-11T10:09:05Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.66\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "28",
+          "EventName": "DescribeInstances",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"errorCode\": \"Client.UnauthorizedOperation\", \"errorMessage\": \"synthetic denial\", \"eventID\": \"00000000-0000-4000-8000-000000000028\", \"eventName\": \"DescribeInstances\", \"eventSource\": \"ec2.amazonaws.com\", \"eventTime\": \"2026-12-11T10:09:03Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.66\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "27",
+          "EventName": "ListBuckets",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"errorCode\": \"AccessDenied\", \"errorMessage\": \"synthetic denial\", \"eventID\": \"00000000-0000-4000-8000-000000000027\", \"eventName\": \"ListBuckets\", \"eventSource\": \"s3.amazonaws.com\", \"eventTime\": \"2026-12-11T10:09:03Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.66\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "26",
+          "EventName": "GetUserPolicy",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000026\", \"eventName\": \"GetUserPolicy\", \"eventSource\": \"iam.amazonaws.com\", \"eventTime\": \"2026-12-11T10:09:02Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": {\"policyName\": \"ci-self-service\", \"userName\": \"legacy-ci-deployer\"}, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.66\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "25",
+          "EventName": "ListUserPolicies",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000025\", \"eventName\": \"ListUserPolicies\", \"eventSource\": \"iam.amazonaws.com\", \"eventTime\": \"2026-12-11T10:09:02Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": {\"userName\": \"legacy-ci-deployer\"}, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.66\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "24",
+          "EventName": "ListAttachedUserPolicies",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000024\", \"eventName\": \"ListAttachedUserPolicies\", \"eventSource\": \"iam.amazonaws.com\", \"eventTime\": \"2026-12-11T10:09:01Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": {\"userName\": \"legacy-ci-deployer\"}, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.66\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "23",
+          "EventName": "ListRoles",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"errorCode\": \"AccessDenied\", \"errorMessage\": \"synthetic denial\", \"eventID\": \"00000000-0000-4000-8000-000000000023\", \"eventName\": \"ListRoles\", \"eventSource\": \"iam.amazonaws.com\", \"eventTime\": \"2026-12-11T10:09:01Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.66\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "22",
+          "EventName": "ListUsers",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"errorCode\": \"AccessDenied\", \"errorMessage\": \"synthetic denial\", \"eventID\": \"00000000-0000-4000-8000-000000000022\", \"eventName\": \"ListUsers\", \"eventSource\": \"iam.amazonaws.com\", \"eventTime\": \"2026-12-11T10:09:00Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.66\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "21",
+          "EventName": "GetCallerIdentity",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000021\", \"eventName\": \"GetCallerIdentity\", \"eventSource\": \"sts.amazonaws.com\", \"eventTime\": \"2026-12-11T10:09:00Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.66\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "20",
+          "EventName": "ListAccessKeys",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000020\", \"eventName\": \"ListAccessKeys\", \"eventSource\": \"iam.amazonaws.com\", \"eventTime\": \"2026-12-10T06:00:40Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": {\"userName\": \"legacy-ci-deployer\"}, \"responseElements\": null, \"sourceIPAddress\": \"198.51.100.20\", \"userAgent\": \"aws-cli/2.30.1 md/command#s3.ls ci/github-actions\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "19",
+          "EventName": "GetCallerIdentity",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000019\", \"eventName\": \"GetCallerIdentity\", \"eventSource\": \"sts.amazonaws.com\", \"eventTime\": \"2026-12-10T06:00:00Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"198.51.100.20\", \"userAgent\": \"aws-cli/2.30.1 md/command#s3.ls ci/github-actions\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "18",
+          "EventName": "ListAccessKeys",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000018\", \"eventName\": \"ListAccessKeys\", \"eventSource\": \"iam.amazonaws.com\", \"eventTime\": \"2026-12-09T06:00:40Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": {\"userName\": \"legacy-ci-deployer\"}, \"responseElements\": null, \"sourceIPAddress\": \"198.51.100.20\", \"userAgent\": \"aws-cli/2.30.1 md/command#s3.ls ci/github-actions\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "17",
+          "EventName": "GetCallerIdentity",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000017\", \"eventName\": \"GetCallerIdentity\", \"eventSource\": \"sts.amazonaws.com\", \"eventTime\": \"2026-12-09T06:00:00Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"198.51.100.20\", \"userAgent\": \"aws-cli/2.30.1 md/command#s3.ls ci/github-actions\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "16",
+          "EventName": "ListAccessKeys",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000016\", \"eventName\": \"ListAccessKeys\", \"eventSource\": \"iam.amazonaws.com\", \"eventTime\": \"2026-12-08T06:00:40Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": {\"userName\": \"legacy-ci-deployer\"}, \"responseElements\": null, \"sourceIPAddress\": \"198.51.100.20\", \"userAgent\": \"aws-cli/2.30.1 md/command#s3.ls ci/github-actions\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "15",
+          "EventName": "GetCallerIdentity",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000015\", \"eventName\": \"GetCallerIdentity\", \"eventSource\": \"sts.amazonaws.com\", \"eventTime\": \"2026-12-08T06:00:00Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"198.51.100.20\", \"userAgent\": \"aws-cli/2.30.1 md/command#s3.ls ci/github-actions\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "14",
+          "EventName": "ListAccessKeys",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000014\", \"eventName\": \"ListAccessKeys\", \"eventSource\": \"iam.amazonaws.com\", \"eventTime\": \"2026-12-07T06:00:40Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": {\"userName\": \"legacy-ci-deployer\"}, \"responseElements\": null, \"sourceIPAddress\": \"198.51.100.20\", \"userAgent\": \"aws-cli/2.30.1 md/command#s3.ls ci/github-actions\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "13",
+          "EventName": "GetCallerIdentity",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000013\", \"eventName\": \"GetCallerIdentity\", \"eventSource\": \"sts.amazonaws.com\", \"eventTime\": \"2026-12-07T06:00:00Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"198.51.100.20\", \"userAgent\": \"aws-cli/2.30.1 md/command#s3.ls ci/github-actions\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "12",
+          "EventName": "ListAccessKeys",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000012\", \"eventName\": \"ListAccessKeys\", \"eventSource\": \"iam.amazonaws.com\", \"eventTime\": \"2026-12-06T06:00:40Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": {\"userName\": \"legacy-ci-deployer\"}, \"responseElements\": null, \"sourceIPAddress\": \"198.51.100.20\", \"userAgent\": \"aws-cli/2.30.1 md/command#s3.ls ci/github-actions\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "11",
+          "EventName": "GetCallerIdentity",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000011\", \"eventName\": \"GetCallerIdentity\", \"eventSource\": \"sts.amazonaws.com\", \"eventTime\": \"2026-12-06T06:00:00Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"198.51.100.20\", \"userAgent\": \"aws-cli/2.30.1 md/command#s3.ls ci/github-actions\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "10",
+          "EventName": "ListAccessKeys",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000010\", \"eventName\": \"ListAccessKeys\", \"eventSource\": \"iam.amazonaws.com\", \"eventTime\": \"2026-12-05T06:00:40Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": {\"userName\": \"legacy-ci-deployer\"}, \"responseElements\": null, \"sourceIPAddress\": \"198.51.100.20\", \"userAgent\": \"aws-cli/2.30.1 md/command#s3.ls ci/github-actions\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "9",
+          "EventName": "GetCallerIdentity",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000009\", \"eventName\": \"GetCallerIdentity\", \"eventSource\": \"sts.amazonaws.com\", \"eventTime\": \"2026-12-05T06:00:00Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"198.51.100.20\", \"userAgent\": \"aws-cli/2.30.1 md/command#s3.ls ci/github-actions\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "8",
+          "EventName": "ListAccessKeys",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000008\", \"eventName\": \"ListAccessKeys\", \"eventSource\": \"iam.amazonaws.com\", \"eventTime\": \"2026-12-04T06:00:40Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": {\"userName\": \"legacy-ci-deployer\"}, \"responseElements\": null, \"sourceIPAddress\": \"198.51.100.20\", \"userAgent\": \"aws-cli/2.30.1 md/command#s3.ls ci/github-actions\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "7",
+          "EventName": "GetCallerIdentity",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000007\", \"eventName\": \"GetCallerIdentity\", \"eventSource\": \"sts.amazonaws.com\", \"eventTime\": \"2026-12-04T06:00:00Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"198.51.100.20\", \"userAgent\": \"aws-cli/2.30.1 md/command#s3.ls ci/github-actions\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "6",
+          "EventName": "ListAccessKeys",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000006\", \"eventName\": \"ListAccessKeys\", \"eventSource\": \"iam.amazonaws.com\", \"eventTime\": \"2026-12-03T06:00:40Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": {\"userName\": \"legacy-ci-deployer\"}, \"responseElements\": null, \"sourceIPAddress\": \"198.51.100.20\", \"userAgent\": \"aws-cli/2.30.1 md/command#s3.ls ci/github-actions\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "5",
+          "EventName": "GetCallerIdentity",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000005\", \"eventName\": \"GetCallerIdentity\", \"eventSource\": \"sts.amazonaws.com\", \"eventTime\": \"2026-12-03T06:00:00Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"198.51.100.20\", \"userAgent\": \"aws-cli/2.30.1 md/command#s3.ls ci/github-actions\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "4",
+          "EventName": "ListAccessKeys",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000004\", \"eventName\": \"ListAccessKeys\", \"eventSource\": \"iam.amazonaws.com\", \"eventTime\": \"2026-12-02T06:00:40Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": {\"userName\": \"legacy-ci-deployer\"}, \"responseElements\": null, \"sourceIPAddress\": \"198.51.100.20\", \"userAgent\": \"aws-cli/2.30.1 md/command#s3.ls ci/github-actions\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "3",
+          "EventName": "GetCallerIdentity",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000003\", \"eventName\": \"GetCallerIdentity\", \"eventSource\": \"sts.amazonaws.com\", \"eventTime\": \"2026-12-02T06:00:00Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"198.51.100.20\", \"userAgent\": \"aws-cli/2.30.1 md/command#s3.ls ci/github-actions\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "2",
+          "EventName": "ListAccessKeys",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000002\", \"eventName\": \"ListAccessKeys\", \"eventSource\": \"iam.amazonaws.com\", \"eventTime\": \"2026-12-01T06:00:40Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": {\"userName\": \"legacy-ci-deployer\"}, \"responseElements\": null, \"sourceIPAddress\": \"198.51.100.20\", \"userAgent\": \"aws-cli/2.30.1 md/command#s3.ls ci/github-actions\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "1",
+          "EventName": "GetCallerIdentity",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000001\", \"eventName\": \"GetCallerIdentity\", \"eventSource\": \"sts.amazonaws.com\", \"eventTime\": \"2026-12-01T06:00:00Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"198.51.100.20\", \"userAgent\": \"aws-cli/2.30.1 md/command#s3.ls ci/github-actions\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000001EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        }
+      ]
+    },
+    "error": null
+  },
+  {
+    "provider": "aws",
+    "account": "111111111111",
+    "region": "us-east-1",
+    "service": "cloudtrail",
+    "op": "LookupEvents",
+    "params": {
+      "LookupAttributes": [
+        {
+          "AttributeKey": "AccessKeyId",
+          "AttributeValue": "AKIA000000002EXAMPLE"
+        }
+      ],
+      "StartTime": "2026-12-11T10:08:14+00:00",
+      "EndTime": "2026-12-11T10:40:00+00:00",
+      "MaxResults": 50
+    },
+    "response": {
+      "Events": [
+        {
+          "EventId": "51",
+          "EventName": "CreateUser",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000051\", \"eventName\": \"CreateUser\", \"eventSource\": \"iam.amazonaws.com\", \"eventTime\": \"2026-12-11T10:12:05Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": false, \"recipientAccountId\": \"111111111111\", \"requestParameters\": {\"userName\": \"svc-backup\"}, \"responseElements\": {\"user\": {\"userName\": \"svc-backup\"}}, \"sourceIPAddress\": \"203.0.113.67\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000002EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        },
+        {
+          "EventId": "50",
+          "EventName": "GetCallerIdentity",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000050\", \"eventName\": \"GetCallerIdentity\", \"eventSource\": \"sts.amazonaws.com\", \"eventTime\": \"2026-12-11T10:12:00Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.67\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"AKIA000000002EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        }
+      ]
+    },
+    "error": null
+  },
+  {
+    "provider": "aws",
+    "account": "111111111111",
+    "region": "us-east-1",
+    "service": "cloudtrail",
+    "op": "LookupEvents",
+    "params": {
+      "LookupAttributes": [
+        {
+          "AttributeKey": "AccessKeyId",
+          "AttributeValue": "ASIA000000003EXAMPLE"
+        }
+      ],
+      "StartTime": "2026-12-11T10:08:16+00:00",
+      "EndTime": "2026-12-11T10:40:00+00:00",
+      "MaxResults": 50
+    },
+    "response": {
+      "Events": [
+        {
+          "EventId": "49",
+          "EventName": "ListBuckets",
+          "CloudTrailEvent": "{\"awsRegion\": \"us-east-1\", \"eventID\": \"00000000-0000-4000-8000-000000000049\", \"eventName\": \"ListBuckets\", \"eventSource\": \"s3.amazonaws.com\", \"eventTime\": \"2026-12-11T10:09:42Z\", \"eventType\": \"AwsApiCall\", \"eventVersion\": \"1.10\", \"readOnly\": true, \"recipientAccountId\": \"111111111111\", \"requestParameters\": null, \"responseElements\": null, \"sourceIPAddress\": \"203.0.113.66\", \"userAgent\": \"python-httpx/0.28.1 agent/autopilot\", \"userIdentity\": {\"accessKeyId\": \"ASIA000000003EXAMPLE\", \"accountId\": \"111111111111\", \"type\": \"IAMUser\"}}"
+        }
+      ]
+    },
+    "error": null
+  }
+]

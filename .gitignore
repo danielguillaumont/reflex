@@ -31,3 +31,4 @@ lab/**/secrets/
 .idea/
 .DS_Store
 Thumbs.db
+lab/runs/

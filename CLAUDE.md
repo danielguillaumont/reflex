@@ -29,7 +29,7 @@ uv sync                      # install
 uv run pytest                # tests (live tests need REFLEX_LIVE=1)
 uv run ruff check --fix      # lint
 uv run ruff format           # format
-uv run mypy src tests        # strict types
+uv run mypy src tests scripts lab  # strict types
 uv run reflex --help
 ```
 
