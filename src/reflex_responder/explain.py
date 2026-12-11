@@ -15,6 +15,7 @@ from reflex_responder.ledger import Ledger
 from reflex_responder.models import Case, CredentialSummary
 from reflex_responder.providers.base import Ctx, Provider
 from reflex_responder.sources.base import ResponseStore
+from reflex_responder.timeline import process
 
 META_FILE = "meta.json"
 
@@ -26,7 +27,7 @@ def run_explain(
     grants, events, children, moves = [], [], [], []
     if ident is not None:
         grants = provider.reach(ident, ctx)
-        events = provider.trace(ref, ident, ctx)
+        events = process(provider.trace(ref, ident, ctx), ctx)
         children = provider.children(ident, events, ctx)
         moves = provider.next_moves(ident, children, ctx)
     case = Case(

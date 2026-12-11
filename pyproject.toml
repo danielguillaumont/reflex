@@ -13,7 +13,9 @@ classifiers = [
     "Operating System :: OS Independent",
 ]
 dependencies = [
+    "azure-identity>=1.27.1",
     "boto3>=1.44.23",
+    "httpx>=0.29.0",
     "jinja2>=3.1.6",
     "pydantic>=2.14.4",
     "pyyaml>=6.0.4",
@@ -55,6 +57,7 @@ testpaths = ["tests"]
 addopts = "-ra --strict-markers -m 'not live'"
 markers = [
     "live: needs real cloud credentials and a lab account (set REFLEX_LIVE=1)",
+    "mock_http: uses respx to mock HTTP; live HTTP stays blocked by respx itself",
 ]
 
 [tool.coverage.run]
@@ -72,6 +75,7 @@ dev = [
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
+    "respx>=0.23.1",
     "ruff>=0.17.7",
     "types-pyyaml>=6.0.12.20261206",
 ]
