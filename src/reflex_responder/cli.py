@@ -15,6 +15,7 @@ from typing import Annotated, NoReturn
 import typer
 
 from reflex_responder import __version__
+from reflex_responder.case import LEDGER_FILE, resolve_case_dir
 from reflex_responder.intake import (
     Intake,
     IntakeError,
@@ -139,6 +140,22 @@ def doctor() -> None:
 
 
 @app.command()
-def verify() -> None:
+def verify(
+    case: Annotated[str, typer.Argument(help="Case folder, or a case ID under ./cases")],
+) -> None:
     """Check a case folder's hash-chained ledger."""
-    _not_built("M2")
+    from reflex_responder.ledger import verify as verify_ledger
+
+    try:
+        folder = resolve_case_dir(case)
+    except FileNotFoundError:
+        _fail(f"No case folder found for {case!r}.")
+    path = folder / LEDGER_FILE
+    if not path.exists():
+        _fail(f"{path} doesn't exist.")
+    result = verify_ledger(path)
+    if result.ok:
+        typer.echo(f"OK: {result.count} entries, head {result.head}")
+        return
+    typer.echo(f"BROKEN at line {result.first_bad_line}: {result.reason}", err=True)
+    raise typer.Exit(code=EXIT_ERROR)

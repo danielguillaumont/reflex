@@ -11,7 +11,7 @@ from tests import fakes
 
 runner = CliRunner()
 
-STUBS = ["replay", "doctor", "verify"]
+STUBS = ["replay", "doctor"]
 
 
 def test_version_matches_installed_package() -> None:
@@ -24,7 +24,7 @@ def test_version_matches_installed_package() -> None:
 def test_help_lists_every_command() -> None:
     result = runner.invoke(app, ["--help"])
     assert result.exit_code == 0
-    for command in ["explain", *STUBS]:
+    for command in ["explain", "verify", *STUBS]:
         assert command in result.output
 
 
@@ -91,3 +91,26 @@ def test_run_refuses_a_secret_in_argv(
     err = capsys.readouterr().err
     assert "shell history" in err
     assert secret not in err
+
+
+def test_verify_ok_and_broken(tmp_path: Path) -> None:
+    from reflex_responder.ledger import Ledger
+
+    folder = tmp_path / "RFX-20261211-a1b2"
+    led = Ledger(folder / "ledger.jsonl")
+    led.append("GetUser", service="iam")
+    led.append("ListAccessKeys", service="iam")
+    ok = runner.invoke(app, ["verify", str(folder)])
+    assert ok.exit_code == 0
+    assert "OK: 2 entries" in ok.output
+
+    path = folder / "ledger.jsonl"
+    path.write_text(path.read_text(encoding="utf-8").replace("GetUser", "GetUsr"), "utf-8")
+    broken = runner.invoke(app, ["verify", str(folder)])
+    assert broken.exit_code == EXIT_ERROR
+    assert "BROKEN at line 1" in broken.output
+
+
+def test_verify_missing_case(tmp_path: Path) -> None:
+    result = runner.invoke(app, ["verify", str(tmp_path / "nope")])
+    assert result.exit_code == EXIT_ERROR

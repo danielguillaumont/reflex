@@ -7,6 +7,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- M2: case model (`Case`, `Identity`, `Grant`, `Event`, `Child`, `SourceCoverage`, `Finding`)
+  with Confirmed / Possible / Unknown grades; hash-chained ledger that stores digests only;
+  finding rules RFX-E-001 to RFX-E-006 and RFX-C-001; self-contained HTML report (strict CSP,
+  all log values escaped) and Markdown report; case folder writer; `reflex verify`.
 - M1: secret intake. `reflex explain` reads one credential from `--stdin`, `--from-file` or
   `--aws-key-id`, classifies it (AWS access and session keys, GitHub classic, fine-grained,
   OAuth and app tokens, Entra client secrets) and prints its kind, display form and

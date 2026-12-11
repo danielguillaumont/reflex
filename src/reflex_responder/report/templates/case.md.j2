@@ -1,0 +1,98 @@
+# Reflex case {{ case.case_id }}
+
+{{ case.credential.label }} `{{ case.credential.display }}` · `{{ case.credential.fingerprint }}` · built {{ case.created_at|ts }} by Reflex {{ case.reflex_version }} ({{ case.mode }})
+{% if case.synthetic %}
+
+> **Synthetic data:** built from a fixture, not from a real account.
+{% endif %}
+
+{% for line in verdict %}
+**{{ line }}**
+
+{% endfor %}
+## Next moves
+
+{% if case.next_moves %}
+Reflex v0.1 never runs these. Review, then run them yourself.
+
+```
+{% for m in case.next_moves %}
+{{ m }}
+{% endfor %}
+```
+{% else %}
+No commands suggested.
+{% endif %}
+
+## Findings
+
+{% if case.findings %}
+| ID | Severity | Finding | Detail |
+|---|---|---|---|
+{% for f in case.findings %}
+| `{{ f.id }}` | {{ f.severity.value }} | {{ f.title|md }} | {{ f.detail|md }} |
+{% endfor %}
+{% else %}
+No findings.
+{% endif %}
+
+## Timeline
+
+{{ suspect|length }} suspect event(s){% if case.leaked_at %}: {{ before }} before the leak, {{ after }} after{% endif %}. Window {{ case.window_start|ts }} to {{ case.window_end|ts }}.
+{% for b in bursts %}
+
+- Burst {{ b.id }}: {{ b.calls }} calls in {{ "%.0f"|format(b.seconds) }}s from {{ b.start|ts }}, {{ b.denied }} denied, {{ b.services }} services.
+{% endfor %}
+
+{% if suspect %}
+| Time (UTC) | Phase | Action | Target | Result | Network | User agent |
+|---|---|---|---|---|---|---|
+{% for e in suspect %}
+| {{ e.time.strftime('%Y-%m-%d %H:%M:%S') }} | {{ e.phase.value }} | `{{ e.action|md }}` | {{ e.target|md }} | {{ e.result.value }} | {{ e.ip|md }}{% if e.novel_network %} **(new)**{% endif %} | {{ e.user_agent|md }} |
+{% endfor %}
+{% else %}
+No suspect activity found in the available sources. Check Coverage before reading this as "no activity".
+{% endif %}
+
+## Reach
+
+{% if grants %}
+| Permission | Scope | Via | Grade | Tier-0 |
+|---|---|---|---|---|
+{% for g in grants %}
+| `{{ g.permission|md }}` | {{ g.scope|md }} | {{ g.via|md }} | {{ g.grade.value }} | {{ 'yes' if g.tier0 else '' }} |
+{% endfor %}
+{% else %}
+Reach unknown.
+{% endif %}
+
+## Created by this credential
+
+{% if case.children %}
+| Kind | ID | Created | By | Still exists |
+|---|---|---|---|---|
+{% for c in case.children %}
+| {{ c.kind }} | `{{ c.id|md }}` | {{ c.created_at|ts }} | `{{ c.created_by|md }}` | {{ 'yes' if c.still_exists else ('no' if c.still_exists == false else 'unknown') }} |
+{% endfor %}
+{% else %}
+Nothing found.
+{% endif %}
+
+## Coverage
+
+| Source | Available | Retention | Covers from | Newest event | Note |
+|---|---|---|---|---|---|
+{% for s in case.coverage %}
+| {{ s.source }} | {{ 'yes' if s.available else 'NO' }} | {% if s.retention_days %}{{ s.retention_days }} days{% endif %} | {{ s.window_start|ts }} | {{ s.newest_event|ts }} | {{ s.reason|md }} |
+{% endfor %}
+{% for n in case.notes %}
+
+{{ n }}
+{% endfor %}
+
+## Evidence
+
+{{ responder|length }} responder event(s) kept apart from the suspect timeline. Every API call Reflex made is in `ledger.jsonl`, hash-chained; check it with `reflex verify`.
+{% if ledger_head %}
+Ledger head: `{{ ledger_head }}`
+{% endif %}

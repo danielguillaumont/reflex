@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Reflex case {{ case.case_id }}</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#120d0b);--ink:light-dark(#141110,#f4ece8);--mute:light-dark(#5d5552,#b7aaa4);--hot:light-dark(#d9330a,#ff6a3d);--soft:light-dark(#fff1ec,#241713);--line:light-dark(#e6dcd8,#3a2a24)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.55 system-ui,"Segoe UI",sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px max(4vw,16px) 48px}
+h1,h2{font-family:"Sofia Sans Condensed","Arial Narrow",system-ui,sans-serif;font-weight:800;line-height:1.1;margin:0 0 .4em}
+h1{font-size:clamp(28px,4vw,40px)}h2{font-size:24px;margin-top:32px;padding-top:12px;border-top:2px solid var(--ink)}
+.verdict{background:var(--hot);color:#fff;padding:18px 20px;margin:14px 0}
+.verdict p{margin:0 0 6px;font-size:17px}.verdict p:first-child{font-size:20px;font-weight:700}
+.meta{color:var(--mute);font-size:14px}
+.synthetic{border:2px dashed var(--hot);padding:8px 12px;font-weight:600;margin:10px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chip{padding:4px 10px;font-size:13.5px;font-weight:600;background:var(--soft)}
+.chip.critical,.chip.high{background:var(--ink);color:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:7px 10px 7px 0;border-bottom:1px solid var(--line)}
+th{color:var(--mute);font-weight:600;font-size:13px}
+tr.after td{background:color-mix(in srgb,var(--hot) 8%,transparent)}
+.novel{color:var(--hot);font-weight:700}
+.denied{color:var(--mute)}
+code,pre{font-family:ui-monospace,Consolas,monospace;font-size:13.5px}
+pre{background:var(--soft);padding:12px;overflow-x:auto;white-space:pre-wrap}
+.leak td{border-top:3px solid var(--hot);font-weight:700;color:var(--hot)}
+.empty{color:var(--mute);font-style:italic}
+</style>
+</head>
+<body>
+<main>
+<h1>Case {{ case.case_id }}</h1>
+<div class="meta">{{ case.credential.label }} {{ case.credential.display }} &middot; {{ case.credential.fingerprint }} &middot; built {{ case.created_at|ts }} by Reflex {{ case.reflex_version }} ({{ case.mode }})</div>
+{% if case.synthetic %}
+<div class="synthetic">Synthetic data: built from a fixture, not from a real account.</div>
+{% endif %}
+<section class="verdict" aria-label="Verdict">
+{% for line in verdict %}<p>{{ line }}</p>
+{% endfor %}
+</section>
+{% if case.findings %}
+<div class="chips">
+{% for f in case.findings %}<span class="chip {{ f.severity.value }}" title="{{ f.detail }}">{{ f.id }} {{ f.title }}</span>
+{% endfor %}
+</div>
+{% endif %}
+
+<h2>Next moves</h2>
+{% if case.next_moves %}
+<p>Reflex v0.1 never runs these. Review, then run them yourself.</p>
+<pre>{% for m in case.next_moves %}{{ m }}
+{% endfor %}</pre>
+{% else %}<p class="empty">No commands suggested.</p>{% endif %}
+
+<h2>Findings</h2>
+{% if case.findings %}
+<div class="scroll"><table>
+<thead><tr><th>ID</th><th>Severity</th><th>Finding</th><th>Detail</th></tr></thead>
+<tbody>
+{% for f in case.findings %}<tr><td><code>{{ f.id }}</code></td><td>{{ f.severity.value }}</td><td>{{ f.title }}</td><td>{{ f.detail }}</td></tr>
+{% endfor %}
+</tbody></table></div>
+{% else %}<p class="empty">No findings.</p>{% endif %}
+
+<h2>Timeline</h2>
+<p class="meta">{{ suspect|length }} suspect event(s){% if case.leaked_at %}: {{ before }} before the leak, {{ after }} after{% endif %}. Window {{ case.window_start|ts }} to {{ case.window_end|ts }}.</p>
+{% if bursts %}
+<p>{% for b in bursts %}<b>Burst {{ b.id }}</b>: {{ b.calls }} calls in {{ "%.0f"|format(b.seconds) }}s from {{ b.start|ts }}, {{ b.denied }} denied, {{ b.services }} services.{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
+{% endif %}
+{% if suspect %}
+<div class="scroll"><table>
+<thead><tr><th>Time (UTC)</th><th>Action</th><th>Target</th><th>Result</th><th>Network</th><th>User agent</th><th>Source</th></tr></thead>
+<tbody>
+{% set ns = namespace(leak_shown=false) %}
+{% for e in suspect %}
+{% if case.leaked_at and not ns.leak_shown and e.phase == Phase.AFTER_LEAK %}{% set ns.leak_shown = true %}<tr class="leak"><td colspan="7">Leak at {{ case.leaked_at|ts }}</td></tr>{% endif %}
+<tr class="{{ 'after' if e.phase == Phase.AFTER_LEAK else '' }}"><td>{{ e.time.strftime('%Y-%m-%d %H:%M:%S') }}</td><td><code>{{ e.action }}</code>{% if e.burst_id is not none %} <span class="meta">b{{ e.burst_id }}</span>{% endif %}</td><td>{{ e.target or '' }}</td><td class="{{ 'denied' if e.result == Result.DENIED else '' }}">{{ e.result.value }}</td><td class="{{ 'novel' if e.novel_network else '' }}">{{ e.ip or '' }}{% if e.novel_network %} (new){% endif %}</td><td class="{{ 'novel' if e.novel_agent else '' }}">{{ e.user_agent or '' }}</td><td>{{ e.source }}</td></tr>
+{% endfor %}
+</tbody></table></div>
+{% else %}<p class="empty">No suspect activity found in the available sources. Check Coverage before reading this as "no activity".</p>{% endif %}
+
+<h2>Reach</h2>
+{% if grants %}
+<div class="scroll"><table>
+<thead><tr><th>Permission</th><th>Scope</th><th>Via</th><th>Grade</th><th>Tier-0</th></tr></thead>
+<tbody>
+{% for g in grants %}<tr><td><code>{{ g.permission }}</code>{% if g.note %}<div class="meta">{{ g.note }}</div>{% endif %}</td><td>{{ g.scope }}</td><td>{{ g.via }}</td><td>{{ g.grade.value }}</td><td>{{ 'yes' if g.tier0 else '' }}</td></tr>
+{% endfor %}
+</tbody></table></div>
+{% else %}<p class="empty">Reach unknown.</p>{% endif %}
+
+<h2>Created by this credential</h2>
+{% if case.children %}
+<div class="scroll"><table>
+<thead><tr><th>Kind</th><th>ID</th><th>Created</th><th>By</th><th>Still exists</th></tr></thead>
+<tbody>
+{% for c in case.children %}<tr><td>{{ c.kind }}</td><td><code>{{ c.id }}</code></td><td>{{ c.created_at|ts }}</td><td><code>{{ c.created_by or '' }}</code></td><td>{{ 'yes' if c.still_exists else ('no' if c.still_exists == false else 'unknown') }}</td></tr>
+{% endfor %}
+</tbody></table></div>
+{% else %}<p class="empty">Nothing found.</p>{% endif %}
+
+<h2>Coverage</h2>
+<p>What Reflex could and couldn't see. A missing source means unknown, never "nothing happened".</p>
+<div class="scroll"><table>
+<thead><tr><th>Source</th><th>Available</th><th>Retention</th><th>Covers from</th><th>Newest event</th><th>Note</th></tr></thead>
+<tbody>
+{% for s in case.coverage %}<tr><td>{{ s.source }}</td><td>{{ 'yes' if s.available else 'NO' }}</td><td>{% if s.retention_days %}{{ s.retention_days }} days{% endif %}</td><td>{{ s.window_start|ts }}</td><td>{{ s.newest_event|ts }}</td><td>{{ s.reason or '' }}</td></tr>
+{% endfor %}
+</tbody></table></div>
+{% for n in case.notes %}<p class="meta">{{ n }}</p>
+{% endfor %}
+
+<h2>Responder activity</h2>
+<p class="meta">{{ responder|length }} event(s) made by Reflex itself, kept apart from the suspect timeline.</p>
+
+<h2>Evidence</h2>
+<p>Every API call Reflex made is in <code>ledger.jsonl</code>, hash-chained. Check it with <code>reflex verify {{ case.case_id }}</code>.</p>
+{% if ledger_head %}<p class="meta">Ledger head: <code>{{ ledger_head }}</code></p>{% endif %}
+</main>
+</body>
+</html>
