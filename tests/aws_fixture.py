@@ -55,7 +55,7 @@ def _acct(service: str, op: str, params: dict[str, Any], response: Any) -> Recor
     return Recorded("aws", ACCOUNT, REGION, service, op, params, response)
 
 
-def identify_reach_calls() -> list[Recorded]:
+def identify_reach_calls(extra_keys: dict[str, str] | None = None) -> list[Recorded]:
     catalog = [a.action for a in aws_actions() if a.action != "sts:AssumeRole"]
     sim_results = [
         {
@@ -115,7 +115,11 @@ def identify_reach_calls() -> list[Recorded]:
                         "AccessKeyId": KEY,
                         "Status": "Active",
                         "CreateDate": "2025-11-01T09:05:00+00:00",
-                    }
+                    },
+                    *(
+                        {"AccessKeyId": k, "Status": s, "CreateDate": "2026-12-11T10:09:14+00:00"}
+                        for k, s in (extra_keys or {}).items()
+                    ),
                 ]
             },
         ),
@@ -191,12 +195,18 @@ def identify_reach_calls() -> list[Recorded]:
     ]
 
 
-def store(extra: list[Recorded] | None = None) -> ResponseStore:
-    return ResponseStore([*identify_reach_calls(), *(extra or [])])
+def store(
+    extra: list[Recorded] | None = None, extra_keys: dict[str, str] | None = None
+) -> ResponseStore:
+    return ResponseStore([*identify_reach_calls(extra_keys), *(extra or [])])
 
 
-def write_fixture(folder: Path, extra: list[Recorded] | None = None) -> Path:
+def write_fixture(
+    folder: Path,
+    extra: list[Recorded] | None = None,
+    extra_keys: dict[str, str] | None = None,
+) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "meta.json").write_text(json.dumps(META, indent=2), encoding="utf-8")
-    store(extra).save(folder)
+    (folder / "meta.json").write_text(json.dumps(META, indent=2) + "\n", encoding="utf-8")
+    store(extra, extra_keys).save(folder)
     return folder

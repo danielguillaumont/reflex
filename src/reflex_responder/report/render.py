@@ -15,7 +15,7 @@ from reflex_responder.models import Case, Event, Grade, Phase, Result
 
 _ENV = Environment(
     loader=PackageLoader("reflex_responder", "report/templates"),
-    autoescape=select_autoescape(["html", "j2"], default_for_string=True),
+    autoescape=select_autoescape(["html", "html.j2"], default_for_string=True),
     undefined=StrictUndefined,
     trim_blocks=True,
     lstrip_blocks=True,

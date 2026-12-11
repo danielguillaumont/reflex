@@ -9,7 +9,8 @@ from urllib.parse import unquote
 
 from reflex_responder.catalogs import aws_actions
 from reflex_responder.intake import CredentialKind, CredentialRef
-from reflex_responder.models import Child, Event, Grade, Grant, Identity, SourceCoverage
+from reflex_responder.models import Child, Event, Grade, Grant, Identity
+from reflex_responder.providers.aws_trace import AwsTracer
 from reflex_responder.providers.base import Ctx
 from reflex_responder.sources.aws import AwsSource
 from reflex_responder.sources.base import CallError
@@ -56,6 +57,7 @@ class AwsProvider:
         self.hub = source
         self.acct: AwsSource | None = None
         self.user_arn: str | None = None
+        self.tracer: AwsTracer | None = None
 
     def _acct(self) -> AwsSource:
         if self.acct is None:
@@ -312,20 +314,14 @@ class AwsProvider:
                     )
         return grants
 
-    # -- Trace and Children (M4) --------------------------------------------------------
+    # -- Trace and Children ---------------------------------------------------------
 
     def trace(self, ref: CredentialRef, ident: Identity, ctx: Ctx) -> list[Event]:
-        ctx.coverage.append(
-            SourceCoverage(
-                source="cloudtrail:LookupEvents",
-                available=False,
-                reason="Trace isn't built yet (milestone M4).",
-            )
-        )
-        return []
+        self.tracer = AwsTracer(self.hub, self._acct(), ident.account)
+        return self.tracer.run(ident.credential_id or str(ref.key_id), ctx)
 
     def children(self, ident: Identity, events: list[Event], ctx: Ctx) -> list[Child]:
-        return []
+        return self.tracer.children if self.tracer else []
 
     # -- Next moves ---------------------------------------------------------------------
 
@@ -336,9 +332,11 @@ class AwsProvider:
             f"--access-key-id {ident.credential_id} --status Inactive",
         ]
         for c in children:
+            if c.still_exists is False:
+                continue
             if c.kind == "access_key":
                 moves.append(
-                    f"aws iam update-access-key --user-name {ident.principal_name} "
+                    f"aws iam update-access-key --user-name {c.detail or ident.principal_name} "
                     f"--access-key-id {c.id} --status Inactive"
                 )
             elif c.kind == "role_session" and c.detail:
@@ -355,6 +353,13 @@ class AwsProvider:
                     + ctx.now.isoformat(timespec="seconds")
                     + "\"}}}]}'"
                 )
-            elif c.kind in {"user", "role", "login_profile", "policy"}:
-                moves.append(f"# Review and remove {c.kind} {c.id} created by this key.")
+            elif c.kind == "session_token":
+                moves.append(
+                    f"# {c.id} is a GetSessionToken session; it lives until it expires. "
+                    "Deny the parent user with an inline policy conditioned on "
+                    "aws:TokenIssueTime if it's still valid."
+                )
+            else:
+                where = f" in {c.detail}" if c.detail else ""
+                moves.append(f"# Review and remove {c.kind} {c.id}{where}, created by this key.")
         return moves

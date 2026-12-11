@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,7 @@ from reflex_responder.providers.aws import AwsProvider
 from reflex_responder.safety import ALLOWED_AWS_OPS, ReadOnlyViolation, install_aws_guard
 from reflex_responder.sources.aws import AwsSource
 from reflex_responder.sources.base import CallError, Recorded, ReplayMiss, ResponseStore
+from tests import aws_burst
 from tests import aws_fixture as fx
 
 
@@ -84,7 +86,7 @@ def test_replay_miss_is_loud() -> None:
 
 
 def _run(tmp_path: Path, store: ResponseStore | None = None):  # type: ignore[no-untyped-def]
-    folder = fx.write_fixture(tmp_path / "fixture")
+    folder = aws_burst.write(tmp_path / "fixture")
     fixture = Fixture.load(folder)
     ledger = Ledger(tmp_path / "ledger.jsonl")
     src = AwsSource(case_id="RFX-20261211-0a0a", ledger=ledger, replay=store or fixture.store)
@@ -128,7 +130,10 @@ def test_every_call_is_ledgered(tmp_path: Path) -> None:
     _, ledger = _run(tmp_path)
     result = verify(ledger.path)
     assert result.ok
-    assert result.count == len(fx.identify_reach_calls())
+    ops = [json.loads(line) for line in ledger.path.read_text(encoding="utf-8").splitlines()]
+    assert len(ops) == result.count > len(fx.identify_reach_calls())
+    for op in ops:
+        assert f"{op['service'].split(':', 1)[1]}:{op['op']}" in ALLOWED_AWS_OPS
 
 
 def test_next_moves_deactivate_not_delete(tmp_path: Path) -> None:
@@ -165,7 +170,7 @@ def test_call_error_carries_code() -> None:
 
 
 def test_cli_replay_end_to_end(tmp_path: Path) -> None:
-    folder = fx.write_fixture(tmp_path / "fixture")
+    folder = aws_burst.write(tmp_path / "fixture")
     result = CliRunner().invoke(app, ["replay", str(folder), "--out", str(tmp_path / "cases")])
     assert result.exit_code == 0, result.output
     assert f"belongs to IAM user {fx.USER}" in result.output

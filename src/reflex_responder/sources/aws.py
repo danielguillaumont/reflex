@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -16,6 +18,31 @@ DEFAULT_REGION = "us-east-1"
 RESPONDER_ROLE = "ReflexReadOnly"
 # Never recorded or digested with their values.
 _SENSITIVE_RESPONSE_KEYS = {"Credentials"}
+
+
+# CloudTrail can log session tokens and similar values inside responseElements.
+_SCRUB_KEYS = {"sessiontoken", "secretaccesskey", "password", "privatekeymaterial", "keymaterial"}
+# CloudTrail LookupEvents allows 2 requests per second per account per region.
+LOOKUP_INTERVAL = 0.5
+
+
+def _scrub(obj: Any) -> Any:
+    if isinstance(obj, dict):
+        return {
+            k: ("[REDACTED]" if k.lower() in _SCRUB_KEYS else _scrub(v)) for k, v in obj.items()
+        }
+    if isinstance(obj, list):
+        return [_scrub(v) for v in obj]
+    return obj
+
+
+def scrub_lookup_events(response: Any) -> Any:
+    """Redact secrets CloudTrail logged inside each event before anything keeps it."""
+    for event in response.get("Events", []):
+        raw = event.get("CloudTrailEvent")
+        if isinstance(raw, str):
+            event["CloudTrailEvent"] = json.dumps(_scrub(json.loads(raw)), sort_keys=True)
+    return response
 
 
 def responder_user_agent(case_id: str) -> str:
@@ -49,6 +76,7 @@ class AwsSource:
     role_name: str = RESPONDER_ROLE
     _session: Any = None
     _clients: dict[tuple[str, str], Any] = field(default_factory=dict)
+    _last_lookup: dict[str, float] = field(default_factory=dict)
 
     @property
     def mode(self) -> str:
@@ -161,8 +189,15 @@ class AwsSource:
         method = getattr(client, xform_name(op))
         error: dict[str, str] | None = None
         response: Any = None
+        if (service, op) == ("cloudtrail", "LookupEvents"):
+            wait = LOOKUP_INTERVAL - (time.monotonic() - self._last_lookup.get(region, 0.0))
+            if wait > 0:
+                time.sleep(wait)
+            self._last_lookup[region] = time.monotonic()
         try:
             response = _jsonable(method(**params))
+            if (service, op) == ("cloudtrail", "LookupEvents"):
+                response = scrub_lookup_events(response)
         except ClientError as exc:
             err = exc.response.get("Error", {})
             error = {"Code": str(err.get("Code", "Error")), "Message": str(err.get("Message", ""))}

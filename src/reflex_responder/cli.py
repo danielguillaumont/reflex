@@ -61,6 +61,10 @@ app = typer.Typer(
 
 def run() -> None:
     """Console entry point. Checks the raw command line before Click parses it."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8", errors="replace")
     if secret_in_argv(sys.argv[1:]):
         typer.echo(ARGV_REFUSAL, err=True)
         raise SystemExit(EXIT_REFUSED)

@@ -56,6 +56,7 @@ class Recorded:
 @dataclass
 class ResponseStore:
     calls: list[Recorded] = field(default_factory=list)
+    _index: dict[str, Recorded] | None = field(default=None, repr=False, compare=False)
 
     @classmethod
     def load(cls, folder: Path) -> ResponseStore:
@@ -65,7 +66,7 @@ class ResponseStore:
     def save(self, folder: Path) -> Path:
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / RESPONSES_FILE
-        data = [r.__dict__ for r in self.calls]
+        data = [r.__dict__ for r in self.calls]  # Recorded is a plain dataclass
         path.write_text(
             json.dumps(data, indent=2, default=str, ensure_ascii=False) + "\n", encoding="utf-8"
         )
@@ -73,9 +74,14 @@ class ResponseStore:
 
     def add(self, rec: Recorded) -> None:
         self.calls.append(rec)
+        self._index = None
 
     def find(self, key: str) -> Recorded:
-        for rec in self.calls:
-            if rec.key() == key:
-                return rec
-        raise ReplayMiss(key)
+        if self._index is None:
+            self._index = {}
+            for rec in self.calls:
+                self._index.setdefault(rec.key(), rec)
+        try:
+            return self._index[key]
+        except KeyError:
+            raise ReplayMiss(key) from None

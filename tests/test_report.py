@@ -81,3 +81,11 @@ def test_write_case_folder(tmp_path: Path) -> None:
     assert times == sorted(times)
     assert ledger.head in (folder / "report.html").read_text(encoding="utf-8")
     assert verify(ledger.path).ok
+
+
+def test_markdown_keeps_quotes_in_next_moves() -> None:
+    case = sample_case()
+    case.next_moves = ['aws iam put-role-policy --policy-document \'{"Effect":"Deny"}\'']
+    md = render_markdown(case)
+    assert '\'{"Effect":"Deny"}\'' in md
+    assert "&#34;" not in md

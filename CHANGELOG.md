@@ -7,6 +7,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- M4: AWS Trace and Children. CloudTrail `LookupEvents` by access key ID in every enabled
+  region (throttled to 2 requests per second per region, 90-day limit called out), sessions
+  and keys the credential created are found and traced one hop, anything they created is
+  listed, and each child is checked for whether it still exists. Session tokens and similar
+  values CloudTrail logged are redacted before anything is kept.
+- Timeline processing for every provider: responder split, leak split, never-seen networks
+  and user agents, machine-speed bursts.
+- Shared HTTP source for Entra and GitHub (read-only allowlist checked twice, auth headers
+  never recorded), used from M6.
+- The Burst (synthetic AWS): a deterministic CloudTrail story with ground truth; the replay
+  test finds every attacker action and every credential it created.
+
+### Fixed
+
+- Markdown reports no longer HTML-escape quotes in next moves.
+- The CLI writes UTF-8 on Windows consoles.
+
 - M3: AWS Identify and Reach. Identify maps a key ID to its account (`sts:GetAccessKeyInfo`),
   enters member accounts through the `ReflexReadOnly` role only, and finds the user, status,
   owners and key age without the secret. Reach runs `SimulatePrincipalPolicy` over the Tier-0
