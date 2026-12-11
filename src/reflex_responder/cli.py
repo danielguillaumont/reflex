@@ -9,22 +9,35 @@ Exit codes:
 """
 
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, NoReturn
 
 import typer
 
 from reflex_responder import __version__
-from reflex_responder.case import LEDGER_FILE, resolve_case_dir
+from reflex_responder.case import LEDGER_FILE, new_case_id, resolve_case_dir
+from reflex_responder.explain import Fixture, make_ctx, open_ledger, parse_since, run_explain
 from reflex_responder.intake import (
+    CredentialKind,
+    CredentialRef,
     Intake,
     IntakeError,
     read_aws_key_id,
     read_credential,
     read_file,
     read_limited,
+    redact,
+    redaction,
     secret_in_argv,
 )
+from reflex_responder.ledger import Ledger
+from reflex_responder.models import Case
+from reflex_responder.providers.aws import AwsProvider
+from reflex_responder.providers.base import Provider
+from reflex_responder.report import verdict, write_case
+from reflex_responder.sources.aws import RESPONDER_ROLE, AwsSource
+from reflex_responder.sources.base import ResponseStore
 
 EXIT_ERROR = 1
 EXIT_REFUSED = 3
@@ -100,6 +113,30 @@ def read_input(
         _fail(str(exc))
 
 
+def _parse_time(value: str | None) -> datetime | None:
+    if value is None:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        raise typer.BadParameter("Use an ISO time such as 2026-12-11T10:02:00Z.") from None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+def _provider_for(ref: CredentialRef, source: AwsSource | None) -> Provider:
+    if ref.kind is CredentialKind.AWS_ACCESS_KEY and source is not None:
+        return AwsProvider(source)
+    _not_built("M6 (Entra) and M7 (GitHub)")
+
+
+def _finish(case: Case, out: Path, ledger: Ledger) -> None:
+    folder = write_case(case, out, ledger=ledger)
+    typer.echo("")
+    for line in verdict(case):
+        typer.echo(line)
+    typer.echo(f"Report: {folder / 'report.html'}")
+
+
 @app.command()
 def explain(
     stdin: Annotated[
@@ -117,6 +154,22 @@ def explain(
         str | None,
         typer.Option("--app-id", help="Entra application (client) ID, if known."),
     ] = None,
+    leaked_at: Annotated[
+        str | None,
+        typer.Option("--leaked-at", help="When the credential leaked (ISO time, UTC)."),
+    ] = None,
+    since: Annotated[str, typer.Option("--since", help="How far back to look.")] = "90d",
+    out: Annotated[Path, typer.Option("--out", help="Where case folders go.")] = Path("cases"),
+    aws_profile: Annotated[
+        str | None, typer.Option("--aws-profile", help="AWS profile for the responder.")
+    ] = None,
+    aws_role_name: Annotated[
+        str, typer.Option("--aws-role-name", help="Responder role in member accounts.")
+    ] = RESPONDER_ROLE,
+    record: Annotated[
+        Path | None,
+        typer.Option("--record", help="Also save raw responses here as a replay fixture."),
+    ] = None,
 ) -> None:
     """Explain one credential: whose it is, what it can reach, what it did, what it created."""
     intake = read_input(stdin=stdin, from_file=from_file, aws_key_id=aws_key_id, app_id=app_id)
@@ -124,13 +177,59 @@ def explain(
     typer.echo(f"Credential: {ref.label} {ref.display} ({ref.fingerprint})")
     if not ref.in_scope:
         _fail(f"{ref.label} isn't supported in v0.1.")
-    _not_built("M3 to M7")
+    try:
+        window = parse_since(since)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from None
+    leaked = _parse_time(leaked_at)
+    case_id = new_case_id()
+    ledger = open_ledger(out, case_id)
+    store = ResponseStore() if record else None
+    source = None
+    if ref.kind is CredentialKind.AWS_ACCESS_KEY:
+        source = AwsSource(
+            case_id=case_id,
+            ledger=ledger,
+            record=store,
+            profile=aws_profile,
+            role_name=aws_role_name,
+        )
+    provider = _provider_for(ref, source)
+    ctx = make_ctx(case_id, now=None, since=window, leaked_at=leaked)
+    secrets_ = [intake.secret] if intake.secret else []
+    with redaction(secrets_):
+        try:
+            case = run_explain(ref, provider, ctx, mode="live")
+        except Exception as exc:
+            _fail(redact(f"{type(exc).__name__}: {exc}", secrets_))
+    if store is not None and record is not None:
+        store.save(record)
+        typer.echo(f"Recorded {len(store.calls)} responses to {record}")
+    _finish(case, out, ledger)
 
 
 @app.command()
-def replay() -> None:
+def replay(
+    fixture: Annotated[
+        Path, typer.Argument(help="Fixture folder with meta.json and responses.json")
+    ],
+    out: Annotated[Path, typer.Option("--out", help="Where case folders go.")] = Path("cases"),
+) -> None:
     """Run a full explanation offline from a recorded fixture."""
-    _not_built("M3")
+    try:
+        fx = Fixture.load(fixture)
+    except FileNotFoundError as exc:
+        _fail(f"Not a fixture folder: {exc.filename}")
+    ref = fx.ref()
+    ctx = fx.ctx()
+    ledger = open_ledger(out, ctx.case_id)
+    source = None
+    if ref.kind is CredentialKind.AWS_ACCESS_KEY:
+        source = AwsSource(case_id=ctx.case_id, ledger=ledger, replay=fx.store)
+    provider = _provider_for(ref, source)
+    typer.echo(f"Replaying {fixture} ({ref.label} {ref.display})")
+    case = run_explain(ref, provider, ctx, mode="replay", synthetic=fx.synthetic)
+    _finish(case, out, ledger)
 
 
 @app.command()

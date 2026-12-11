@@ -11,7 +11,7 @@ from tests import fakes
 
 runner = CliRunner()
 
-STUBS = ["replay", "doctor"]
+STUBS = ["doctor"]
 
 
 def test_version_matches_installed_package() -> None:
@@ -24,7 +24,7 @@ def test_version_matches_installed_package() -> None:
 def test_help_lists_every_command() -> None:
     result = runner.invoke(app, ["--help"])
     assert result.exit_code == 0
-    for command in ["explain", "verify", *STUBS]:
+    for command in ["explain", "replay", "verify", *STUBS]:
         assert command in result.output
 
 
@@ -56,11 +56,15 @@ def test_explain_from_file(tmp_path: Path) -> None:
     assert secret not in result.output
 
 
-def test_explain_aws_key_id_without_secret() -> None:
+def test_explain_aws_key_id_without_secret(tmp_path: Path) -> None:
     key_id = fakes.aws_key_id()
-    result = runner.invoke(app, ["explain", "--aws-key-id", key_id])
+    result = runner.invoke(
+        app, ["explain", "--aws-key-id", key_id, "--out", str(tmp_path / "cases")]
+    )
     assert "AWS access key" in result.output
-    assert result.exit_code == NOT_BUILT
+    # The live call is blocked in tests (conftest), and the error is reported cleanly.
+    assert result.exit_code == EXIT_ERROR
+    assert "LiveCallBlocked" in result.output
 
 
 def test_explain_needs_exactly_one_source() -> None:

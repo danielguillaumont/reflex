@@ -7,6 +7,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- M3: AWS Identify and Reach. Identify maps a key ID to its account (`sts:GetAccessKeyInfo`),
+  enters member accounts through the `ReflexReadOnly` role only, and finds the user, status,
+  owners and key age without the secret. Reach runs `SimulatePrincipalPolicy` over the Tier-0
+  catalog (`catalogs/aws_tier0.yaml`), reads policy documents for resource-scoped grants
+  (graded Possible) and checks assumable roles one hop out.
+- Read-only by construction for AWS: an allowlist checked in `AwsSource.call` and again in a
+  botocore `before-call` hook. Every call is ledgered; the responder's user agent is tagged
+  `reflex/<version> case/<id>`; AssumeRole credentials are never recorded.
+- Record and replay: `reflex explain --record DIR` saves responses; `reflex replay DIR` runs a
+  full explanation offline. Tests can't reach a real cloud account (conftest guard).
 - M2: case model (`Case`, `Identity`, `Grant`, `Event`, `Child`, `SourceCoverage`, `Finding`)
   with Confirmed / Possible / Unknown grades; hash-chained ledger that stores digests only;
   finding rules RFX-E-001 to RFX-E-006 and RFX-C-001; self-contained HTML report (strict CSP,

@@ -114,6 +114,7 @@ class Child(_Model):
     id: str
     created_at: datetime | None = None
     created_by: str | None = Field(None, description="The event action that created it")
+    detail: str | None = Field(None, description="Extra context, such as the role a session is for")
     still_exists: bool | None = None
     traced: bool = False
 

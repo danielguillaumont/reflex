@@ -1,0 +1,29 @@
+# High-risk IAM actions Reflex checks for every AWS identity.
+# tier0: true means the action can hand an attacker more power, persistence or crown-jewel data.
+# Each entry needs a source and a verified date before v0.1.0. TODO(verify): fill verified dates.
+source: https://docs.aws.amazon.com/service-authorization/latest/reference/reference_policies_actions-resources-contextkeys.html
+actions:
+  - {action: "iam:CreateAccessKey", tier0: true, why: "mint new long-lived keys (persistence)"}
+  - {action: "iam:CreateUser", tier0: true, why: "create a backdoor identity"}
+  - {action: "iam:CreateLoginProfile", tier0: true, why: "give an identity a console password"}
+  - {action: "iam:UpdateLoginProfile", tier0: true, why: "reset another user's console password"}
+  - {action: "iam:AttachUserPolicy", tier0: true, why: "grant itself any managed policy"}
+  - {action: "iam:PutUserPolicy", tier0: true, why: "grant itself any inline policy"}
+  - {action: "iam:AttachRolePolicy", tier0: true, why: "escalate a role it can use"}
+  - {action: "iam:PutRolePolicy", tier0: true, why: "escalate a role it can use"}
+  - {action: "iam:CreatePolicyVersion", tier0: true, why: "rewrite a policy it's attached to"}
+  - {action: "iam:UpdateAssumeRolePolicy", tier0: true, why: "let itself assume any role"}
+  - {action: "iam:AddUserToGroup", tier0: true, why: "join a more privileged group"}
+  - {action: "iam:PassRole", tier0: true, why: "hand a privileged role to compute it controls"}
+  - {action: "sts:AssumeRole", tier0: true, why: "move into other roles (checked per role)"}
+  - {action: "secretsmanager:GetSecretValue", tier0: true, why: "read stored secrets"}
+  - {action: "ssm:GetParameter", tier0: true, why: "read SecureString parameters"}
+  - {action: "kms:Decrypt", tier0: true, why: "decrypt protected data"}
+  - {action: "lambda:UpdateFunctionCode", tier0: true, why: "run code as a function's role"}
+  - {action: "ec2:RunInstances", tier0: false, why: "launch compute (cryptomining, pivot)"}
+  - {action: "s3:GetObject", tier0: false, why: "read stored data"}
+  - {action: "s3:PutBucketPolicy", tier0: true, why: "make data public or cross-account"}
+  - {action: "bedrock:InvokeModel", tier0: false, why: "run AI models on your bill (LLMjacking)"}
+  - {action: "cloudtrail:StopLogging", tier0: true, why: "blind the audit log"}
+  - {action: "cloudtrail:DeleteTrail", tier0: true, why: "blind the audit log"}
+  - {action: "organizations:LeaveOrganization", tier0: true, why: "escape organization guardrails"}
