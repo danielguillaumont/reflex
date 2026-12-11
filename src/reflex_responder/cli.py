@@ -11,13 +11,22 @@ Exit codes:
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Annotated, NoReturn
+from typing import Annotated, Any, NoReturn
 
 import typer
 
 from reflex_responder import __version__
 from reflex_responder.case import LEDGER_FILE, new_case_id, resolve_case_dir
-from reflex_responder.explain import Fixture, make_ctx, open_ledger, parse_since, run_explain
+from reflex_responder.explain import (
+    Fixture,
+    NotBuilt,
+    Settings,
+    build_provider,
+    make_ctx,
+    open_ledger,
+    parse_since,
+    run_explain,
+)
 from reflex_responder.gate import GROUND_TRUTH_FILE, load_truth, score
 from reflex_responder.intake import (
     CredentialKind,
@@ -34,11 +43,10 @@ from reflex_responder.intake import (
 )
 from reflex_responder.ledger import Ledger
 from reflex_responder.models import Case
-from reflex_responder.providers.aws import AwsProvider
 from reflex_responder.providers.base import Provider
 from reflex_responder.report import verdict, write_case
 from reflex_responder.sanitize import UnsafeFixture, sanitize_folder
-from reflex_responder.sources.aws import RESPONDER_ROLE, AwsSource
+from reflex_responder.sources.aws import RESPONDER_ROLE
 from reflex_responder.sources.base import ResponseStore
 
 EXIT_ERROR = 1
@@ -129,10 +137,11 @@ def _parse_time(value: str | None) -> datetime | None:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
-def _provider_for(ref: CredentialRef, source: AwsSource | None) -> Provider:
-    if ref.kind is CredentialKind.AWS_ACCESS_KEY and source is not None:
-        return AwsProvider(source)
-    _not_built("M6 (Entra) and M7 (GitHub)")
+def _provider(ref: CredentialRef, settings: Settings, **kwargs: Any) -> Provider:
+    try:
+        return build_provider(ref, settings, **kwargs)
+    except NotBuilt as exc:
+        _not_built(str(exc))
 
 
 def _finish(case: Case, out: Path, ledger: Ledger) -> None:
@@ -172,6 +181,13 @@ def explain(
     aws_role_name: Annotated[
         str, typer.Option("--aws-role-name", help="Responder role in member accounts.")
     ] = RESPONDER_ROLE,
+    entra_tenant: Annotated[
+        str | None, typer.Option("--entra-tenant", help="Entra tenant ID to investigate in.")
+    ] = None,
+    workspace: Annotated[
+        str | None,
+        typer.Option("--workspace", help="Log Analytics workspace ID with Entra sign-in logs."),
+    ] = None,
     record: Annotated[
         Path | None,
         typer.Option("--record", help="Also save raw responses here as a replay fixture."),
@@ -191,16 +207,15 @@ def explain(
     case_id = new_case_id()
     ledger = open_ledger(out, case_id)
     store = ResponseStore() if record else None
-    source = None
-    if ref.kind is CredentialKind.AWS_ACCESS_KEY:
-        source = AwsSource(
-            case_id=case_id,
-            ledger=ledger,
-            record=store,
-            profile=aws_profile,
-            role_name=aws_role_name,
-        )
-    provider = _provider_for(ref, source)
+    settings = Settings(
+        aws_profile=aws_profile,
+        aws_role_name=aws_role_name,
+        entra_tenant=entra_tenant,
+        workspace_id=workspace,
+    )
+    if ref.kind is CredentialKind.ENTRA_CLIENT_SECRET and not entra_tenant:
+        raise typer.BadParameter("Entra secrets need --entra-tenant.")
+    provider = _provider(ref, settings, case_id=case_id, ledger=ledger, record=store)
     ctx = make_ctx(case_id, now=None, since=window, leaked_at=leaked)
     secrets_ = [intake.secret] if intake.secret else []
     with redaction(secrets_):
@@ -229,10 +244,7 @@ def replay(
     ref = fx.ref()
     ctx = fx.ctx()
     ledger = open_ledger(out, ctx.case_id)
-    source = None
-    if ref.kind is CredentialKind.AWS_ACCESS_KEY:
-        source = AwsSource(case_id=ctx.case_id, ledger=ledger, replay=fx.store)
-    provider = _provider_for(ref, source)
+    provider = _provider(ref, fx.settings(), case_id=ctx.case_id, ledger=ledger, replay=fx.store)
     typer.echo(f"Replaying {fixture} ({ref.label} {ref.display})")
     case = run_explain(ref, provider, ctx, mode="replay", synthetic=fx.synthetic)
     _finish(case, out, ledger)

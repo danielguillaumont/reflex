@@ -64,7 +64,25 @@ aren't evaluated. Reflex grades what it can't evaluate as Possible.
 
 ## Entra ID
 
-Arrives in M6.
+Register an app `reflex-responder` with **certificate** authentication (never a client
+secret), or run Reflex as yourself with `az login`. Reflex uses `DefaultAzureCredential`, so
+any of the usual sign-in methods work. Pass the tenant with `--entra-tenant`.
+
+| Permission | Type | Why |
+|---|---|---|
+| `Application.Read.All` | Graph application | Find the app by its secret's hint; owners |
+| `Directory.Read.All` | Graph application | Service principals, owned objects, app roles of resource apps |
+| `RoleManagement.Read.Directory` | Graph application | Directory role assignments and eligibility |
+| `AuditLog.Read.All` | Graph application | Service principal sign-ins and directory audits (needs Entra P1 or P2) |
+| Reader | Azure RBAC, management group scope | Resource Graph (role assignments, Key Vault access policies) and the Activity Log |
+| Log Analytics Reader | Azure RBAC, on the workspace (optional) | `AADServicePrincipalSignInLogs` with `--workspace`, matched on the exact secret |
+
+Reflex sends only GET requests to Graph and ARM, plus POSTs to the Resource Graph and Log
+Analytics query endpoints, which can't change anything (`sources/http.py`, tested).
+
+**Limits:** sign-in and audit logs are kept about 30 days (TODO(verify)), so older activity is
+shown as a gap. Graph sign-ins may not name the exact secret; when they don't, the report says
+the sign-ins are for the whole app. A workspace with `--workspace` gives exact matching.
 
 ## GitHub
 

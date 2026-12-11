@@ -6,10 +6,10 @@ import pytest
 from typer.testing import CliRunner
 
 from reflex_responder.cli import app
-from tests import aws_burst
+from tests import aws_burst, entra_burst
 
 ROOT = Path(__file__).resolve().parents[1]
-FIXTURES = {"burst-aws": aws_burst.write}
+FIXTURES = {"burst-aws": aws_burst.write, "burst-entra": entra_burst.write}
 
 
 @pytest.mark.parametrize("name", sorted(FIXTURES))

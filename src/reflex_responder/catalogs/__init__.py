@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import cache
 from importlib.resources import files
+from typing import Any
 
 import yaml
 
@@ -20,3 +21,41 @@ class CatalogAction:
 def aws_actions() -> tuple[CatalogAction, ...]:
     raw = yaml.safe_load(files(__package__).joinpath("aws_tier0.yaml").read_text("utf-8"))
     return tuple(CatalogAction(a["action"], bool(a["tier0"]), a["why"]) for a in raw["actions"])
+
+
+@dataclass(frozen=True)
+class CatalogEntry:
+    name: str
+    tier0: bool
+    why: str
+    subscription_or_higher: bool = False
+
+
+@dataclass(frozen=True)
+class EntraCatalog:
+    app_roles: dict[str, CatalogEntry]
+    directory_roles: dict[str, CatalogEntry]
+    azure_roles: dict[str, CatalogEntry]
+    children_audit: dict[str, str]
+    children_azure: dict[str, str]
+
+
+def _entries(raw: list[dict[str, Any]]) -> dict[str, CatalogEntry]:
+    return {
+        e["name"].lower(): CatalogEntry(
+            e["name"], bool(e["tier0"]), e["why"], bool(e.get("subscription_or_higher", False))
+        )
+        for e in raw
+    }
+
+
+@cache
+def entra() -> EntraCatalog:
+    raw = yaml.safe_load(files(__package__).joinpath("entra.yaml").read_text("utf-8"))
+    return EntraCatalog(
+        app_roles=_entries(raw["app_roles"]),
+        directory_roles=_entries(raw["directory_roles"]),
+        azure_roles=_entries(raw["azure_roles"]),
+        children_audit={k.lower(): v for k, v in raw["children_audit"].items()},
+        children_azure={k.lower(): v for k, v in raw["children_azure"].items()},
+    )

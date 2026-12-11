@@ -1,0 +1,562 @@
+[
+  {
+    "provider": "entra",
+    "account": "00000000-0000-4000-8000-0000000000a0",
+    "region": null,
+    "service": "graph.microsoft.com",
+    "op": "GET",
+    "params": {
+      "url": "https://graph.microsoft.com/v1.0/applications",
+      "params": {
+        "$select": "id,appId,displayName,passwordCredentials,createdDateTime",
+        "$top": "999"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {},
+      "body": {
+        "value": [
+          {
+            "id": "00000000-0000-4000-8000-0000000000d2",
+            "appId": "00000000-0000-4000-8000-0000000000d1",
+            "displayName": "hr-portal",
+            "createdDateTime": "2024-03-01T09:00:00Z",
+            "passwordCredentials": [
+              {
+                "keyId": "00000000-0000-4000-8000-0000000000d3",
+                "hint": "zz9",
+                "displayName": "sync",
+                "startDateTime": "2025-06-01T00:00:00Z",
+                "endDateTime": "2027-06-01T00:00:00Z"
+              }
+            ]
+          }
+        ],
+        "@odata.nextLink": "https://graph.microsoft.com/v1.0/applications?$skiptoken=page2"
+      }
+    },
+    "error": null
+  },
+  {
+    "provider": "entra",
+    "account": "00000000-0000-4000-8000-0000000000a0",
+    "region": null,
+    "service": "graph.microsoft.com",
+    "op": "GET",
+    "params": {
+      "url": "https://graph.microsoft.com/v1.0/applications?$skiptoken=page2",
+      "params": {},
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {},
+      "body": {
+        "value": [
+          {
+            "id": "00000000-0000-4000-8000-0000000000a2",
+            "appId": "00000000-0000-4000-8000-0000000000a1",
+            "displayName": "legacy-sync-app",
+            "createdDateTime": "2024-03-01T09:00:00Z",
+            "passwordCredentials": [
+              {
+                "keyId": "00000000-0000-4000-8000-0000000000a4",
+                "hint": "u8j",
+                "displayName": "sync",
+                "startDateTime": "2025-06-01T00:00:00Z",
+                "endDateTime": "2027-06-01T00:00:00Z"
+              },
+              {
+                "keyId": "00000000-0000-4000-8000-0000000000a5",
+                "hint": "ci~",
+                "displayName": "sync",
+                "startDateTime": "2025-06-01T00:00:00Z",
+                "endDateTime": "2027-06-01T00:00:00Z"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "error": null
+  },
+  {
+    "provider": "entra",
+    "account": "00000000-0000-4000-8000-0000000000a0",
+    "region": null,
+    "service": "graph.microsoft.com",
+    "op": "GET",
+    "params": {
+      "url": "https://graph.microsoft.com/v1.0/servicePrincipals(appId='00000000-0000-4000-8000-0000000000a1')",
+      "params": {
+        "$select": "id,appId,displayName,accountEnabled"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {},
+      "body": {
+        "id": "00000000-0000-4000-8000-0000000000a3",
+        "appId": "00000000-0000-4000-8000-0000000000a1",
+        "displayName": "legacy-sync-app",
+        "accountEnabled": true
+      }
+    },
+    "error": null
+  },
+  {
+    "provider": "entra",
+    "account": "00000000-0000-4000-8000-0000000000a0",
+    "region": null,
+    "service": "graph.microsoft.com",
+    "op": "GET",
+    "params": {
+      "url": "https://graph.microsoft.com/v1.0/applications/00000000-0000-4000-8000-0000000000a2/owners",
+      "params": {
+        "$select": "id,displayName,userPrincipalName"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {},
+      "body": {
+        "value": [
+          {
+            "id": "00000000-0000-4000-8000-0000000000e1",
+            "displayName": "Platform Team",
+            "userPrincipalName": "platform-team@contoso.example"
+          }
+        ]
+      }
+    },
+    "error": null
+  },
+  {
+    "provider": "entra",
+    "account": "00000000-0000-4000-8000-0000000000a0",
+    "region": null,
+    "service": "graph.microsoft.com",
+    "op": "GET",
+    "params": {
+      "url": "https://graph.microsoft.com/v1.0/servicePrincipals/00000000-0000-4000-8000-0000000000a3/appRoleAssignments",
+      "params": {},
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {},
+      "body": {
+        "value": [
+          {
+            "resourceId": "00000000-0000-4000-8000-0000000000b1",
+            "appRoleId": "00000000-0000-4000-8000-0000000000b2",
+            "resourceDisplayName": "Microsoft Graph"
+          },
+          {
+            "resourceId": "00000000-0000-4000-8000-0000000000b1",
+            "appRoleId": "00000000-0000-4000-8000-0000000000b3",
+            "resourceDisplayName": "Microsoft Graph"
+          }
+        ]
+      }
+    },
+    "error": null
+  },
+  {
+    "provider": "entra",
+    "account": "00000000-0000-4000-8000-0000000000a0",
+    "region": null,
+    "service": "graph.microsoft.com",
+    "op": "GET",
+    "params": {
+      "url": "https://graph.microsoft.com/v1.0/servicePrincipals/00000000-0000-4000-8000-0000000000b1",
+      "params": {
+        "$select": "id,displayName,appRoles"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {},
+      "body": {
+        "id": "00000000-0000-4000-8000-0000000000b1",
+        "displayName": "Microsoft Graph",
+        "appRoles": [
+          {
+            "id": "00000000-0000-4000-8000-0000000000b2",
+            "value": "User.Read.All"
+          },
+          {
+            "id": "00000000-0000-4000-8000-0000000000b3",
+            "value": "Application.ReadWrite.OwnedBy"
+          }
+        ]
+      }
+    },
+    "error": null
+  },
+  {
+    "provider": "entra",
+    "account": "00000000-0000-4000-8000-0000000000a0",
+    "region": null,
+    "service": "graph.microsoft.com",
+    "op": "GET",
+    "params": {
+      "url": "https://graph.microsoft.com/v1.0/roleManagement/directory/roleAssignments",
+      "params": {
+        "$filter": "principalId eq '00000000-0000-4000-8000-0000000000a3'",
+        "$expand": "roleDefinition"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {},
+      "body": {
+        "value": []
+      }
+    },
+    "error": null
+  },
+  {
+    "provider": "entra",
+    "account": "00000000-0000-4000-8000-0000000000a0",
+    "region": null,
+    "service": "graph.microsoft.com",
+    "op": "GET",
+    "params": {
+      "url": "https://graph.microsoft.com/v1.0/roleManagement/directory/roleEligibilitySchedules",
+      "params": {
+        "$filter": "principalId eq '00000000-0000-4000-8000-0000000000a3'",
+        "$expand": "roleDefinition"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {},
+      "body": {
+        "value": []
+      }
+    },
+    "error": null
+  },
+  {
+    "provider": "entra",
+    "account": "00000000-0000-4000-8000-0000000000a0",
+    "region": null,
+    "service": "management.azure.com",
+    "op": "POST",
+    "params": {
+      "url": "https://management.azure.com/providers/Microsoft.ResourceGraph/resources",
+      "params": {
+        "api-version": "2022-10-01"
+      },
+      "body": {
+        "query": "authorizationresources | where type =~ 'microsoft.authorization/roleassignments' | where tostring(properties.principalId) =~ '00000000-0000-4000-8000-0000000000a3' | extend roleDefinitionId = tolower(tostring(properties.roleDefinitionId)), scope = tostring(properties.scope) | join kind=leftouter (authorizationresources | where type =~ 'microsoft.authorization/roledefinitions' | extend roleDefinitionId = tolower(id), roleName = tostring(properties.roleName) | project roleDefinitionId, roleName) on roleDefinitionId | project scope, roleName, subscriptionId"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {},
+      "body": {
+        "data": [
+          {
+            "scope": "/subscriptions/00000000-0000-4000-8000-0000000000c1/resourceGroups/lab-rg",
+            "roleName": "Reader",
+            "subscriptionId": "00000000-0000-4000-8000-0000000000c1"
+          },
+          {
+            "scope": "/subscriptions/00000000-0000-4000-8000-0000000000c1/resourceGroups/lab-rg/providers/Microsoft.KeyVault/vaults/lab-kv",
+            "roleName": "Key Vault Secrets User",
+            "subscriptionId": "00000000-0000-4000-8000-0000000000c1"
+          }
+        ]
+      }
+    },
+    "error": null
+  },
+  {
+    "provider": "entra",
+    "account": "00000000-0000-4000-8000-0000000000a0",
+    "region": null,
+    "service": "management.azure.com",
+    "op": "POST",
+    "params": {
+      "url": "https://management.azure.com/providers/Microsoft.ResourceGraph/resources",
+      "params": {
+        "api-version": "2022-10-01"
+      },
+      "body": {
+        "query": "resources | where type =~ 'microsoft.keyvault/vaults' | mv-expand p = properties.accessPolicies | where tostring(p.objectId) =~ '00000000-0000-4000-8000-0000000000a3' | project id, secrets = p.permissions.secrets, subscriptionId"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {},
+      "body": {
+        "data": []
+      }
+    },
+    "error": null
+  },
+  {
+    "provider": "entra",
+    "account": "00000000-0000-4000-8000-0000000000a0",
+    "region": null,
+    "service": "graph.microsoft.com",
+    "op": "GET",
+    "params": {
+      "url": "https://graph.microsoft.com/v1.0/servicePrincipals/00000000-0000-4000-8000-0000000000a3/ownedObjects",
+      "params": {
+        "$select": "id,displayName,appId"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {},
+      "body": {
+        "value": [
+          {
+            "@odata.type": "#microsoft.graph.application",
+            "id": "00000000-0000-4000-8000-0000000000a2",
+            "appId": "00000000-0000-4000-8000-0000000000a1",
+            "displayName": "legacy-sync-app"
+          }
+        ]
+      }
+    },
+    "error": null
+  },
+  {
+    "provider": "entra",
+    "account": "00000000-0000-4000-8000-0000000000a0",
+    "region": null,
+    "service": "graph.microsoft.com",
+    "op": "GET",
+    "params": {
+      "url": "https://graph.microsoft.com/beta/auditLogs/signIns",
+      "params": {
+        "$filter": "appId eq '00000000-0000-4000-8000-0000000000a1' and createdDateTime ge 2026-09-12T10:40:00Z and signInEventTypes/any(t: t eq 'servicePrincipal')",
+        "$top": "999"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {},
+      "body": {
+        "value": [
+          {
+            "id": "00000000-0000-4000-8000-000000001001",
+            "createdDateTime": "2026-12-10T06:00:00Z",
+            "appId": "00000000-0000-4000-8000-0000000000a1",
+            "ipAddress": "198.51.100.30",
+            "resourceDisplayName": "Microsoft Graph",
+            "servicePrincipalCredentialKeyId": "00000000-0000-4000-8000-0000000000a4",
+            "status": {
+              "errorCode": 0
+            }
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000001002",
+            "createdDateTime": "2026-12-09T06:00:00Z",
+            "appId": "00000000-0000-4000-8000-0000000000a1",
+            "ipAddress": "198.51.100.30",
+            "resourceDisplayName": "Microsoft Graph",
+            "servicePrincipalCredentialKeyId": "00000000-0000-4000-8000-0000000000a4",
+            "status": {
+              "errorCode": 0
+            }
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000001003",
+            "createdDateTime": "2026-12-08T06:00:00Z",
+            "appId": "00000000-0000-4000-8000-0000000000a1",
+            "ipAddress": "198.51.100.30",
+            "resourceDisplayName": "Microsoft Graph",
+            "servicePrincipalCredentialKeyId": "00000000-0000-4000-8000-0000000000a4",
+            "status": {
+              "errorCode": 0
+            }
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000001004",
+            "createdDateTime": "2026-12-07T06:00:00Z",
+            "appId": "00000000-0000-4000-8000-0000000000a1",
+            "ipAddress": "198.51.100.30",
+            "resourceDisplayName": "Microsoft Graph",
+            "servicePrincipalCredentialKeyId": "00000000-0000-4000-8000-0000000000a4",
+            "status": {
+              "errorCode": 0
+            }
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000001005",
+            "createdDateTime": "2026-12-06T06:00:00Z",
+            "appId": "00000000-0000-4000-8000-0000000000a1",
+            "ipAddress": "198.51.100.30",
+            "resourceDisplayName": "Microsoft Graph",
+            "servicePrincipalCredentialKeyId": "00000000-0000-4000-8000-0000000000a4",
+            "status": {
+              "errorCode": 0
+            }
+          },
+          {
+            "id": "00000000-0000-4000-8000-00000000100a",
+            "createdDateTime": "2026-12-11T10:06:00Z",
+            "appId": "00000000-0000-4000-8000-0000000000a1",
+            "ipAddress": "203.0.113.88",
+            "resourceDisplayName": "Microsoft Graph",
+            "servicePrincipalCredentialKeyId": "00000000-0000-4000-8000-0000000000a4",
+            "status": {
+              "errorCode": 0
+            }
+          },
+          {
+            "id": "00000000-0000-4000-8000-00000000100b",
+            "createdDateTime": "2026-12-11T10:06:40Z",
+            "appId": "00000000-0000-4000-8000-0000000000a1",
+            "ipAddress": "203.0.113.88",
+            "resourceDisplayName": "Microsoft Graph",
+            "servicePrincipalCredentialKeyId": "00000000-0000-4000-8000-0000000000a4",
+            "status": {
+              "errorCode": 0
+            }
+          },
+          {
+            "id": "00000000-0000-4000-8000-00000000100c",
+            "createdDateTime": "2026-12-11T10:07:00Z",
+            "appId": "00000000-0000-4000-8000-0000000000a1",
+            "ipAddress": "198.51.100.30",
+            "resourceDisplayName": "Microsoft Graph",
+            "servicePrincipalCredentialKeyId": "00000000-0000-4000-8000-0000000000a5",
+            "status": {
+              "errorCode": 0
+            }
+          }
+        ]
+      }
+    },
+    "error": null
+  },
+  {
+    "provider": "entra",
+    "account": "00000000-0000-4000-8000-0000000000a0",
+    "region": null,
+    "service": "graph.microsoft.com",
+    "op": "GET",
+    "params": {
+      "url": "https://graph.microsoft.com/v1.0/auditLogs/directoryAudits",
+      "params": {
+        "$filter": "initiatedBy/app/appId eq '00000000-0000-4000-8000-0000000000a1' and activityDateTime ge 2026-09-12T10:40:00Z",
+        "$top": "999"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {},
+      "body": {
+        "value": [
+          {
+            "id": "Directory_0001",
+            "activityDateTime": "2026-12-11T10:07:30Z",
+            "activityDisplayName": "Add owner to application",
+            "result": "failure",
+            "targetResources": [
+              {
+                "id": "00000000-0000-4000-8000-0000000000a2",
+                "displayName": "legacy-sync-app"
+              }
+            ]
+          },
+          {
+            "id": "Directory_0002",
+            "activityDateTime": "2026-12-11T10:08:10Z",
+            "activityDisplayName": "Update application – Certificates and secrets management",
+            "result": "success",
+            "targetResources": [
+              {
+                "id": "00000000-0000-4000-8000-0000000000a2",
+                "displayName": "legacy-sync-app"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "error": null
+  },
+  {
+    "provider": "entra",
+    "account": "00000000-0000-4000-8000-0000000000a0",
+    "region": null,
+    "service": "management.azure.com",
+    "op": "GET",
+    "params": {
+      "url": "https://management.azure.com/subscriptions/00000000-0000-4000-8000-0000000000c1/providers/Microsoft.Insights/eventtypes/management/values",
+      "params": {
+        "api-version": "2015-04-01",
+        "$filter": "eventTimestamp ge '2026-09-12T10:40:00Z' and eventTimestamp le '2026-12-11T10:40:00Z' and caller eq '00000000-0000-4000-8000-0000000000a1'"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {},
+      "body": {
+        "value": [
+          {
+            "eventDataId": "act-1",
+            "eventTimestamp": "2026-12-11T10:09:00Z",
+            "operationName": {
+              "value": "Microsoft.Resources/subscriptions/resourceGroups/read"
+            },
+            "status": {
+              "value": "Succeeded"
+            },
+            "resourceId": "/subscriptions/00000000-0000-4000-8000-0000000000c1/resourceGroups/lab-rg",
+            "httpRequest": {
+              "clientIpAddress": "203.0.113.88"
+            }
+          },
+          {
+            "eventDataId": "act-2",
+            "eventTimestamp": "2026-12-11T10:09:20Z",
+            "operationName": {
+              "value": "Microsoft.Authorization/roleAssignments/write"
+            },
+            "status": {
+              "value": "Started"
+            },
+            "resourceId": "/subscriptions/00000000-0000-4000-8000-0000000000c1/providers/Microsoft.Authorization/roleAssignments/x",
+            "httpRequest": {
+              "clientIpAddress": "203.0.113.88"
+            }
+          },
+          {
+            "eventDataId": "act-3",
+            "eventTimestamp": "2026-12-11T10:09:21Z",
+            "operationName": {
+              "value": "Microsoft.Authorization/roleAssignments/write"
+            },
+            "status": {
+              "value": "Failed"
+            },
+            "resourceId": "/subscriptions/00000000-0000-4000-8000-0000000000c1/providers/Microsoft.Authorization/roleAssignments/x",
+            "httpRequest": {
+              "clientIpAddress": "203.0.113.88"
+            }
+          }
+        ]
+      }
+    },
+    "error": null
+  }
+]

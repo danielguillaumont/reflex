@@ -24,3 +24,13 @@ uv run pytest tests/test_aws_trace.py tests/test_fixtures.py
 
 The live column needs the AWS lab (`lab/README.md`). Replay time isn't the live target: a live
 run adds API latency and LookupEvents' 2-requests-per-second limit per region.
+
+## Entra ID
+
+| Gate | Target | Synthetic: `fixtures/burst-entra` | Live lab |
+|---|---|---|---|
+| Trace recall | 100% | **6/6 (100%)** (sign-ins, directory audits, Activity Log) | not measured yet (needs a P1/P2 test tenant) |
+| Children recall | 100% | **1/1 (100%)**: new client secret | not measured yet |
+| Responder contamination | 0 | **0** | not measured yet |
+| Secret hygiene | 0 | **0**: the secret appears in no case file, report, ledger or fixture (test) | not measured yet |
+| Coverage honesty | gaps shown | **yes**: 30-day log retention in a 90-day window is reported as a gap; a missing P1/P2 licence is reported as unavailable | not measured yet |

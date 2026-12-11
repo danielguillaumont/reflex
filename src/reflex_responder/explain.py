@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -13,11 +15,87 @@ from reflex_responder.findings import evaluate
 from reflex_responder.intake import CredentialKind, CredentialRef, build_ref
 from reflex_responder.ledger import Ledger
 from reflex_responder.models import Case, CredentialSummary
+from reflex_responder.providers.aws import AwsProvider
 from reflex_responder.providers.base import Ctx, Provider
+from reflex_responder.providers.entra import EntraProvider
+from reflex_responder.sources.aws import RESPONDER_ROLE, AwsSource
 from reflex_responder.sources.base import ResponseStore
+from reflex_responder.sources.http import HttpSource
 from reflex_responder.timeline import process
 
 META_FILE = "meta.json"
+AZURE_SCOPES = {
+    "graph.microsoft.com": "https://graph.microsoft.com/.default",
+    "management.azure.com": "https://management.azure.com/.default",
+    "api.loganalytics.io": "https://api.loganalytics.io/.default",
+    "api.loganalytics.azure.com": "https://api.loganalytics.io/.default",
+}
+
+
+class NotBuilt(RuntimeError):
+    """The credential kind is in scope but its provider isn't built yet."""
+
+
+@dataclass
+class Settings:
+    """Responder settings: how Reflex reaches each provider. Never the leaked credential."""
+
+    aws_profile: str | None = None
+    aws_role_name: str = RESPONDER_ROLE
+    entra_tenant: str | None = None
+    workspace_id: str | None = None
+    github_org: str | None = None
+
+
+def azure_tokens(tenant: str | None) -> Callable[[str], str]:
+    """Bearer tokens for Reflex's own Entra identity (az login, managed identity, or env)."""
+    from azure.identity import DefaultAzureCredential
+
+    cred = DefaultAzureCredential(additionally_allowed_tenants=[tenant] if tenant else [])
+    cache: dict[str, Any] = {}
+
+    def token(host: str) -> str:
+        scope = AZURE_SCOPES[host]
+        tok = cache.get(scope)
+        if tok is None or tok.expires_on - 60 < time.time():
+            tok = cache[scope] = cred.get_token(scope, tenant_id=tenant)
+        return str(tok.token)
+
+    return token
+
+
+def build_provider(
+    ref: CredentialRef,
+    settings: Settings,
+    *,
+    case_id: str,
+    ledger: Ledger | None,
+    replay: ResponseStore | None = None,
+    record: ResponseStore | None = None,
+) -> Provider:
+    if ref.kind is CredentialKind.AWS_ACCESS_KEY:
+        return AwsProvider(
+            AwsSource(
+                case_id=case_id,
+                ledger=ledger,
+                replay=replay,
+                record=record,
+                profile=settings.aws_profile,
+                role_name=settings.aws_role_name,
+            )
+        )
+    if ref.kind is CredentialKind.ENTRA_CLIENT_SECRET:
+        src = HttpSource(
+            "entra",
+            case_id,
+            ledger=ledger,
+            replay=replay,
+            record=record,
+            account=settings.entra_tenant,
+            token=None if replay is not None else azure_tokens(settings.entra_tenant),
+        )
+        return EntraProvider(src, workspace_id=settings.workspace_id)
+    raise NotBuilt(f"{ref.label} arrives in M7.")
 
 
 def run_explain(
@@ -109,6 +187,14 @@ class Fixture:
             now=datetime.fromisoformat(m["now"]),
             since=parse_since(m.get("since", "90d")),
             leaked_at=leaked,
+        )
+
+    def settings(self) -> Settings:
+        m = self.meta
+        return Settings(
+            entra_tenant=m.get("tenant"),
+            workspace_id=m.get("workspace_id"),
+            github_org=m.get("github_org"),
         )
 
     @property

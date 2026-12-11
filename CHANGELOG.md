@@ -7,6 +7,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- M6: Entra ID client secrets. Identify the app from the secret's 3-character hint (never
+  guessing when several match), its service principal, owners and the secret's dates. Reach:
+  app roles resolved by name at runtime, directory roles and eligibility, Azure RBAC and Key
+  Vault access policies through Resource Graph, owned apps. Trace: service principal sign-ins
+  (narrowed to the secret when the key ID is present, or exactly through a Log Analytics
+  workspace), directory audits, the Azure Activity Log. Children from audit and Activity Log
+  catalogs. Synthetic fixture `fixtures/burst-entra`.
+
 - M5: The Burst (AWS). Terraform lab (`lab/aws`, not yet applied), emulator that writes ground
   truth as it acts (`lab/emulate/burst_aws.py`), `reflex sanitize` for recorded fixtures,
   committed synthetic fixture `fixtures/burst-aws`, and the release gate: `reflex replay`

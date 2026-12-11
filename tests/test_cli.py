@@ -44,7 +44,8 @@ def test_explain_from_stdin_never_prints_the_secret(make: object) -> None:
     result = runner.invoke(app, ["explain", "--stdin"], input=secret + "\n")
     assert secret not in result.output
     assert f"{secret[:4]}…{secret[-4:]}" in result.output
-    assert result.exit_code == NOT_BUILT
+    # Entra needs --entra-tenant (usage error); GitHub arrives in M7.
+    assert result.exit_code == (2 if make is fakes.entra_secret else NOT_BUILT)
 
 
 def test_explain_from_file(tmp_path: Path) -> None:
@@ -118,3 +119,22 @@ def test_verify_ok_and_broken(tmp_path: Path) -> None:
 def test_verify_missing_case(tmp_path: Path) -> None:
     result = runner.invoke(app, ["verify", str(tmp_path / "nope")])
     assert result.exit_code == EXIT_ERROR
+
+
+def test_explain_entra_live_fails_cleanly_without_the_secret(tmp_path: Path) -> None:
+    secret = fakes.entra_secret()
+    result = runner.invoke(
+        app,
+        [
+            "explain",
+            "--stdin",
+            "--entra-tenant",
+            "00000000-0000-4000-8000-0000000000a0",
+            "--out",
+            str(tmp_path),
+        ],
+        input=secret + "\n",
+    )
+    assert result.exit_code == EXIT_ERROR
+    assert "LiveCallBlocked" in result.output
+    assert secret not in result.output

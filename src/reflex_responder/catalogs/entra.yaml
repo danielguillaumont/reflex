@@ -1,0 +1,67 @@
+# Entra ID and Azure catalog. Names are matched at runtime (app roles are resolved from the
+# resource service principal's appRoles, never from hard-coded GUIDs).
+# TODO(verify): confirm each entry against a lab tenant and fill `verified` before v0.1.0.
+sources:
+  graph_permissions: https://learn.microsoft.com/en-us/graph/permissions-reference
+  directory_roles: https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/permissions-reference
+  azure_roles: https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles
+  audit_activities: https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities
+verified: null
+
+app_roles:  # application permissions (app-only)
+  - {name: "RoleManagement.ReadWrite.Directory", tier0: true, why: "assign any directory role, including Global Administrator"}
+  - {name: "AppRoleAssignment.ReadWrite.All", tier0: true, why: "grant itself any application permission"}
+  - {name: "Application.ReadWrite.All", tier0: true, why: "add credentials to any app and become it"}
+  - {name: "Application.ReadWrite.OwnedBy", tier0: true, why: "add credentials to apps it owns"}
+  - {name: "Directory.ReadWrite.All", tier0: true, why: "change most directory objects"}
+  - {name: "User.ReadWrite.All", tier0: true, why: "change any user"}
+  - {name: "Group.ReadWrite.All", tier0: true, why: "add itself or others to privileged groups"}
+  - {name: "Mail.Read", tier0: true, why: "read every mailbox"}
+  - {name: "Mail.ReadWrite", tier0: true, why: "read and change every mailbox"}
+  - {name: "Files.ReadWrite.All", tier0: true, why: "read and change every file"}
+  - {name: "Sites.FullControl.All", tier0: true, why: "full control of every SharePoint site"}
+  - {name: "Policy.ReadWrite.ConditionalAccess", tier0: true, why: "turn off Conditional Access"}
+
+directory_roles:
+  - {name: "Global Administrator", tier0: true, why: "full control of the tenant"}
+  - {name: "Privileged Role Administrator", tier0: true, why: "assign any role"}
+  - {name: "Privileged Authentication Administrator", tier0: true, why: "reset any user's credentials"}
+  - {name: "Application Administrator", tier0: true, why: "add credentials to any app"}
+  - {name: "Cloud Application Administrator", tier0: true, why: "add credentials to most apps"}
+  - {name: "User Administrator", tier0: true, why: "reset most users' passwords"}
+  - {name: "Exchange Administrator", tier0: true, why: "control all mail"}
+
+azure_roles:  # `subscription_or_higher: true` means tier0 only at subscription scope or above
+  - {name: "Owner", tier0: true, why: "full control and access management"}
+  - {name: "User Access Administrator", tier0: true, why: "grant itself any role"}
+  - {name: "Role Based Access Control Administrator", tier0: true, why: "grant roles"}
+  - {name: "Contributor", tier0: true, subscription_or_higher: true, why: "change every resource"}
+  - {name: "Key Vault Administrator", tier0: true, why: "read and change vault secrets"}
+  - {name: "Key Vault Secrets Officer", tier0: true, why: "read and change vault secrets"}
+  - {name: "Key Vault Secrets User", tier0: true, why: "read vault secrets"}
+  - {name: "Virtual Machine Contributor", tier0: true, subscription_or_higher: true, why: "run commands on VMs"}
+
+# Directory audit activityDisplayName -> child kind. TODO(verify) the exact names in a lab tenant.
+children_audit:
+  "Add service principal credentials": sp_credential
+  "Update application – Certificates and secrets management": app_credential
+  "Add app role assignment to service principal": app_role_assignment
+  "Add member to role": role_member
+  "Add eligible member to role": role_member
+  "Add owner to application": owner
+  "Add owner to service principal": owner
+  "Consent to application": consent
+  "Add delegated permission grant": permission_grant
+  "Add user": user
+  "Add application": application
+  "Add service principal": service_principal
+  "Add member to group": group_member
+
+# Azure Activity Log operationName -> child kind.
+children_azure:
+  "Microsoft.Authorization/roleAssignments/write": role_assignment
+  "Microsoft.KeyVault/vaults/write": key_vault_change
+  "Microsoft.ManagedIdentity/userAssignedIdentities/write": managed_identity
+  "Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials/write": federated_credential
+  "Microsoft.Compute/virtualMachines/runCommand/action": vm_run_command
+  "Microsoft.Compute/virtualMachines/runCommands/write": vm_run_command
