@@ -67,6 +67,34 @@ result says ALIVE.
 An Entra app disabled by v0.4 also stops the new secret. Delete the old secret first, then
 re-enable the app with `reflex undo`.
 
+## Off long-lived secrets
+
+The playbook ends with one recommendation per consumer: the replacement that removes the
+long-lived secret, with its configuration as JSON and the commands a human runs.
+
+| Consumer | Recommendation |
+|---|---|
+| GitHub Actions using an AWS key | GitHub's OIDC provider and a role. The trust policy conditions on `token.actions.githubusercontent.com:aud` (`sts.amazonaws.com`) and `:sub`. |
+| GitHub Actions using an Entra secret | A federated identity credential: issuer `https://token.actions.githubusercontent.com`, audience `api://AzureADTokenExchange`. |
+| A server using an AWS key | IAM Roles Anywhere: a trust anchor, a role trusting `rolesanywhere.amazonaws.com`, a profile, and `aws_signing_helper credential-process` on the host. |
+| Anything else | Keep a long-lived secret and rotate it on a schedule, with the reason. A recommendation, never a silent default. |
+
+How Reflex tells them apart, from logs alone:
+- **GitHub Actions:** the agent says `ci/github-actions`, or every network the consumer used is
+  one your policy names with "GitHub" in it. Entra sign-ins carry no user agent, so for Entra
+  only the policy's network names can tell.
+- **A server:** a non-desktop tool seen from one address, or from addresses used one after
+  another (a host that moved). If it runs in AWS, an instance or task role is better. Logs
+  can't tell, so the recommendation says so.
+- **People and vendors:** a desktop agent, or several addresses used at the same time (an
+  egress pool), get "rotate on a schedule".
+
+Logs never name the repository, branch or environment of a GitHub Actions run, so subjects are
+placeholders. Repositories created after 2026-07-15, or opted in, use immutable IDs
+(`repo:<org>@<org-id>/<repo>@<repo-id>:…`): both forms are printed. An Entra federated
+credential with a wrong subject is accepted, and only fails at sign-in, so run the workflow
+once before deleting the old secret.
+
 ## Verdicts
 
 | Verdict | Meaning | Exit |

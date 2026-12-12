@@ -17,6 +17,7 @@ import hashlib
 import ipaddress
 from collections import defaultdict
 from datetime import datetime
+from itertools import pairwise
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -41,6 +42,9 @@ class Consumer(BaseModel):
     )
     repositories: list[str] = Field(default_factory=list)
     services: list[str] = Field(default_factory=list)
+    sequential: bool = Field(
+        False, description="Several addresses, used one after another: a host that moved"
+    )
     first_seen: datetime
     last_seen: datetime
     events: int
@@ -115,6 +119,13 @@ def find(
                 f"seen from {len(addresses)} addresses: one machine that moves, or several "
                 "hosts with the same tool"
             )
+        spans = sorted(
+            (min(e.time for e in evs if e.ip == a), max(e.time for e in evs if e.ip == a))
+            for a in addresses
+        )
+        sequential = len(spans) > 1 and all(
+            later[0] > earlier[1] for earlier, later in pairwise(spans)
+        )
         out.append(
             Consumer(
                 id=consumer_id(by, key),
@@ -133,6 +144,7 @@ def find(
                 failures=sum(1 for e in evs if e.result is not Result.SUCCESS),
                 grade=grade,
                 why=why,
+                sequential=sequential,
             )
         )
     return sorted(out, key=lambda c: (c.first_seen, c.id))

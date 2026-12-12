@@ -1069,6 +1069,13 @@ live rows say "not measured" until a lab exists.
      `aws_signing_helper`).
    - **Anything else:** "keep a long-lived secret, rotate it on a schedule", stated as a
      recommendation, never a silent default.
+
+   *Built (L3):* GitHub Actions is recognised from the agent (`ci/github-actions`) or from
+   policy networks named with "GitHub". Entra sign-ins carry no user agent, so only the
+   network names can mark an Entra consumer. A server is a non-desktop tool seen from one
+   address, or from addresses used one after another. The doc check corrected two printed
+   steps: GitHub pins `aws-actions/configure-aws-credentials` to a commit SHA rather than a
+   version tag, and documents no URL for the classic token page, only its menu path.
 4. **Revocation debt (`reflex debt`).** One page (Markdown and HTML) of everything left open,
    oldest first:
    - contained credentials not yet proven dead;

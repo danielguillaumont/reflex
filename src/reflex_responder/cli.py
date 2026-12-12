@@ -1101,8 +1101,8 @@ def heal_plan(
         mode="plan", now=plan.started_at,
     )  # fmt: skip
     typer.echo(f"{ref.label} {ref.display}: {len(found)} consumer(s), {len(plan.steps)} steps")
-    for c in found:
-        typer.echo(f"  {c.label} ({c.grade.value}, {c.events} events)")
+    for c, m in zip(found, plan.migrations, strict=True):
+        typer.echo(f"  {c.label} ({c.grade.value}, {c.events} events): {m.migration.value}")
     typer.echo(f"Playbook: {path}")
 
 
