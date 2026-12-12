@@ -1,0 +1,423 @@
+{
+  "Records": [
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-9000-000000000107",
+      "eventName": "ListBuckets",
+      "eventSource": "s3.amazonaws.com",
+      "eventTime": "2026-12-04T01:00:00Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "sourceIPAddress": "198.51.100.40",
+      "userAgent": "aws-cli/2.22.0",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000005EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/reports-exporter",
+        "type": "IAMUser",
+        "userName": "reports-exporter"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-9000-000000000106",
+      "eventName": "ListBuckets",
+      "eventSource": "s3.amazonaws.com",
+      "eventTime": "2026-12-05T01:00:00Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "sourceIPAddress": "198.51.100.40",
+      "userAgent": "aws-cli/2.22.0",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000005EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/reports-exporter",
+        "type": "IAMUser",
+        "userName": "reports-exporter"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-9000-000000000105",
+      "eventName": "ListBuckets",
+      "eventSource": "s3.amazonaws.com",
+      "eventTime": "2026-12-06T01:00:00Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "sourceIPAddress": "198.51.100.40",
+      "userAgent": "aws-cli/2.22.0",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000005EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/reports-exporter",
+        "type": "IAMUser",
+        "userName": "reports-exporter"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-9000-000000000104",
+      "eventName": "ListBuckets",
+      "eventSource": "s3.amazonaws.com",
+      "eventTime": "2026-12-07T01:00:00Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "sourceIPAddress": "198.51.100.40",
+      "userAgent": "aws-cli/2.22.0",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000005EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/reports-exporter",
+        "type": "IAMUser",
+        "userName": "reports-exporter"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-9000-000000000103",
+      "eventName": "ListBuckets",
+      "eventSource": "s3.amazonaws.com",
+      "eventTime": "2026-12-08T01:00:00Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "sourceIPAddress": "198.51.100.40",
+      "userAgent": "aws-cli/2.22.0",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000005EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/reports-exporter",
+        "type": "IAMUser",
+        "userName": "reports-exporter"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-9000-000000000102",
+      "eventName": "ListBuckets",
+      "eventSource": "s3.amazonaws.com",
+      "eventTime": "2026-12-09T01:00:00Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "sourceIPAddress": "198.51.100.40",
+      "userAgent": "aws-cli/2.22.0",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000005EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/reports-exporter",
+        "type": "IAMUser",
+        "userName": "reports-exporter"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-9000-000000000101",
+      "eventName": "ListBuckets",
+      "eventSource": "s3.amazonaws.com",
+      "eventTime": "2026-12-10T01:00:00Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "sourceIPAddress": "198.51.100.40",
+      "userAgent": "aws-cli/2.22.0",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000005EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/reports-exporter",
+        "type": "IAMUser",
+        "userName": "reports-exporter"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-9000-000000000200",
+      "eventName": "GetCallerIdentity",
+      "eventSource": "sts.amazonaws.com",
+      "eventTime": "2026-12-11T07:15:00Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "sourceIPAddress": "203.0.113.120",
+      "userAgent": "Boto3/1.35.0 md/Botocore#1.35.0 ua/2.0 os/linux",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000005EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/reports-exporter",
+        "type": "IAMUser",
+        "userName": "reports-exporter"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-9000-000000000201",
+      "eventName": "GetModelInvocationLoggingConfiguration",
+      "eventSource": "bedrock.amazonaws.com",
+      "eventTime": "2026-12-11T07:15:12Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "sourceIPAddress": "203.0.113.120",
+      "userAgent": "Boto3/1.35.0 md/Botocore#1.35.0 ua/2.0 os/linux",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000005EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/reports-exporter",
+        "type": "IAMUser",
+        "userName": "reports-exporter"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-9000-000000000202",
+      "eventName": "ListFoundationModels",
+      "eventSource": "bedrock.amazonaws.com",
+      "eventTime": "2026-12-11T07:15:24Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "sourceIPAddress": "203.0.113.120",
+      "userAgent": "Boto3/1.35.0 md/Botocore#1.35.0 ua/2.0 os/linux",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000005EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/reports-exporter",
+        "type": "IAMUser",
+        "userName": "reports-exporter"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "errorCode": "ValidationException",
+      "errorMessage": "synthetic: max_tokens out of range",
+      "eventID": "00000000-0000-4000-9000-000000000203",
+      "eventName": "InvokeModel",
+      "eventSource": "bedrock.amazonaws.com",
+      "eventTime": "2026-12-11T07:15:36Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "requestParameters": {
+        "modelId": "anthropic.claude-fake-model-v1"
+      },
+      "sourceIPAddress": "203.0.113.120",
+      "userAgent": "Boto3/1.35.0 md/Botocore#1.35.0 ua/2.0 os/linux",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000005EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/reports-exporter",
+        "type": "IAMUser",
+        "userName": "reports-exporter"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-9000-000000000204",
+      "eventName": "PutUseCaseForModelAccess",
+      "eventSource": "bedrock.amazonaws.com",
+      "eventTime": "2026-12-11T07:15:48Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "sourceIPAddress": "203.0.113.120",
+      "userAgent": "Boto3/1.35.0 md/Botocore#1.35.0 ua/2.0 os/linux",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000005EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/reports-exporter",
+        "type": "IAMUser",
+        "userName": "reports-exporter"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-9000-000000000205",
+      "eventName": "CreateFoundationModelAgreement",
+      "eventSource": "bedrock.amazonaws.com",
+      "eventTime": "2026-12-11T07:16:00Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "requestParameters": {
+        "modelId": "anthropic.claude-fake-model-v1"
+      },
+      "sourceIPAddress": "203.0.113.120",
+      "userAgent": "Boto3/1.35.0 md/Botocore#1.35.0 ua/2.0 os/linux",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000005EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/reports-exporter",
+        "type": "IAMUser",
+        "userName": "reports-exporter"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-9000-000000000206",
+      "eventName": "InvokeModelWithResponseStream",
+      "eventSource": "bedrock.amazonaws.com",
+      "eventTime": "2026-12-11T07:16:12Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "requestParameters": {
+        "modelId": "anthropic.claude-fake-model-v1"
+      },
+      "sourceIPAddress": "203.0.113.120",
+      "userAgent": "Boto3/1.35.0 md/Botocore#1.35.0 ua/2.0 os/linux",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000005EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/reports-exporter",
+        "type": "IAMUser",
+        "userName": "reports-exporter"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-9000-000000000306",
+      "eventName": "InvokeModelWithResponseStream",
+      "eventSource": "bedrock.amazonaws.com",
+      "eventTime": "2026-12-11T07:16:15Z",
+      "eventType": "AwsServiceEvent",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "sourceIPAddress": "bedrock.amazonaws.com",
+      "userAgent": "bedrock.amazonaws.com",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000005EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/reports-exporter",
+        "type": "IAMUser",
+        "userName": "reports-exporter"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-9000-000000000207",
+      "eventName": "InvokeModelWithResponseStream",
+      "eventSource": "bedrock.amazonaws.com",
+      "eventTime": "2026-12-11T07:16:24Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "requestParameters": {
+        "modelId": "anthropic.claude-fake-model-v1"
+      },
+      "sourceIPAddress": "203.0.113.120",
+      "userAgent": "Boto3/1.35.0 md/Botocore#1.35.0 ua/2.0 os/linux",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000005EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/reports-exporter",
+        "type": "IAMUser",
+        "userName": "reports-exporter"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-9000-000000000307",
+      "eventName": "InvokeModelWithResponseStream",
+      "eventSource": "bedrock.amazonaws.com",
+      "eventTime": "2026-12-11T07:16:27Z",
+      "eventType": "AwsServiceEvent",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "sourceIPAddress": "bedrock.amazonaws.com",
+      "userAgent": "bedrock.amazonaws.com",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000005EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/reports-exporter",
+        "type": "IAMUser",
+        "userName": "reports-exporter"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-9000-000000000208",
+      "eventName": "InvokeModelWithResponseStream",
+      "eventSource": "bedrock.amazonaws.com",
+      "eventTime": "2026-12-11T07:16:36Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "requestParameters": {
+        "modelId": "anthropic.claude-fake-model-v1"
+      },
+      "sourceIPAddress": "203.0.113.120",
+      "userAgent": "Boto3/1.35.0 md/Botocore#1.35.0 ua/2.0 os/linux",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000005EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/reports-exporter",
+        "type": "IAMUser",
+        "userName": "reports-exporter"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-9000-000000000308",
+      "eventName": "InvokeModelWithResponseStream",
+      "eventSource": "bedrock.amazonaws.com",
+      "eventTime": "2026-12-11T07:16:39Z",
+      "eventType": "AwsServiceEvent",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "sourceIPAddress": "bedrock.amazonaws.com",
+      "userAgent": "bedrock.amazonaws.com",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000005EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/reports-exporter",
+        "type": "IAMUser",
+        "userName": "reports-exporter"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-9000-000000000209",
+      "eventName": "InvokeModelWithResponseStream",
+      "eventSource": "bedrock.amazonaws.com",
+      "eventTime": "2026-12-11T07:16:48Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "requestParameters": {
+        "modelId": "anthropic.claude-fake-model-v1"
+      },
+      "sourceIPAddress": "203.0.113.120",
+      "userAgent": "Boto3/1.35.0 md/Botocore#1.35.0 ua/2.0 os/linux",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000005EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/reports-exporter",
+        "type": "IAMUser",
+        "userName": "reports-exporter"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-9000-000000000309",
+      "eventName": "InvokeModelWithResponseStream",
+      "eventSource": "bedrock.amazonaws.com",
+      "eventTime": "2026-12-11T07:16:51Z",
+      "eventType": "AwsServiceEvent",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "sourceIPAddress": "bedrock.amazonaws.com",
+      "userAgent": "bedrock.amazonaws.com",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000005EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/reports-exporter",
+        "type": "IAMUser",
+        "userName": "reports-exporter"
+      }
+    }
+  ]
+}

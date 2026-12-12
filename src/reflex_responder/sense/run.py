@@ -11,7 +11,7 @@ from reflex_responder.models import Event
 from reflex_responder.sense import detectors
 from reflex_responder.sense.baseline import Baseline, build
 from reflex_responder.sense.inputs import HoneyList, LeakReport
-from reflex_responder.sense.logs import LogFile, load_all
+from reflex_responder.sense.logs import Issuance, LogFile, load_all
 from reflex_responder.sense.signals import Signal
 from reflex_responder.timeline import is_responder
 
@@ -34,6 +34,7 @@ class SenseRun:
     baseline: Baseline
     window: list[Event]
     responder: list[Event]
+    issued: dict[str, Issuance] = field(default_factory=dict)
 
     @property
     def skipped(self) -> int:
@@ -90,6 +91,7 @@ def run(
         baseline=learned,
         window=[e for e in events if e.time >= start and not e.responder],
         responder=[e for e in events if e.responder],
+        issued={i.child: i for f in files for i in f.issued},
     )
 
 
@@ -100,7 +102,10 @@ def detect(
     result: SenseRun, *, honey: HoneyList | None = None, leaks: LeakReport | None = None
 ) -> list[Signal]:
     """Run every detector over the window. Signals come back in log-time order."""
-    signals = detectors.new_place_burst(result.window, result.baseline)
+    signals = detectors.new_place_burst(result.window, result.baseline, result.issued)
+    signals += detectors.session_elsewhere(result.window, result.issued)
+    signals += detectors.ai_spend(result.window, result.baseline)
+    signals += detectors.workload_new_network(result.window, result.baseline)
     if honey is not None:
         signals += detectors.honey_touch(result.window, honey)
     if leaks is not None:

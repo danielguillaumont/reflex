@@ -84,12 +84,15 @@ def test_fixtures_raise_exactly_the_expected_signals(tmp_path: Path) -> None:
         (d.HONEY, sense_logs.DECOY_KEY),
         (d.LEAK, fx.KEY),
         (d.BURST, fx.KEY),
+        (d.SESSION, sense_logs.CI_SESSION),
+        (d.AI_SPEND, sense_logs.AI_KEY),
+        (d.WORKLOAD, entra_burst.KEY_ID),
     ]
     assert "27 calls in 23 s from 203.0.113.66" in result.output
     assert "19 denied" in result.output
 
 
-def test_no_inputs_means_only_the_burst(tmp_path: Path) -> None:
+def test_no_inputs_means_no_honey_or_leak_signals(tmp_path: Path) -> None:
     result = _run_cli(tmp_path)
     assert result.exit_code == EXIT_SIGNALS
     assert d.BURST in result.output

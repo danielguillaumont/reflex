@@ -18,6 +18,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   TruffleHog JSON report; raw secrets stay in memory, GitHub tokens are matched by
   `hashed_token`), and `RFX-S-003` machine-speed burst from a network or user agent the
   credential never used. Signals go to `signals.jsonl`; `reflex sense` exits 5 when any fire.
+- v0.2 S3: three more detectors. `RFX-S-004` an AWS temporary key used from a network other than
+  the one its issuing STS call came from (stolen CI sessions); `RFX-S-005` a credential with no
+  Bedrock history invoking models, enabling model access or turning off prompt logging
+  (LLMjacking); `RFX-S-006` an established Entra app secret signing in from a new network. The
+  burst rule now treats a session's issuing network as known, so CI's own fast calls stay quiet.
+  Fixtures for a replayed CI session and an LLMjacking run.
 
 ### Fixed
 

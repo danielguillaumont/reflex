@@ -3,17 +3,25 @@ signals out. ``events`` are the window's events, oldest first, Reflex's own call
 
 from __future__ import annotations
 
+import ipaddress
 from collections import defaultdict
 from datetime import timedelta
 
 from reflex_responder.models import Event, Result, Severity
 from reflex_responder.sense.baseline import Baseline, service
 from reflex_responder.sense.inputs import HoneyList, LeakReport
+from reflex_responder.sense.logs import Issuance
 from reflex_responder.sense.signals import Signal, evidence, networks, when
 
 HONEY = "RFX-S-001"
 LEAK = "RFX-S-002"
 BURST = "RFX-S-003"
+SESSION = "RFX-S-004"
+AI_SPEND = "RFX-S-005"
+WORKLOAD = "RFX-S-006"
+
+# A workload identity needs this many earlier sign-ins before a new network means anything.
+WORKLOAD_MIN_HISTORY = 3
 
 BURST_GAP = timedelta(seconds=5)
 BURST_MIN = 5
@@ -120,15 +128,37 @@ def bursts(evs: list[Event]) -> list[list[Event]]:
     return [g for g in groups if len(g) >= BURST_MIN]
 
 
-def new_place_burst(events: list[Event], baseline: Baseline) -> list[Signal]:
+def known_networks(cred: str, baseline: Baseline, issued: dict[str, Issuance]) -> set[str]:
+    """Where a credential is expected: its own history, the network a session was issued to,
+    and its parent key's history. A fresh CI session has no history of its own."""
+    nets = set(known.networks) if (known := baseline.get(cred)) else set()
+    made = issued.get(cred)
+    if made is not None:
+        if made.ip:
+            nets.add(made.ip)
+        if parent := baseline.get(made.parent):
+            nets.update(parent.networks)
+    return nets
+
+
+def new_place_burst(
+    events: list[Event], baseline: Baseline, issued: dict[str, Issuance] | None = None
+) -> list[Signal]:
+    issued = issued or {}
     out = []
     for cred, evs in by_credential(events).items():
         known = baseline.get(cred)
+        nets = known_networks(cred, baseline, issued)
+        fresh_session = known is None and cred in issued
         for g in bursts(evs):
             ip = g[0].ip
             agents = {e.user_agent for e in g if e.user_agent}
-            new_net = ip is not None and not (known and known.knows_network(ip))
-            new_agents = sorted(a for a in agents if not (known and known.knows_agent(a)))
+            new_net = ip is not None and ip not in nets
+            new_agents = (
+                []  # a session issued in these logs has no agent history to compare against
+                if fresh_session
+                else sorted(a for a in agents if not (known and known.knows_agent(a)))
+            )
             if not new_net and not new_agents:
                 continue  # a fast run from a known place: CI doing its job
             seconds = max((g[-1].time - g[0].time).total_seconds(), 1.0)
@@ -139,7 +169,7 @@ def new_place_burst(events: list[Event], baseline: Baseline) -> list[Signal]:
                 novelty.append(f"{ip} was never seen for this credential")
             if new_agents:
                 novelty.append(f"new user agent {new_agents[0]!r}")
-            if known is None:
+            if known is None and not fresh_session:
                 novelty = ["the credential has no history in these logs"]
             out.append(
                 Signal(
@@ -160,4 +190,188 @@ def new_place_burst(events: list[Event], baseline: Baseline) -> list[Signal]:
                     networks=[ip] if ip else [],
                 )
             )
+    return out
+
+
+# -- RFX-S-004 Session used from elsewhere ----------------------------------------------------
+
+
+def is_ip(value: str | None) -> bool:
+    """CloudTrail writes a service name ("ec2.amazonaws.com") instead of an address when an AWS
+    service made the call; those can't be compared."""
+    try:
+        ipaddress.ip_address(value or "")
+    except ValueError:
+        return False
+    return True
+
+
+def session_elsewhere(events: list[Event], issued: dict[str, Issuance]) -> list[Signal]:
+    out = []
+    for cred, evs in by_credential(events).items():
+        made = issued.get(cred)
+        if not cred.startswith("ASIA") or made is None or not is_ip(made.ip):
+            continue
+        elsewhere = [e for e in evs if is_ip(e.ip) and e.ip != made.ip]
+        if not elsewhere:
+            continue
+        first = elsewhere[0]
+        nets = networks(elsewhere)
+        role = f" for {made.role_arn}" if made.role_arn else ""
+        out.append(
+            Signal(
+                detector=SESSION,
+                title="Session used from elsewhere",
+                credential=cred,
+                principal=_principal(elsewhere),
+                source=first.source,
+                time=first.time,
+                severity=Severity.HIGH,
+                reason=(
+                    f"This temporary key was issued by {made.op}{role} to {made.ip} at "
+                    f"{when(made.at)}, then used from {', '.join(nets)} "
+                    f"({_calls(len(elsewhere))}, the first at {when(first.time)})."
+                ),
+                evidence=evidence(elsewhere),
+                first_event=first.time,
+                networks=nets,
+            )
+        )
+    return out
+
+
+# -- RFX-S-005 AI model spend ----------------------------------------------------------------
+
+# Checked 2026-12-11 against the Bedrock CloudTrail page:
+# https://docs.aws.amazon.com/bedrock/latest/userguide/logging-using-cloudtrail.html
+# The first four are management events (in every trail). The rest are data events: a trail
+# records them only with a data-event selector, so their absence is a gap, not "no use".
+# bedrock-mantle (the OpenAI- and Anthropic-compatible endpoint) logs all inference as the data
+# event CreateInference: https://docs.aws.amazon.com/bedrock/latest/userguide/logging-cloudtrail-mantle.html
+AI_INVOKE = {
+    "bedrock:InvokeModel",
+    "bedrock:InvokeModelWithResponseStream",
+    "bedrock:Converse",
+    "bedrock:ConverseStream",
+    "bedrock:InvokeModelWithBidirectionalStream",
+    "bedrock:StartAsyncInvoke",
+    "bedrock-mantle:CreateInference",
+}
+# Looking around before spending: all documented Bedrock management events.
+AI_RECON = {
+    "bedrock:ListFoundationModels",
+    "bedrock:GetFoundationModel",
+    "bedrock:GetFoundationModelAvailability",
+    "bedrock:ListFoundationModelAgreementOffers",
+    "bedrock:GetUseCaseForModelAccess",
+    "bedrock:GetModelInvocationLoggingConfiguration",
+    "bedrock:ListInferenceProfiles",
+    "bedrock-mantle:ListModels",
+}
+# Turning model access on, or prompt logging off. Each is enough on its own.
+AI_ENABLE = {
+    "bedrock:PutUseCaseForModelAccess",
+    "bedrock:CreateFoundationModelAgreement",
+    # TODO(verify): an IAM action, not a documented API operation; LLMjacking research (Sysdig,
+    # Permiso, Elastic) reports it in CloudTrail.
+    "bedrock:PutFoundationModelEntitlement",
+    "bedrock:DeleteModelInvocationLoggingConfiguration",
+}
+AI_RECON_MIN = 2  # distinct look-around calls before recon alone is a signal
+
+
+def _uses_bedrock(services: list[str]) -> bool:
+    return "bedrock" in services or "bedrock-mantle" in services
+
+
+def ai_spend(events: list[Event], baseline: Baseline) -> list[Signal]:
+    """A credential with no Bedrock history starts invoking models, enabling model access or
+    turning off prompt logging (LLMjacking). Models are invoked at human speed, so the burst
+    rule alone misses it."""
+    out = []
+    for cred, evs in by_credential(events).items():
+        known = baseline.get(cred)
+        if known is not None and _uses_bedrock(known.services):
+            continue
+        ai = [e for e in evs if e.action in AI_INVOKE | AI_RECON | AI_ENABLE]
+        invokes = [e for e in ai if e.action in AI_INVOKE]
+        enables = sorted({e.action.split(":", 1)[1] for e in ai if e.action in AI_ENABLE})
+        recon = sorted({e.action.split(":", 1)[1] for e in ai if e.action in AI_RECON})
+        if not invokes and not enables and len(recon) < AI_RECON_MIN:
+            continue
+        first = ai[0]
+        nets = networks(ai)
+        failed = sum(e.result is not Result.SUCCESS for e in invokes)
+        parts = [f"{_calls(len(invokes))} to invoke a model ({failed} failed)"]
+        if enables:
+            parts.append(f"changed model access or logging: {', '.join(enables)}")
+        if recon:
+            parts.append(f"looked around: {', '.join(recon)}")
+        history = (
+            f"no Bedrock use in its {known.events} earlier calls"
+            if known
+            else "no history in these logs"
+        )
+        logging_off = "DeleteModelInvocationLoggingConfiguration" in enables
+        out.append(
+            Signal(
+                detector=AI_SPEND,
+                title="AI model use by a credential that never used it",
+                credential=cred,
+                principal=_principal(ai),
+                source=first.source,
+                time=first.time,
+                severity=Severity.CRITICAL if logging_off else Severity.HIGH,
+                reason=(
+                    f"From {', '.join(nets) or 'an unknown network'} starting {when(first.time)}: "
+                    f"{'; '.join(parts)}. The credential had {history}."
+                ),
+                evidence=evidence(ai),
+                first_event=first.time,
+                networks=nets,
+            )
+        )
+    return out
+
+
+# -- RFX-S-006 Workload identity signs in from a new network -----------------------------------
+
+
+def workload_new_network(events: list[Event], baseline: Baseline) -> list[Signal]:
+    """Apps (Entra service principals) sign in from fixed infrastructure, so a sign-in from a
+    network an established secret never used is worth a look, even at human speed. People and
+    AWS keys roam too much for this rule; it's for workload identities only."""
+    out = []
+    for cred, evs in by_credential(events).items():
+        known = baseline.get(cred)
+        if known is None or known.events < WORKLOAD_MIN_HISTORY:
+            continue
+        new = [
+            e for e in evs if e.source == "entra:signIns" and e.ip and not known.knows_network(e.ip)
+        ]
+        if not new:
+            continue
+        first = new[0]
+        nets = networks(new)
+        ok = sum(e.result is Result.SUCCESS for e in new)
+        out.append(
+            Signal(
+                detector=WORKLOAD,
+                title="App signed in from a new network",
+                credential=cred,
+                principal=_principal(new),
+                source=first.source,
+                time=first.time,
+                severity=Severity.MEDIUM,
+                reason=(
+                    f"This app secret signed in {len(new)} time(s) ({ok} succeeded) from "
+                    f"{', '.join(nets)}, never seen in its {known.events} earlier sign-ins from "
+                    f"{', '.join(known.networks) or 'no recorded network'}; the first at "
+                    f"{when(first.time)}."
+                ),
+                evidence=evidence(new),
+                first_event=first.time,
+                networks=nets,
+            )
+        )
     return out
