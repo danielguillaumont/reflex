@@ -7,7 +7,7 @@ credential, with counts and first and last times. Never a secret.
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Literal
 
@@ -39,6 +39,7 @@ class CredentialBaseline(BaseModel):
     agents: list[str] = Field(default_factory=list)
     services: list[str] = Field(default_factory=list)
     regions: list[str] = Field(default_factory=list)
+    days: list[date] = Field(default_factory=list, description="UTC days it was used")
 
     def knows_network(self, ip: str | None) -> bool:
         return ip is None or ip in self.networks
@@ -69,7 +70,7 @@ class Baseline(BaseModel):
             have.first_seen = min(have.first_seen, cb.first_seen)
             have.last_seen = max(have.last_seen, cb.last_seen)
             have.events += cb.events
-            for name in ("networks", "agents", "services", "regions"):
+            for name in ("networks", "agents", "services", "regions", "days"):
                 setattr(have, name, sorted({*getattr(have, name), *getattr(cb, name)}))
         return out
 
@@ -103,5 +104,6 @@ def build(events: list[Event], *, until: datetime | None) -> Baseline:
             agents=sorted({e.user_agent for e in evs if e.user_agent}),
             services=sorted({service(e) for e in evs}),
             regions=sorted({e.region for e in evs if e.region}),
+            days=sorted({e.time.date() for e in evs}),
         )
     return out

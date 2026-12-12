@@ -6,6 +6,11 @@ attacked credential within the attack's time span (plus an hour); every other al
 positive. A leaked credential counts as compromised from its leak time: an alert on the owner's
 own use after the leak is right, not a false positive.
 
+With a policy, every day's alerts also go through the shadow engine, with one guard ledger for
+the whole corpus. A decision inherits its alert's verdict: a ``would_act`` on an alert that is a
+false positive is a wrong containment, and the v0.3 gate allows none. Time to contain runs from
+the attacker's first event to the first ``would_act`` on that attack's alerts.
+
 Denominators are benign credential-days: a (credential, day) pair with at least one benign
 event. A compromised credential stops counting from the day it was compromised (in real life it
 would be rotated), and alerts on it after that are set aside rather than scored."""
@@ -27,6 +32,7 @@ from reflex_responder.sense.baseline import build
 from reflex_responder.sense.inputs import HoneyList, load_leaks
 from reflex_responder.sense.logs import load_all
 from reflex_responder.sense.run import SenseRun, dedupe, detect
+from reflex_responder.shadow.engine import OUTCOMES, Decision, Ledger, decide
 from reflex_responder.shadow.policy import Policy, split_suppressed
 from reflex_responder.timeline import is_responder
 
@@ -51,6 +57,17 @@ class AttackResult:
     label: Label
     detectors: list[str]
     first_signal: datetime | None
+    outcomes: list[str] = field(default_factory=list)
+    contained_at: datetime | None = None  # the first would_act's log time
+    lands_at: datetime | None = None  # ...and after the ratify window
+
+    @property
+    def time_to_contain(self) -> timedelta | None:
+        return self.contained_at - self.label.start if self.contained_at else None
+
+    @property
+    def time_to_land(self) -> timedelta | None:
+        return self.lands_at - self.label.start if self.lands_at else None
 
     @property
     def detected(self) -> bool:
@@ -68,6 +85,15 @@ class AttackResult:
 
 
 @dataclass
+class ScoredDecision:
+    seed: int
+    day: str
+    archetype: str
+    verdict: str  # "attack", "benign" or "set-aside"
+    decision: Decision
+
+
+@dataclass
 class Score:
     seeds: list[int] = field(default_factory=list)
     events: int = 0
@@ -76,6 +102,14 @@ class Score:
     attacks: list[AttackResult] = field(default_factory=list)
     set_aside: int = 0
     suppressed: int = 0
+    policy: str | None = None
+    decisions: list[ScoredDecision] = field(default_factory=list)
+
+    @property
+    def wrong_containments(self) -> list[ScoredDecision]:
+        return [
+            d for d in self.decisions if d.verdict == "benign" and d.decision.outcome == "would_act"
+        ]
 
     @property
     def benign_days(self) -> int:
@@ -90,6 +124,8 @@ class Score:
             attacks=self.attacks + other.attacks,
             set_aside=self.set_aside + other.set_aside,
             suppressed=self.suppressed + other.suppressed,
+            policy=self.policy or other.policy,
+            decisions=self.decisions + other.decisions,
         )
 
 
@@ -109,7 +145,13 @@ def _matches(alert: Alert, label: Label) -> bool:
     )
 
 
-def score(folder: Path, *, learn_days: int = LEARN_DAYS, policy: Policy | None = None) -> Score:
+def score(
+    folder: Path,
+    *,
+    learn_days: int = LEARN_DAYS,
+    policy: Policy | None = None,
+    policy_name: str | None = None,
+) -> Score:
     meta = json.loads((folder / META_FILE).read_text(encoding="utf-8"))
     seed = int(meta["seed"])
     start = datetime.fromisoformat(meta["start"])
@@ -130,8 +172,11 @@ def score(folder: Path, *, learn_days: int = LEARN_DAYS, policy: Policy | None =
         lb.credential: compromised_at(lb).replace(hour=0, minute=0, second=0) for lb in labels
     }
 
-    out = Score(seeds=[seed])
+    out = Score(seeds=[seed], policy=policy_name if policy else None)
     found: dict[str, list[Alert]] = defaultdict(list)
+    ledger = Ledger()
+    verdicts: dict[str, tuple[str, str | None]] = {}  # alert id -> (verdict, label id)
+    by_label: dict[str, list[Decision]] = defaultdict(list)
     for d in range(learn_days, days):
         day0 = start + d * DAY
         lo, hi = bisect.bisect_left(times, day0), bisect.bisect_left(times, day0 + DAY)
@@ -153,13 +198,16 @@ def score(folder: Path, *, learn_days: int = LEARN_DAYS, policy: Policy | None =
             detect(run, honey=honey, leaks=leaks, ranges=ranges), policy
         )
         out.suppressed += len(quiet)
-        for alert in group(signals):
-            hit = [lb for lb in labels if _matches(alert, lb)]
-            if hit:
-                found[hit[0].id].append(alert)
+        raised, silenced = group(signals), group(quiet)
+        for alert in silenced:
+            verdicts[alert.id] = _verdict(alert, labels, attacked_from, day0)
+        for alert in raised:
+            verdicts[alert.id] = _verdict(alert, labels, attacked_from, day0)
+            verdict, label = verdicts[alert.id]
+            if label:
+                found[label].append(alert)
                 continue
-            since = attacked_from.get(alert.credential)
-            if since is not None and day0 >= since:
+            if verdict == "set-aside":
                 out.set_aside += 1  # a compromised credential, after the attack: not scored
                 continue
             out.false_positives.append(
@@ -172,17 +220,59 @@ def score(folder: Path, *, learn_days: int = LEARN_DAYS, policy: Policy | None =
                     reason=alert.reasons[0],
                 )
             )
+        if policy is None:
+            continue
+        for dec in decide(raised, policy, run.baseline, suppressed=silenced, ledger=ledger):
+            verdict, label = verdicts[dec.alert]
+            out.decisions.append(
+                ScoredDecision(
+                    seed=seed,
+                    day=day0.date().isoformat(),
+                    archetype=kinds.get(dec.credential, "unknown"),
+                    verdict=verdict,
+                    decision=dec,
+                )
+            )
+            if label:
+                by_label[label].append(dec)
     for lb in labels:
         alerts = found.get(lb.id, [])
+        decs = by_label.get(lb.id, [])
+        acted = [d for d in decs if d.outcome == "would_act"]
+        outcomes: list[str] = sorted({str(d.outcome) for d in decs})
+        if alerts and not decs:
+            # The engine makes one final decision per credential and action, so an attack on a
+            # credential already switched off (rightly or wrongly) gets no decision of its own.
+            earlier = [
+                d.decision
+                for d in out.decisions
+                if d.decision.credential == lb.credential and d.decision.fires_at < lb.start
+            ]
+            outcomes = sorted({f"earlier {d.outcome}" for d in earlier})
         out.attacks.append(
             AttackResult(
                 seed=seed,
                 label=lb,
                 detectors=sorted({x for a in alerts for x in a.detectors}),
                 first_signal=min((a.first_signal for a in alerts), default=None),
+                outcomes=outcomes,
+                contained_at=min((d.fires_at for d in acted), default=None),
+                lands_at=min((d.lands_at for d in acted if d.lands_at), default=None),
             )
         )
     return out
+
+
+def _verdict(
+    alert: Alert, labels: list[Label], attacked_from: dict[str, datetime], day0: datetime
+) -> tuple[str, str | None]:
+    hit = [lb for lb in labels if _matches(alert, lb)]
+    if hit:
+        return "attack", hit[0].id
+    since = attacked_from.get(alert.credential)
+    if since is not None and day0 >= since:
+        return "set-aside", None
+    return "benign", None
 
 
 def _benign_days(
@@ -210,6 +300,54 @@ def _ttd(t: timedelta | None) -> str:
 
 def rate(n: int, days: int) -> str:
     return f"{100 * n / days:.2f}" if days else "n/a"
+
+
+def _decisions(s: Score) -> list[str]:
+    if s.policy is None:
+        return []
+    wrong = s.wrong_containments
+    lines = [
+        f"## Shadow decisions (policy `{s.policy}`)",
+        "",
+        "| Alert verdict | " + " | ".join(OUTCOMES) + " |",
+        "|---" * (len(OUTCOMES) + 1) + "|",
+    ]
+    for verdict in ("attack", "benign", "set-aside"):
+        n = Counter(d.decision.outcome for d in s.decisions if d.verdict == verdict)
+        lines.append(f"| {verdict} | " + " | ".join(str(n[o]) for o in OUTCOMES) + " |")
+    lines += [
+        "",
+        f"**Wrong containments** (`would_act` on a benign credential): **{len(wrong)}** in "
+        f"{s.benign_days:,} benign credential-days.",
+        "",
+    ]
+    for w in wrong:
+        d = w.decision
+        lines.append(
+            f"- Seed {w.seed}, {w.day}, {w.archetype}: {d.action} on `{d.credential}` by "
+            f"policy `{d.policy}` ({', '.join(d.detectors)})."
+        )
+    lines += [
+        "",
+        "### Time to contain (log time, from the attacker's first event)",
+        "",
+        "| Seed | Attack | Kind | Outcomes | To would_act | After the ratify window |",
+        "|---|---|---|---|---|---|",
+    ]
+    for a in s.attacks:
+        lines.append(
+            f"| {a.seed} | {a.label.id} | {a.label.kind} | {', '.join(a.outcomes) or 'none'} | "
+            f"{_ttd(a.time_to_contain)} | {_ttd(a.time_to_land)} |"
+        )
+    contained = [a for a in s.attacks if not a.label.variant and a.contained_at]
+    main = [a for a in s.attacks if not a.label.variant]
+    lines += [
+        "",
+        f"v0.2-style attacks with a `would_act`: **{len(contained)}/{len(main)}** (the rest end "
+        "in `would_ask` where the only action is irreversible, or in a guard).",
+        "",
+    ]
+    return lines
 
 
 def markdown(s: Score, *, title: str = "Corpus score") -> str:
@@ -273,6 +411,7 @@ def markdown(s: Score, *, title: str = "Corpus score") -> str:
         f"**{sum(a.as_expected for a in main)}/{len(main)}**. "
         f"New variants raising any alert: **{sum(a.detected for a in var)}/{len(var)}**.",
         "",
+        *_decisions(s),
         "## Every false positive",
         "",
         "| Seed | Day | Type | Credential | Detectors | First reason |",
