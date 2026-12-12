@@ -91,6 +91,14 @@ class ContainmentAction:
     breaks: str
     applies_to: tuple[str, ...]
     verified: bool
+    human: str | None = None  # Tier 2: the command a human runs, with {credential} and {principal}
+
+    def command(self, credential: str, principal: str | None) -> str | None:
+        if self.human is None:
+            return None
+        return self.human.replace("{credential}", credential).replace(
+            "{principal}", principal or "<principal>"
+        )
 
 
 @cache
@@ -108,6 +116,7 @@ def containment_actions() -> dict[str, ContainmentAction]:
             breaks=a["breaks"],
             applies_to=tuple(a["applies_to"]),
             verified=bool(a["verified"]),
+            human=a.get("human"),
         )
         out[action.id] = action
     return out

@@ -41,6 +41,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     PATCH passes the containment check.
   - The tenant comes only from `--entra-tenant`, never from the policy's scope.
   - Tested on httpx.MockTransport only.
+- v0.4 R4 gate (`tests/test_react_gate.py`, `docs/results-v0.4.md`):
+  - Every v0.2 attack fixture runs end to end against a fake account and a fake tenant.
+  - Every AWS attack and an Entra decoy app are contained, then undone back to the exact state
+    before.
+  - The Entra secret burst and the GitHub leak end in `would_ask`, with the `az` or `curl`
+    command printed for a human.
+  - Time to contain is 900 s with the ratify window, and 0 s when approved at once.
+  - No action is applied on benign data.
+- `docs/react.md`, an example react policy (`react/example.yaml`, the default pack's rules), and
+  the v0.4.0 release notes draft.
+- `would_ask` decisions in `reflex react` print the exact command for a human (checked against
+  the Azure CLI and GitHub REST docs).
 
 ### Changed
 
