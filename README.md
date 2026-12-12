@@ -9,8 +9,9 @@ hot stove before your brain feels the pain. Reflex gives your cloud the same ref
 token or app secret is abused, it makes a safe, reversible move straight away, then hands a
 human the full story.
 
-> **Status: v0.1.0 (Explain) is released, tested on synthetic fixtures only.** The live labs
-> are planned for v0.1.1, so every live number in [docs/results-v0.1.md](docs/results-v0.1.md)
+> **Status: v0.2.0 (Sense) is released, tested on synthetic fixtures only.** It adds
+> detection to v0.1's Explain. The live labs haven't been run, so every live number in
+> [docs/results-v0.1.md](docs/results-v0.1.md) and [docs/results-v0.2.md](docs/results-v0.2.md)
 > says "not measured yet" ([why](docs/adr/0003-ship-v0.1-on-synthetic-fixtures.md)). The plan
 > is in [BUILD_PLAN.md](BUILD_PLAN.md).
 
@@ -93,7 +94,7 @@ More: [permissions](docs/permissions.md) · [methodology](docs/methodology.md) �
 [threat model](docs/threat-model.md) · [findings](docs/findings.md) ·
 [results](docs/results-v0.1.md) · [lab](lab/README.md) · [fixtures](fixtures/README.md)
 
-## What's coming in v0.2 (on `main`, not released yet)
+## What v0.2 adds
 
 `reflex sense` reads the logs you already export and makes no cloud calls. It learns what each
 credential normally does, then raises one alert per incident: a decoy key touched, a leaked key

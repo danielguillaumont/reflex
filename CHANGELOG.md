@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-11
+
 ### Added
 
 - v0.2 Sense plan (BUILD_PLAN section 17): file intake, five detectors, alerts, release gate.
