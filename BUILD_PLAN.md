@@ -832,6 +832,9 @@ say so rather than hiding it.
 
 ### 18.8 v0.3 release gate (held-out seeds 101 to 110, default policy pack)
 
+Seeds 101 to 110 became tuning data in H4 under rule 2 of 18.6, so the gate runs on seeds 111
+to 120. `docs/results-v0.3.md` says why.
+
 | Gate | Target |
 |---|---|
 | **Recall** | Every injected v0.2-style attack raises its alert. Recall on the two new variants is reported, with no target. |

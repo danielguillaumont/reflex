@@ -338,11 +338,7 @@ def test_score_with_a_policy_reports_decisions(tmp_path: Path) -> None:
         assert a.outcomes, a.label.kind
         if a.contained_at:
             assert a.lands_at == a.contained_at + timedelta(minutes=15)
-    # Seed 2 switches off a person's key on a benign burst two days before llmjacking uses it.
-    [early] = [a for a in main if a.label.kind == "llmjacking"]
-    assert early.outcomes == ["earlier would_act"]
-    assert early.contained_at is None
-    assert [w.decision.credential for w in s.wrong_containments].count(early.label.credential)
+    assert s.wrong_containments == []  # a tuning seed: the default pack is tuned on it
     asked = {a.label.kind for a in main if a.outcomes == ["would_ask"]}
     assert asked <= {"github-leak", "entra-secret"}
     for w in s.wrong_containments:
@@ -364,3 +360,29 @@ def test_score_without_a_policy_has_no_decisions(tmp_path: Path) -> None:
     s = score(folder)
     assert s.decisions == []
     assert "Shadow decisions" not in markdown(s)
+
+
+def test_an_attack_on_a_key_already_switched_off_shows_the_earlier_decision(
+    tmp_path: Path,
+) -> None:
+    from reflex_responder.corpus.generate import generate
+
+    # Acting on every burst, not just high ones, switches off a person's key on seed 2 two
+    # days before llmjacking uses it.
+    eager = tmp_path / "eager.yaml"
+    eager.write_text(
+        default_path()
+        .read_text("utf-8")
+        .replace(
+            "{detectors: [RFX-S-003], provider: aws, min_severity: high}",
+            "{detectors: [RFX-S-003], provider: aws}",
+        ),
+        encoding="utf-8",
+    )
+    folder = tmp_path / "seed-2"
+    generate(2, folder)
+    s = score(folder, policy=load(eager, today=TODAY), policy_name="eager.yaml")
+    [early] = [a for a in s.attacks if a.label.kind == "llmjacking"]
+    assert early.outcomes == ["earlier would_act"]
+    assert early.contained_at is None
+    assert early.label.credential in [w.decision.credential for w in s.wrong_containments]

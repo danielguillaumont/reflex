@@ -8,7 +8,7 @@ from collections import defaultdict
 from datetime import timedelta
 
 from reflex_responder.models import Event, Result, Severity
-from reflex_responder.sense.baseline import Baseline, service
+from reflex_responder.sense.baseline import Baseline, CredentialBaseline, service
 from reflex_responder.sense.inputs import HoneyList, LeakReport
 from reflex_responder.sense.logs import Issuance
 from reflex_responder.sense.networks import KnownNetworks
@@ -26,6 +26,15 @@ WORKLOAD_MIN_HISTORY = 3
 
 BURST_GAP = timedelta(seconds=5)
 BURST_MIN = 5
+# v0.3 tuning (seeds 1 to 5, docs/results-v0.3.md):
+# A credential seen on at least this many networks roams (a hosted runner pool, a person on
+# the move), so a new network alone is no novelty for it.
+ROAMER_NETWORKS = 5
+# A burst is high severity only when it does something new as well as coming from somewhere new:
+# a service the credential never used, or enough of its calls denied (recon): at least this many
+# and this share. Working credentials see the odd denial too.
+BURST_DENIED_MIN = 3
+BURST_DENIED_SHARE = 0.25
 
 
 def by_credential(events: list[Event]) -> dict[str, list[Event]]:
@@ -166,11 +175,16 @@ def new_place_burst(
                 if fresh_session
                 else sorted(a for a in agents if not (known and known.knows_agent(a)))
             )
-            if not new_net and not new_agents:
-                continue  # a fast run from a known place: CI doing its job
             seconds = max((g[-1].time - g[0].time).total_seconds(), 1.0)
             denied = sum(e.result is Result.DENIED for e in g)
             services = sorted({service(e) for e in g})
+            new_services = [s for s in services if known and s not in known.services]
+            recon = denied >= max(BURST_DENIED_MIN, BURST_DENIED_SHARE * len(g))
+            roams = len(nets) >= ROAMER_NETWORKS
+            if new_net and roams and not (new_agents or new_services or recon):
+                new_net = False  # a roaming credential doing its usual work from another address
+            if not new_net and not new_agents:
+                continue  # a fast run from a known place: CI doing its job
             novelty = []
             if new_net:
                 novelty.append(f"{ip} was never seen for this credential")
@@ -178,6 +192,10 @@ def new_place_burst(
                 novelty.append(f"new user agent {new_agents[0]!r}")
             if known is None and not fresh_session:
                 novelty = ["the credential has no history in these logs"]
+            if new_services:
+                novelty.append(f"new service(s) {', '.join(new_services)}")
+            # Only a burst that also does something new is worth switching a key off for.
+            severity = Severity.HIGH if new_services or recon else Severity.MEDIUM
             out.append(
                 Signal(
                     detector=BURST,
@@ -186,7 +204,7 @@ def new_place_burst(
                     principal=_principal(g),
                     source=g[0].source,
                     time=g[BURST_MIN - 1].time,
-                    severity=Severity.HIGH,
+                    severity=severity,
                     reason=(
                         f"{_calls(len(g))} in {seconds:.0f} s from {ip or 'an unknown network'} "
                         f"({len(g) / seconds:.1f} per second) across {len(services)} service(s), "
@@ -285,10 +303,22 @@ AI_ENABLE = {
     "bedrock:DeleteModelInvocationLoggingConfiguration",
 }
 AI_RECON_MIN = 2  # distinct look-around calls before recon alone is a signal
+AI_LOGGING_CHECK = "bedrock:GetModelInvocationLoggingConfiguration"
 
 
 def _uses_bedrock(services: list[str]) -> bool:
     return "bedrock" in services or "bedrock-mantle" in services
+
+
+def agent_family(agent: str) -> str:
+    """A user agent without its version numbers: "aws-cli/2.22.0 Python/3.12.6 Windows/11"
+    becomes "aws-cli Python Windows", so a tool upgrade isn't a new tool."""
+    return " ".join(part.split("/", 1)[0] for part in agent.split())
+
+
+def _knows_family(known: CredentialBaseline, agent: str) -> bool:
+    family = agent_family(agent)
+    return any(agent_family(a) == family for a in known.agents)
 
 
 def ai_spend(events: list[Event], baseline: Baseline) -> list[Signal]:
@@ -320,6 +350,25 @@ def ai_spend(events: list[Event], baseline: Baseline) -> list[Signal]:
             else "no history in these logs"
         )
         logging_off = "DeleteModelInvocationLoggingConfiguration" in enables
+        # LLMjacking research (Sysdig, Permiso) describes thieves checking whether prompts are
+        # logged, turning model access on, and probing with invocations that fail. The owner
+        # starting on Bedrock does none of that, from its usual network or its usual tooling.
+        abuse = bool(enables) or failed > 0 or AI_LOGGING_CHECK in {e.action for e in ai}
+        new_place = not known or any(not known.knows_network(e.ip) for e in ai if e.ip)
+        new_tool = not known or any(
+            not _knows_family(known, e.user_agent) for e in ai if e.user_agent
+        )
+        if logging_off:
+            severity = Severity.CRITICAL
+        elif abuse or (new_place and new_tool):
+            severity = Severity.HIGH
+        else:
+            severity = Severity.MEDIUM
+            parts.append(
+                "no sign of abuse, and "
+                + ("a user agent family" if new_place else "a network")
+                + " it already used"
+            )
         out.append(
             Signal(
                 detector=AI_SPEND,
@@ -328,7 +377,7 @@ def ai_spend(events: list[Event], baseline: Baseline) -> list[Signal]:
                 principal=_principal(ai),
                 source=first.source,
                 time=first.time,
-                severity=Severity.CRITICAL if logging_off else Severity.HIGH,
+                severity=severity,
                 reason=(
                     f"From {', '.join(nets) or 'an unknown network'} starting {when(first.time)}: "
                     f"{'; '.join(parts)}. The credential had {history}."

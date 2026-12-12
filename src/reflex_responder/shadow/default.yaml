@@ -17,7 +17,7 @@ policies:
     when: {detectors: [RFX-S-003], provider: aws, min_severity: high}
     do: aws.deactivate_access_key
   - name: aws-llmjacking
-    when: {detectors: [RFX-S-005]}
+    when: {detectors: [RFX-S-005], min_severity: high}
     do: aws.deactivate_access_key
   # Sessions can't be switched off one by one: cut every session of the role issued so far.
   - name: aws-stolen-or-bursting-session
