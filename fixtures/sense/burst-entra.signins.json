@@ -1,0 +1,92 @@
+{
+  "value": [
+    {
+      "appId": "00000000-0000-4000-8000-0000000000a1",
+      "createdDateTime": "2026-12-10T06:00:00Z",
+      "id": "00000000-0000-4000-8000-000000001001",
+      "ipAddress": "198.51.100.30",
+      "resourceDisplayName": "Microsoft Graph",
+      "servicePrincipalCredentialKeyId": "00000000-0000-4000-8000-0000000000a4",
+      "status": {
+        "errorCode": 0
+      }
+    },
+    {
+      "appId": "00000000-0000-4000-8000-0000000000a1",
+      "createdDateTime": "2026-12-09T06:00:00Z",
+      "id": "00000000-0000-4000-8000-000000001002",
+      "ipAddress": "198.51.100.30",
+      "resourceDisplayName": "Microsoft Graph",
+      "servicePrincipalCredentialKeyId": "00000000-0000-4000-8000-0000000000a4",
+      "status": {
+        "errorCode": 0
+      }
+    },
+    {
+      "appId": "00000000-0000-4000-8000-0000000000a1",
+      "createdDateTime": "2026-12-08T06:00:00Z",
+      "id": "00000000-0000-4000-8000-000000001003",
+      "ipAddress": "198.51.100.30",
+      "resourceDisplayName": "Microsoft Graph",
+      "servicePrincipalCredentialKeyId": "00000000-0000-4000-8000-0000000000a4",
+      "status": {
+        "errorCode": 0
+      }
+    },
+    {
+      "appId": "00000000-0000-4000-8000-0000000000a1",
+      "createdDateTime": "2026-12-07T06:00:00Z",
+      "id": "00000000-0000-4000-8000-000000001004",
+      "ipAddress": "198.51.100.30",
+      "resourceDisplayName": "Microsoft Graph",
+      "servicePrincipalCredentialKeyId": "00000000-0000-4000-8000-0000000000a4",
+      "status": {
+        "errorCode": 0
+      }
+    },
+    {
+      "appId": "00000000-0000-4000-8000-0000000000a1",
+      "createdDateTime": "2026-12-06T06:00:00Z",
+      "id": "00000000-0000-4000-8000-000000001005",
+      "ipAddress": "198.51.100.30",
+      "resourceDisplayName": "Microsoft Graph",
+      "servicePrincipalCredentialKeyId": "00000000-0000-4000-8000-0000000000a4",
+      "status": {
+        "errorCode": 0
+      }
+    },
+    {
+      "appId": "00000000-0000-4000-8000-0000000000a1",
+      "createdDateTime": "2026-12-11T10:06:00Z",
+      "id": "00000000-0000-4000-8000-00000000100a",
+      "ipAddress": "203.0.113.88",
+      "resourceDisplayName": "Microsoft Graph",
+      "servicePrincipalCredentialKeyId": "00000000-0000-4000-8000-0000000000a4",
+      "status": {
+        "errorCode": 0
+      }
+    },
+    {
+      "appId": "00000000-0000-4000-8000-0000000000a1",
+      "createdDateTime": "2026-12-11T10:06:40Z",
+      "id": "00000000-0000-4000-8000-00000000100b",
+      "ipAddress": "203.0.113.88",
+      "resourceDisplayName": "Microsoft Graph",
+      "servicePrincipalCredentialKeyId": "00000000-0000-4000-8000-0000000000a4",
+      "status": {
+        "errorCode": 0
+      }
+    },
+    {
+      "appId": "00000000-0000-4000-8000-0000000000a1",
+      "createdDateTime": "2026-12-11T10:07:00Z",
+      "id": "00000000-0000-4000-8000-00000000100c",
+      "ipAddress": "198.51.100.30",
+      "resourceDisplayName": "Microsoft Graph",
+      "servicePrincipalCredentialKeyId": "00000000-0000-4000-8000-0000000000a5",
+      "status": {
+        "errorCode": 0
+      }
+    }
+  ]
+}

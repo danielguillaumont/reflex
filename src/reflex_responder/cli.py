@@ -57,6 +57,10 @@ from reflex_responder.models import Case
 from reflex_responder.providers.base import Provider
 from reflex_responder.report import verdict, write_case
 from reflex_responder.sanitize import UnsafeFixture, sanitize_folder
+from reflex_responder.sense.baseline import Baseline
+from reflex_responder.sense.logs import LogFormatError
+from reflex_responder.sense.run import run as sense_run
+from reflex_responder.sense.run import short
 from reflex_responder.sources.aws import RESPONDER_ROLE, AwsSource
 from reflex_responder.sources.base import ResponseStore
 from reflex_responder.sources.http import HttpSource
@@ -364,6 +368,64 @@ def _doctor_one(
     token = github_token()
     src = HttpSource("github", case_id, account=github_org, token=lambda _host: token)
     return github_checks(src, github_org)
+
+
+@app.command()
+def sense(
+    paths: Annotated[
+        list[Path],
+        typer.Argument(
+            help="Exported log files: CloudTrail (.json/.json.gz), lookup-events output, Entra "
+            "sign-ins, GitHub audit log, or a Reflex timeline.jsonl",
+            exists=True,
+            dir_okay=False,
+        ),
+    ],
+    out: Annotated[Path, typer.Option("--out", help="Where baseline.json goes.")] = Path("sense"),
+    window: Annotated[
+        str,
+        typer.Option(help="Examine this much time before the newest event; learn from the rest."),
+    ] = "24h",
+    since: Annotated[
+        str | None, typer.Option(help="Start of the window as an ISO time, instead of --window.")
+    ] = None,
+    baseline: Annotated[
+        Path | None,
+        typer.Option(help="A saved baseline.json to learn from as well.", exists=True),
+    ] = None,
+) -> None:
+    """Read exported logs and learn what each credential normally does (v0.2 Sense)."""
+    try:
+        span = parse_since(window)
+    except ValueError as exc:
+        _fail(str(exc))
+    start = _parse_time(since)
+    try:
+        saved = Baseline.load(baseline) if baseline else None
+        result = sense_run(paths, window=span, since=start, baseline=saved)
+    except (LogFormatError, ValueError) as exc:
+        _fail(str(exc))
+    for f in result.files:
+        typer.echo(f"Read {f.path.name}: {f.format}, {len(f.events)} events, {f.skipped} skipped")
+    typer.echo(f"Learning from before {result.since.isoformat()}; examining from then on.")
+    rows = result.summary()
+    if not rows:
+        typer.echo("No credential activity in the window.")
+    for r in rows:
+        new = []
+        if r.new_networks:
+            new.append(f"{len(r.new_networks)} new network(s)")
+        if r.new_agents:
+            new.append(f"{len(r.new_agents)} new user agent(s)")
+        typer.echo(
+            f"  {short(r.credential):<24} {r.principal or '-':<40} "
+            f"{r.in_window:>5} events, {r.learned:>5} learned"
+            + (f"  [{', '.join(new)}]" if new else "")
+        )
+    if result.responder:
+        typer.echo(f"Set aside {len(result.responder)} of Reflex's own calls.")
+    path = result.baseline.save(out)
+    typer.echo(f"Baseline: {path}")
 
 
 @app.command()

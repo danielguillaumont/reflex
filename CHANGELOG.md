@@ -8,6 +8,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - v0.2 Sense plan (BUILD_PLAN section 17): file intake, five detectors, alerts, release gate.
+- v0.2 S1: `reflex sense` reads exported logs (CloudTrail from S3, plain or gzip, and
+  `lookup-events` output; Entra service principal sign-ins; the GitHub audit log as an export
+  or stream; Reflex's own `timeline.jsonl`), learns a per-credential baseline of networks,
+  user agents, services and regions, and lists each credential's activity in the window with
+  what's new. Synthetic log files for the three bursts in `fixtures/sense`. No cloud calls.
 
 ### Fixed
 

@@ -469,24 +469,7 @@ class EntraProvider:
         return events
 
     def _signin_event(self, r: dict[str, Any], time_key: str, ip_key: str) -> Event:
-        code = int((r.get("status") or {}).get("errorCode") or 0)
-        result = (
-            Result.SUCCESS
-            if code == 0
-            else Result.DENIED
-            if code in BAD_SECRET_CODES
-            else Result.ERROR
-        )
-        return Event(
-            time=parse_time(r[time_key]),
-            source="entra:signIns",
-            action="entra:ServicePrincipalSignIn",
-            target=r.get("resourceDisplayName"),
-            result=result,
-            ip=r.get(ip_key),
-            credential_id=self.key_id,
-            raw_ref=f"signin:{r.get('id')}",
-        )
+        return signin_event(r, self.key_id, time_key=time_key, ip_key=ip_key)
 
     def _audits(self, app_id: str, ctx: Ctx) -> list[Event]:
         params = {
@@ -636,6 +619,31 @@ class EntraProvider:
             else:
                 moves.append(f"# Review and remove {c.kind} {c.id}, created by this app.")
         return moves
+
+
+def signin_event(
+    r: dict[str, Any],
+    credential_id: str | None,
+    *,
+    time_key: str = "createdDateTime",
+    ip_key: str = "ipAddress",
+) -> Event:
+    """A service principal sign-in (Graph shape) as an Event."""
+    code = int((r.get("status") or {}).get("errorCode") or 0)
+    result = (
+        Result.SUCCESS if code == 0 else Result.DENIED if code in BAD_SECRET_CODES else Result.ERROR
+    )
+    return Event(
+        time=parse_time(r[time_key]),
+        source="entra:signIns",
+        action="entra:ServicePrincipalSignIn",
+        target=r.get("resourceDisplayName"),
+        result=result,
+        ip=r.get(ip_key),
+        credential_id=credential_id,
+        principal=r.get("appId"),
+        raw_ref=f"signin:{r.get('id')}",
+    )
 
 
 def rbac_query(sp_id: str) -> str:

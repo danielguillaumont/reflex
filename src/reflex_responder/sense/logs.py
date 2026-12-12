@@ -1,0 +1,174 @@
+"""Read exported log files into Events (BUILD_PLAN 17.1).
+
+Formats, told apart by shape:
+
+- CloudTrail as delivered to S3: ``{"Records": [...]}``, plain or gzip.
+- ``aws cloudtrail lookup-events`` output: ``{"Events": [{"CloudTrailEvent": "<json>"}]}``.
+- Entra service principal sign-ins from Graph: ``{"value": [...]}`` or a bare list.
+- GitHub org audit log: a JSON list (export) or JSON lines (stream).
+- Reflex's own ``timeline.jsonl``.
+
+Records that name no credential (an AWS service acting on its own, a person in the GitHub web
+UI) are counted as skipped: Sense works per credential.
+"""
+
+from __future__ import annotations
+
+import gzip
+import json
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from reflex_responder.models import Event
+from reflex_responder.providers.aws_trace import is_caller_call, to_event
+from reflex_responder.providers.entra import signin_event
+from reflex_responder.providers.github import audit_event
+
+GZIP_MAGIC = b"\x1f\x8b"
+
+
+class LogFormatError(ValueError):
+    """A file Sense can't read. The message names the file, never its contents."""
+
+
+@dataclass
+class LogFile:
+    path: Path
+    format: str
+    events: list[Event]
+    skipped: int = 0
+
+
+def read_bytes(path: Path) -> str:
+    data = path.read_bytes()
+    if data[:2] == GZIP_MAGIC:
+        data = gzip.decompress(data)
+    return data.decode("utf-8-sig")
+
+
+def load(path: Path) -> LogFile:
+    """Read one file. Raises LogFormatError for anything it doesn't recognise."""
+    try:
+        text = read_bytes(path)
+    except (OSError, UnicodeDecodeError, EOFError) as exc:
+        raise LogFormatError(f"{path.name}: can't read it ({type(exc).__name__}).") from None
+    try:
+        data: Any = json.loads(text)
+    except json.JSONDecodeError:
+        data = _json_lines(text, path)
+    if isinstance(data, dict):
+        if isinstance(data.get("Records"), list):
+            return _records(path, "cloudtrail", data["Records"])
+        if isinstance(data.get("Events"), list):
+            raw = [_lookup_record(item, path) for item in data["Events"]]
+            return _records(path, "cloudtrail-lookup", raw)
+        if isinstance(data.get("value"), list):
+            return _records(path, "entra-signins", data["value"])
+        data = [data]
+    if isinstance(data, list):
+        return _records(path, "records", data)
+    raise LogFormatError(f"{path.name}: not a log format Sense reads.")
+
+
+def load_all(paths: list[Path]) -> list[LogFile]:
+    return [load(p) for p in paths]
+
+
+def _json_lines(text: str, path: Path) -> list[Any]:
+    out = []
+    for n, line in enumerate(text.splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            out.append(json.loads(line))
+        except json.JSONDecodeError:
+            raise LogFormatError(f"{path.name}: line {n} isn't JSON.") from None
+    return out
+
+
+def _lookup_record(item: Any, path: Path) -> dict[str, Any]:
+    try:
+        raw = json.loads(item["CloudTrailEvent"])
+    except (TypeError, KeyError, json.JSONDecodeError):
+        raise LogFormatError(f"{path.name}: an Events entry has no CloudTrailEvent.") from None
+    if not isinstance(raw, dict):
+        raise LogFormatError(f"{path.name}: a CloudTrailEvent isn't an object.")
+    return raw
+
+
+def _records(path: Path, fmt: str, records: list[Any]) -> LogFile:
+    out = LogFile(path, fmt, [])
+    kinds = set()
+    for n, r in enumerate(records, start=1):
+        if not isinstance(r, dict):
+            raise LogFormatError(f"{path.name}: record {n} isn't an object.")
+        kind = record_kind(r)
+        if kind is None:
+            raise LogFormatError(f"{path.name}: record {n} isn't a log format Sense reads.")
+        kinds.add(kind)
+        event = to_sense_event(kind, r)
+        if event is None:
+            out.skipped += 1
+        else:
+            out.events.append(event)
+    if fmt == "records":
+        out.format = "+".join(sorted(kinds)) or "empty"
+    return out
+
+
+def record_kind(r: dict[str, Any]) -> str | None:
+    if "eventSource" in r and "eventTime" in r:
+        return "cloudtrail"
+    if "@timestamp" in r and "action" in r:
+        return "github-audit"
+    if "createdDateTime" in r and "appId" in r:
+        return "entra-signins"
+    if {"time", "source", "action"} <= r.keys():
+        return "reflex-timeline"
+    return None
+
+
+def to_sense_event(kind: str, r: dict[str, Any]) -> Event | None:
+    if kind == "cloudtrail":
+        return _cloudtrail(r)
+    if kind == "github-audit":
+        return _github(r)
+    if kind == "entra-signins":
+        return _entra(r)
+    event = Event.model_validate(r)
+    return event if event.credential_id else None
+
+
+def _cloudtrail(r: dict[str, Any]) -> Event | None:
+    if not is_caller_call(r):
+        return None
+    who = r.get("userIdentity") or {}
+    key = who.get("accessKeyId")
+    if not key:
+        return None
+    event = to_event(r, str(r.get("awsRegion") or ""), str(key)).event
+    event.principal = who.get("arn") or who.get("userName")
+    return event
+
+
+def _github(r: dict[str, Any]) -> Event | None:
+    # The hashed token is the credential: it's what a leak or honey list can name.
+    credential = r.get("hashed_token") or r.get("token_id")
+    if not credential:
+        return None
+    ts = r["@timestamp"]
+    if isinstance(ts, str) and not ts.isdigit():
+        # TODO(verify): whether exports or streams ever write @timestamp as ISO text.
+        millis = int(datetime.fromisoformat(ts).astimezone(UTC).timestamp() * 1000)
+        r = {**r, "@timestamp": millis}
+    return audit_event(r, str(credential))
+
+
+def _entra(r: dict[str, Any]) -> Event | None:
+    types = r.get("signInEventTypes")
+    if isinstance(types, list) and types and "servicePrincipal" not in types:
+        return None  # a person's sign-in: out of scope for v0.2
+    credential = r.get("servicePrincipalCredentialKeyId") or r.get("appId")
+    return signin_event(r, str(credential)) if credential else None

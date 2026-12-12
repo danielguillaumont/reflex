@@ -6,7 +6,7 @@ import pytest
 from typer.testing import CliRunner
 
 from reflex_responder.cli import app
-from tests import aws_burst, entra_burst, github_burst
+from tests import aws_burst, entra_burst, github_burst, sense_logs
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = {
@@ -14,11 +14,12 @@ FIXTURES = {
     "burst-entra": entra_burst.write,
     "burst-github": github_burst.write,
 }
+DRIFT = {**FIXTURES, "sense": sense_logs.write}
 
 
-@pytest.mark.parametrize("name", sorted(FIXTURES))
+@pytest.mark.parametrize("name", sorted(DRIFT))
 def test_committed_fixture_matches_builder(name: str, tmp_path: Path) -> None:
-    fresh = FIXTURES[name](tmp_path / name)
+    fresh = DRIFT[name](tmp_path / name)
     committed = ROOT / "fixtures" / name
     for f in sorted(p.name for p in fresh.iterdir()):
         assert (committed / f).read_text(encoding="utf-8") == (fresh / f).read_text(

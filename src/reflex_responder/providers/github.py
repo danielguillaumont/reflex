@@ -63,6 +63,22 @@ def parse_expiry(value: str) -> datetime | None:
     return None
 
 
+def audit_event(e: dict[str, Any], credential_id: str | None) -> Event:
+    """An org audit-log event as an Event. `@timestamp` is UTC epoch milliseconds."""
+    return Event(
+        time=from_ms(e["@timestamp"]),
+        source="github:audit-log",
+        action=f"github:{e.get('action', 'unknown')}",
+        target=e.get("repo") or e.get("name") or e.get("user"),
+        result=Result.SUCCESS,
+        ip=e.get("actor_ip"),  # TODO(verify): field name; absent unless IP disclosure is on
+        user_agent=e.get("user_agent"),
+        credential_id=credential_id,
+        principal=e.get("actor"),
+        raw_ref=f"audit:{e.get('_document_id') or e.get('@timestamp')}",
+    )
+
+
 def audit_phrase(hashed_token: str, since: datetime) -> str:
     return f'hashed_token:"{hashed_token}" created:>={since.strftime("%Y-%m-%d")}'
 
@@ -314,17 +330,7 @@ class GitHubProvider:
         return events
 
     def _event(self, e: dict[str, Any], ident: Identity) -> Event:
-        return Event(
-            time=from_ms(e["@timestamp"]),
-            source="github:audit-log",
-            action=f"github:{e.get('action', 'unknown')}",
-            target=e.get("repo") or e.get("name") or e.get("user"),
-            result=Result.SUCCESS,
-            ip=e.get("actor_ip"),  # TODO(verify): field name; absent unless IP disclosure is on
-            user_agent=e.get("user_agent"),
-            credential_id=ident.credential_id,
-            raw_ref=f"audit:{e.get('_document_id') or e.get('@timestamp')}",
-        )
+        return audit_event(e, ident.credential_id)
 
     # -- Children -------------------------------------------------------------------------
 
