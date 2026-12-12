@@ -2,8 +2,8 @@
 
 > **Contain in seconds. Explain in minutes. Heal for good.**
 > Reflex is an open-source responder for stolen and leaked cloud credentials. This plan covers
-> **v0.1 Explain** in full detail, **v0.2 Sense** in section 17 and **v0.3 Shadow** in section 18.
-> Later versions are outlined in section 0.
+> **v0.1 Explain** in full detail, **v0.2 Sense** in section 17, **v0.3 Shadow** in section 18 and
+> **v0.4 React** in section 19. Later versions are outlined in section 0.
 
 Planning baseline: 11 December 2026. This is a build specification, not evidence that any
 feature exists. Every cloud API, field name, permission and retention period marked
@@ -852,3 +852,138 @@ to 120. `docs/results-v0.3.md` says why.
 response rules over a month of realistic activity for dozens of credentials, including people
 travelling, CI changing address and a team trying Bedrock for the first time. It publishes how
 often it would have locked out the wrong credential: zero, measured on data it wasn't tuned on."
+
+---
+
+## 19. v0.4 React
+
+**One line:** Reflex takes the reversible containment actions that shadow mode measured, on its
+own, inside the same guards, and every action it takes can be undone with one command.
+
+v0.3 showed that the default policy would have switched off no benign credential on held-out
+data. v0.4 lets that policy act. That is the first time Reflex changes anything in a cloud
+account, so the rails come first (R1). Each action is built with its undo, its before-state
+and its permission (R2, R3), and the whole loop is proven end to end (R4).
+
+**No sandbox yet.** The author has no AWS, Entra or GitHub test account. v0.4 is built and
+tested **offline** against stubbed APIs (botocore `Stubber`, `httpx.MockTransport`). No code in
+this repository runs against a real account in CI or by default. The release notes say v0.4 has
+not been run against a real account, and the live rows of the gate say "not measured", until a
+lab exists (ADR-0003).
+
+### 19.1 Goals
+
+1. **Tier 1 actions, carried out:** `aws.deactivate_access_key`, `aws.deny_all_inline`,
+   `aws.revoke_role_sessions` and `entra.disable_service_principal`. Tier 2 actions
+   (`entra.remove_client_secret`, `github.revoke_token`) are never automatic. Reflex prints
+   the exact command for a human and records `would_ask`.
+2. **The ratify window is a queue.** `reflex react` turns each `would_act` decision into a
+   **pending action**, due at `lands_at`. A human can `reflex veto ID` or `reflex approve ID`
+   (act now). A scheduled `reflex react --apply-due` carries out what is due. No daemon is
+   needed: cron or a CI schedule runs it.
+3. **Undo.** `reflex undo ACTION_ID` restores the recorded before-state with the action's undo
+   call, then checks that it took.
+4. **Guards re-checked at the moment of acting**, not only when the decision was made:
+   - the policy says `mode: react`;
+   - the target account or tenant is listed in the policy's `scope`;
+   - the never-list;
+   - caps, counted from the action ledger;
+   - a kill switch: a `STOP` file in the state folder, or `REFLEX_STOP=1`;
+   - `--execute` on the command line. Without it, every run is a dry run.
+5. **Writes by construction.**
+   - A separate **write allowlist** in `safety.py` holds exactly the Tier 1 calls and their
+     undo calls, and nothing else.
+   - Only the new `react/` package may build a write-capable client. A test checks that no
+     other package imports it.
+   - Every write reads the current state first (idempotent: a key already inactive is a no-op),
+     and reads it again afterwards to verify.
+6. **An action ledger.** Every read and write an action makes goes into a hash-chained
+   `ledger.jsonl`, the same ledger v0.1 case folders use, with digests only. Each action's own
+   record in `actions.json` keeps its before and after state.
+7. **Least privilege.** A separate `ReflexContain` role and app registration hold only the Tier 1
+   and undo permissions. They are documented in `docs/permissions.md`, apart from the read-only
+   `ReflexReadOnly`.
+
+### 19.2 Non-goals for v0.4
+
+- No automatic Tier 2 action, and no automatic GitHub action at all: GitHub has no reversible
+  one.
+- No live polling, streaming or daemon. Reflex is still run on exported logs, on a schedule.
+- No rotation or proof that a credential is dead (v0.5 Heal).
+- No web UI and no chat-ops integration.
+
+### 19.3 Policy additions
+
+```yaml
+version: 1
+mode: react                       # shadow stays the default; react needs scope
+scope:                            # Reflex refuses to act anywhere not listed
+  aws_accounts: ["111111111111"]
+  entra_tenants: ["00000000-0000-4000-8000-000000000001"]
+ratify_window: 15m
+caps: {per_hour: 3, per_day: 10}
+never:
+  principals: ["arn:aws:iam::111111111111:role/ReflexContain", "*break-glass*"]
+```
+
+- `mode: react` without `scope` is refused.
+- Reflex's own roles must be on the never-list. `reflex policy check` refuses a react policy
+  that leaves them off.
+- `reflex policy check` prints the Tier 1 actions the policy can take, and where.
+
+### 19.4 Shapes and outputs
+
+- `PendingAction`:
+  - an ID (`RFX-X-` and 10 hex characters), the decision and alert behind it, the action and
+    its target (account or tenant, user, role, key or service principal);
+  - `status`: `pending`, `vetoed`, `applied`, `noop`, `failed` or `undone`;
+  - `due_at`, `applied_at` and `undone_at`;
+  - `before` and `after` state, and the undo call.
+- A state folder (`--state`, default `.reflex/`) holds `actions.json` (every action and its
+  status), `ledger.jsonl` (hash-chained) and the optional `STOP` file.
+- `reflex react <logs…> --policy FILE --state DIR [--execute]` runs Sense, decides, and queues.
+  `--apply-due` applies due actions. `reflex veto`, `reflex approve` and `reflex undo` take an
+  action ID. `reflex actions` lists the queue and the ledger.
+- Exit codes: 0 when nothing failed; 6 when an action failed or a guard refused one.
+
+### 19.5 API calls (checked against vendor docs on 2026-12-12)
+
+| Action | Call | Undo | Permission |
+|---|---|---|---|
+| `aws.deactivate_access_key` | IAM `UpdateAccessKey` with `AccessKeyId`, `UserName` and `Status=Inactive` | the same call with `Status=Active` | `iam:UpdateAccessKey` |
+| `aws.deny_all_inline` | IAM `PutUserPolicy`: `UserName`, `PolicyName` `ReflexDenyAll`, deny `*` on `*` | `DeleteUserPolicy` for `ReflexDenyAll` | `iam:PutUserPolicy`, `iam:DeleteUserPolicy` |
+| `aws.revoke_role_sessions` | IAM `PutRolePolicy`: `RoleName`, `PolicyName` `AWSRevokeOlderSessions`, deny `*` on `*` when `aws:TokenIssueTime` is `DateLessThan` now | `DeleteRolePolicy` for that policy name | `iam:PutRolePolicy`, `iam:DeleteRolePolicy` |
+| `entra.disable_service_principal` | Graph `PATCH /v1.0/servicePrincipals/{id}` with `{"accountEnabled": false}`, expecting 204 | the same call with `true` | `Application.ReadWrite.All`; `Application.ReadWrite.OwnedBy` is least-privileged, but only for apps Reflex owns |
+
+Sources:
+- AWS IAM API reference: `UpdateAccessKey`, `PutUserPolicy`, `DeleteUserPolicy`,
+  `PutRolePolicy`.
+- AWS IAM User Guide, "Revoking IAM role temporary security credentials". The console names
+  the policy `AWSRevokeOlderSessions` and sets the time slightly in the future to allow for
+  propagation.
+- Microsoft Graph v1.0, "Update servicePrincipal".
+
+`UserName` is always passed, so the call never falls back to the signing identity.
+`aws.revoke_role_sessions` doesn't apply to service-linked roles (`UnmodifiableEntity`).
+
+### 19.6 Milestones
+
+| # | Milestone | Build | Done when |
+|---|---|---|---|
+| **R1** | Write rails | `mode: react` and `scope` in policies; the write allowlist and its botocore and HTTP guards; `react/` package; kill switch; `PendingAction`, the state folder and the hash-chained ledger; `reflex react` that queues and dry-runs; ADR-0004 and a CLAUDE.md rule update | No write is possible without `mode: react`, a matching `scope` and `--execute`, and the kill switch stops everything (tests). The ledger chain verifies and detects tampering. Writes outside the allowlist raise before sending. |
+| **R2** | AWS actions | The three AWS Tier 1 actions: before-state read, idempotency, verify-after, undo; the `ReflexContain` policy in `docs/permissions.md` | Each action and its undo round-trip on stubbed IAM with exactly the documented parameters. A failure is recorded and never retried blindly. A no-op is recorded as `noop`. |
+| **R3** | Entra action and the queue | `entra.disable_service_principal` and its undo; `--apply-due`, `veto`, `approve`, `undo`, `actions` | A veto before `due_at` prevents the action. A due action applies exactly once across repeated runs. Undo restores the before-state. A stopped run applies nothing. |
+| **R4** | Gate | End to end on the v0.2 attack fixtures with fake clients; `docs/react.md`; results and release notes draft | v0.4 gate passes in CI. |
+
+### 19.7 v0.4 release gate
+
+| Gate | Target |
+|---|---|
+| **Contain** | Each v0.2 AWS and Entra attack fixture ends with the expected Tier 1 action applied to the fake account. GitHub ends in `would_ask` with a printed command. |
+| **Time to contain** (log time) | Reported for each attack: first attacker event to applied, with the ratify window and with `approve`. |
+| **No harm on benign data** | The benign fixtures and held-out corpus seeds 111 to 120 produce **0** applied actions. |
+| **Undo** | Every applied action in the gate run is undone, and the fake account's state equals its state before. |
+| **Guards** | Scope, never-list, caps, kill switch, veto and dry-run are each proven in tests. |
+| **Writes only on the list** | Every call the fakes received is on the write or read allowlist; any other call raises before sending. |
+| **Secret hygiene** | Unchanged: no secret in the ledger, queue, logs or reports. |
+| **Live** | Not measured until a lab exists. The release notes say so. |
