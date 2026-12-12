@@ -222,3 +222,22 @@ def test_sense_never_imports_a_cloud_source() -> None:
         ]
         banned = [n for n in names if n.startswith(("reflex_responder.sources", "boto3", "httpx"))]
         assert not banned, f"{path.name} imports {banned}"
+
+
+def test_github_export_with_created_at_only(tmp_path: Path) -> None:
+    rows = []
+    for e in github_burst.audit_events():
+        row = {k: v for k, v in e.items() if k != "@timestamp"}
+        rows.append({**row, "created_at": e["@timestamp"]})
+    log = load(_write(tmp_path, "export.json", rows))
+    assert log.format == "github-audit"
+    assert len(log.events) == len(rows)
+
+
+def test_duplicate_deliveries_are_counted_once(tmp_path: Path) -> None:
+    once = run([SENSE / sense_logs.AWS_FILE], window=timedelta(hours=24))
+    copy = tmp_path / "copy.json"
+    copy.write_text((SENSE / sense_logs.AWS_FILE).read_text(encoding="utf-8"), encoding="utf-8")
+    twice = run([SENSE / sense_logs.AWS_FILE, copy], window=timedelta(hours=24))
+    assert len(twice.window) == len(once.window)
+    assert twice.baseline == once.baseline

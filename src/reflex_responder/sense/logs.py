@@ -10,6 +10,10 @@ Formats, told apart by shape:
 
 Records that name no credential (an AWS service acting on its own, a person in the GitHub web
 UI) are counted as skipped: Sense works per credential.
+
+TODO(verify): GitHub doesn't document whether a JSON export or a streamed ``.json.log.gz`` is
+a list or JSON lines, nor whether exports carry ``@timestamp`` or only ``created_at``; Entra
+doesn't document its admin-center JSON download. Both shapes are accepted for each.
 """
 
 from __future__ import annotations
@@ -121,7 +125,7 @@ def _records(path: Path, fmt: str, records: list[Any]) -> LogFile:
 def record_kind(r: dict[str, Any]) -> str | None:
     if "eventSource" in r and "eventTime" in r:
         return "cloudtrail"
-    if "@timestamp" in r and "action" in r:
+    if "action" in r and ("@timestamp" in r or "created_at" in r) and "source" not in r:
         return "github-audit"
     if "createdDateTime" in r and "appId" in r:
         return "entra-signins"
@@ -158,12 +162,11 @@ def _github(r: dict[str, Any]) -> Event | None:
     credential = r.get("hashed_token") or r.get("token_id")
     if not credential:
         return None
-    ts = r["@timestamp"]
+    # Both are UTC epoch milliseconds in GitHub's docs; ISO text is tolerated as well.
+    ts = r.get("@timestamp", r.get("created_at"))
     if isinstance(ts, str) and not ts.isdigit():
-        # TODO(verify): whether exports or streams ever write @timestamp as ISO text.
-        millis = int(datetime.fromisoformat(ts).astimezone(UTC).timestamp() * 1000)
-        r = {**r, "@timestamp": millis}
-    return audit_event(r, str(credential))
+        ts = int(datetime.fromisoformat(ts).astimezone(UTC).timestamp() * 1000)
+    return audit_event({**r, "@timestamp": ts}, str(credential))
 
 
 def _entra(r: dict[str, Any]) -> Event | None:

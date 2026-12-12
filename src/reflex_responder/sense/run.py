@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -72,7 +73,7 @@ def run(
     """Events before ``since`` (default: ``window`` before the newest event) are learned as
     normal; events from ``since`` on are examined. Reflex's own calls are set aside."""
     files = load_all(paths)
-    events = sorted((e for f in files for e in f.events), key=lambda e: e.time)
+    events = sorted(dedupe(e for f in files for e in f.events), key=lambda e: e.time)
     for e in events:
         e.responder = is_responder(e)
     newest = events[-1].time if events else datetime.now(UTC)
@@ -87,6 +88,20 @@ def run(
         window=[e for e in events if e.time >= start and not e.responder],
         responder=[e for e in events if e.responder],
     )
+
+
+def dedupe(events: Iterable[Event]) -> list[Event]:
+    """CloudTrail and GitHub streams deliver at least once, so the same record can arrive twice
+    (or in two overlapping files). Keep the first copy of each record ID."""
+    seen: set[str] = set()
+    out = []
+    for e in events:
+        if e.raw_ref:
+            if e.raw_ref in seen:
+                continue
+            seen.add(e.raw_ref)
+        out.append(e)
+    return out
 
 
 def short(credential: str) -> str:
