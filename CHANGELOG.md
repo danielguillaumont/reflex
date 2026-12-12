@@ -7,6 +7,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- M8: `reflex doctor` checks each provider before an incident: identity, log sources and
+  licences, CloudTrail trails, Entra P1/P2 sign-in access, GitHub Enterprise audit log access,
+  and `RFX-R-007` when Reflex's own identity can write. Docs: methodology, threat model,
+  findings, results, release notes draft; README with a two-minute replay demo.
+
 - M7: GitHub personal access tokens. Identify and Trace from the org audit log searched by
   `hashed_token` (no token needed); an opt-in `--probe` asks GitHub for the owner, classic
   scopes and expiry. Reach from scopes, the owner's org role and the org's fine-grained token

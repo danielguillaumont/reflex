@@ -17,11 +17,22 @@ import typer
 
 from reflex_responder import __version__
 from reflex_responder.case import LEDGER_FILE, new_case_id, resolve_case_dir
+from reflex_responder.doctor import (
+    Check,
+    Status,
+    aws_checks,
+    entra_checks,
+    github_checks,
+    jwt_claims,
+    worst,
+)
 from reflex_responder.explain import (
     Fixture,
     NotBuilt,
     Settings,
+    azure_tokens,
     build_provider,
+    github_token,
     make_ctx,
     open_ledger,
     parse_since,
@@ -46,8 +57,9 @@ from reflex_responder.models import Case
 from reflex_responder.providers.base import Provider
 from reflex_responder.report import verdict, write_case
 from reflex_responder.sanitize import UnsafeFixture, sanitize_folder
-from reflex_responder.sources.aws import RESPONDER_ROLE
+from reflex_responder.sources.aws import RESPONDER_ROLE, AwsSource
 from reflex_responder.sources.base import ResponseStore
+from reflex_responder.sources.http import HttpSource
 
 EXIT_ERROR = 1
 EXIT_REFUSED = 3
@@ -292,9 +304,66 @@ def sanitize(
 
 
 @app.command()
-def doctor() -> None:
-    """Show which log sources Reflex can see, before you need them."""
-    _not_built("M8")
+def doctor(
+    provider: Annotated[
+        list[str] | None,
+        typer.Option("--provider", help="aws, entra or github. Repeat for several."),
+    ] = None,
+    aws_profile: Annotated[
+        str | None, typer.Option("--aws-profile", help="AWS profile for the responder.")
+    ] = None,
+    entra_tenant: Annotated[
+        str | None, typer.Option("--entra-tenant", help="Entra tenant ID.")
+    ] = None,
+    github_org: Annotated[
+        str | None, typer.Option("--github-org", help="GitHub organization.")
+    ] = None,
+    strict: Annotated[
+        bool, typer.Option("--strict", help="Exit 1 on warnings too, for CI.")
+    ] = False,
+) -> None:
+    """Show what Reflex can see, and whether it holds any write access, before you need it."""
+    chosen = [p.lower() for p in provider] if provider else ["aws"]
+    if not provider:
+        chosen += ["entra"] if entra_tenant else []
+        chosen += ["github"] if github_org else []
+    unknown = set(chosen) - {"aws", "entra", "github"}
+    if unknown:
+        raise typer.BadParameter(f"Unknown provider: {', '.join(sorted(unknown))}")
+    checks: list[Check] = []
+    for name in chosen:
+        try:
+            checks += _doctor_one(name, aws_profile, entra_tenant, github_org)
+        except Exception as exc:
+            checks.append(Check(name, "connect", Status.FAIL, f"{type(exc).__name__}: {exc}"))
+    for c in checks:
+        finding = f" [{c.finding}]" if c.finding else ""
+        typer.echo(f"  {c.status.value:<4}  {c.provider:<6}  {c.name:<24} {c.detail}{finding}")
+    overall = worst(checks)
+    typer.echo(f"\nOverall: {overall.value}")
+    if overall is Status.FAIL or (strict and overall is Status.WARN):
+        raise typer.Exit(EXIT_ERROR)
+
+
+def _doctor_one(
+    name: str, aws_profile: str | None, entra_tenant: str | None, github_org: str | None
+) -> list[Check]:
+    case_id = "doctor"
+    if name == "aws":
+        return aws_checks(AwsSource(case_id=case_id, profile=aws_profile))
+    if name == "entra":
+        if not entra_tenant:
+            raise typer.BadParameter("--provider entra needs --entra-tenant.")
+        tokens = azure_tokens(entra_tenant)
+        claims = jwt_claims(tokens("graph.microsoft.com"))
+        oid = str(claims["oid"]) if claims.get("idtyp") == "app" and claims.get("oid") else None
+        src = HttpSource("entra", case_id, account=entra_tenant, token=tokens)
+        return entra_checks(src, self_object_id=oid)
+    if not github_org:
+        raise typer.BadParameter("--provider github needs --github-org.")
+    token = github_token()
+    src = HttpSource("github", case_id, account=github_org, token=lambda _host: token)
+    return github_checks(src, github_org)
 
 
 @app.command()

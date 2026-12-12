@@ -6,12 +6,10 @@ import pytest
 from typer.testing import CliRunner
 
 from reflex_responder import __version__, cli
-from reflex_responder.cli import EXIT_ERROR, EXIT_REFUSED, NOT_BUILT, app
+from reflex_responder.cli import EXIT_ERROR, EXIT_REFUSED, app
 from tests import fakes
 
 runner = CliRunner()
-
-STUBS = ["doctor"]
 
 
 def test_version_matches_installed_package() -> None:
@@ -24,15 +22,16 @@ def test_version_matches_installed_package() -> None:
 def test_help_lists_every_command() -> None:
     result = runner.invoke(app, ["--help"])
     assert result.exit_code == 0
-    for command in ["explain", "replay", "verify", *STUBS]:
+    for command in ["explain", "replay", "verify", "doctor", "sanitize"]:
         assert command in result.output
 
 
-@pytest.mark.parametrize("command", STUBS)
-def test_unbuilt_commands_fail_loudly(command: str) -> None:
-    result = runner.invoke(app, [command])
-    assert result.exit_code == NOT_BUILT
-    assert "Not built yet" in result.output
+def test_doctor_reports_a_failure_instead_of_crashing() -> None:
+    # Live calls are blocked in tests, so AWS can't connect: reported, exit 1.
+    result = runner.invoke(app, ["doctor"])
+    assert result.exit_code == EXIT_ERROR
+    assert "fail" in result.output
+    assert "Overall: fail" in result.output
 
 
 @pytest.mark.parametrize(

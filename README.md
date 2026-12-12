@@ -9,8 +9,9 @@ hot stove before your brain feels the pain. Reflex gives your cloud the same ref
 token or app secret is abused, it makes a safe, reversible move straight away, then hands a
 human the full story.
 
-> **Status: M0, project skeleton.** Nothing below works yet. The commands exist and say which
-> milestone builds them. The plan is in [BUILD_PLAN.md](BUILD_PLAN.md).
+> **Status: v0.1 (Explain) is feature-complete on synthetic fixtures.** The live labs haven't
+> been run yet, so every live number in [docs/results-v0.1.md](docs/results-v0.1.md) says
+> "not measured yet". The plan is in [BUILD_PLAN.md](BUILD_PLAN.md).
 
 ## Why
 
@@ -22,7 +23,34 @@ human the full story.
 - AI-driven attack frameworks such as ARTEX chain a stolen credential into admin access in
   minutes to hours. Human-speed response arrives too late.
 
-## What v0.1 will do
+## Try it in two minutes (no cloud account needed)
+
+```bash
+git clone https://github.com/danielguillaumont/reflex && cd reflex
+uv sync
+uv run reflex replay fixtures/burst-aws
+```
+
+```
+AKIA…MPLE belongs to IAM user legacy-ci-deployer in 111111111111. ACTIVE.
+Reach: 3 Tier-0 permission(s) (iam:CreateAccessKey, secretsmanager:GetSecretValue, sts:AssumeRole).
+After the leak (10:02 UTC): 31 call(s) from 2 new network(s), 3 created.
+Report: cases/RFX-20261211-0a0a/report.html
+
+Release gate against ground truth:
+  Trace recall             31/31 (100%)   pass
+  Children recall          3/3 (100%)     pass
+  Responder contamination  0              pass
+  Coverage honesty         yes            pass
+```
+
+Open the report. It shows the verdict, next moves, findings, the timeline split at the leak
+time with the 23-second burst marked, reach, everything the key created, what each log source
+covers, and Reflex's own activity kept separate. Also try `fixtures/burst-entra` and
+`fixtures/burst-github`. All three are **synthetic**: built from documented API shapes, with
+fake accounts and documentation IP ranges.
+
+## What v0.1 does
 
 `reflex explain` takes one credential (an AWS access key, an Entra app secret or a GitHub
 personal access token) and writes a case report:
@@ -31,11 +59,38 @@ personal access token) and writes a case report:
 2. **Reach:** what it can do, graded Confirmed or Possible, with Tier-0 powers flagged.
 3. **Trace:** everything it did, split at the leak time, with new networks and machine-speed
    bursts marked.
-4. **Children:** every key, role, identity or grant it created.
+4. **Children:** every key, session, identity or grant it created, and whether it still exists.
 
-It is **read-only by construction**: write calls are blocked before they leave the machine, the
-secret never touches disk or logs, and Reflex's own lookups are kept apart from the attacker's
-activity.
+```bash
+# AWS: the key ID is enough; the secret isn't needed.
+uv run reflex explain --aws-key-id AKIA... --leaked-at 2026-12-11T10:02:00Z --aws-profile reflex
+
+# Entra: the secret comes from stdin or a file, never the command line.
+uv run reflex explain --stdin --entra-tenant <tenant-id> [--workspace <log-analytics-id>]
+
+# GitHub: needs REFLEX_GITHUB_TOKEN (an org owner's token, read-only scopes).
+uv run reflex explain --from-file leaked.txt --github-org <org> [--probe]
+
+# Before you need it: what can Reflex see, and is it really read-only?
+uv run reflex doctor --entra-tenant <tenant-id> --github-org <org>
+```
+
+Each run writes `cases/<case-id>/` with `report.html`, `report.md`, `case.json`,
+`timeline.jsonl` and a hash-chained `ledger.jsonl` of every API call Reflex made
+(`reflex verify` checks it).
+
+## Safe by construction
+
+- **Read-only:** write calls are blocked before they leave the machine, twice. `reflex doctor`
+  warns if Reflex's own identity could write (`RFX-R-007`).
+- **The secret never touches disk or logs.** It's refused on the command line, redacted from
+  logs, and only its fingerprint and first and last 4 characters are kept.
+- **Reflex's own lookups are kept apart** from the attacker's activity.
+- **Unknown is not empty:** a missing log source, licence or retention gap shows as a gap.
+
+More: [permissions](docs/permissions.md) · [methodology](docs/methodology.md) ·
+[threat model](docs/threat-model.md) · [findings](docs/findings.md) ·
+[results](docs/results-v0.1.md) · [lab](lab/README.md) · [fixtures](fixtures/README.md)
 
 ## Roadmap
 
