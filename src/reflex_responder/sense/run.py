@@ -1,0 +1,109 @@
+"""One Sense run: read files, learn the baseline, pick out the window to examine."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from reflex_responder.models import Event
+from reflex_responder.sense.baseline import Baseline, build
+from reflex_responder.sense.logs import LogFile, load_all
+from reflex_responder.timeline import is_responder
+
+
+@dataclass
+class CredentialSummary:
+    credential: str
+    principal: str | None
+    source: str
+    in_window: int
+    learned: int
+    new_networks: list[str] = field(default_factory=list)
+    new_agents: list[str] = field(default_factory=list)
+
+
+@dataclass
+class SenseRun:
+    files: list[LogFile]
+    since: datetime
+    baseline: Baseline
+    window: list[Event]
+    responder: list[Event]
+
+    @property
+    def skipped(self) -> int:
+        return sum(f.skipped for f in self.files)
+
+    def summary(self) -> list[CredentialSummary]:
+        rows: dict[str, CredentialSummary] = {}
+        for e in self.window:
+            cred = str(e.credential_id)
+            known = self.baseline.get(cred)
+            row = rows.setdefault(
+                cred,
+                CredentialSummary(
+                    credential=cred,
+                    principal=e.principal or (known.principal if known else None),
+                    source=e.source,
+                    in_window=0,
+                    learned=known.events if known else 0,
+                ),
+            )
+            row.in_window += 1
+            if e.ip and not (known and known.knows_network(e.ip)) and e.ip not in row.new_networks:
+                row.new_networks.append(e.ip)
+            if (
+                e.user_agent
+                and not (known and known.knows_agent(e.user_agent))
+                and e.user_agent not in row.new_agents
+            ):
+                row.new_agents.append(e.user_agent)
+        return sorted(rows.values(), key=lambda r: (-r.in_window, r.credential))
+
+
+def run(
+    paths: list[Path],
+    *,
+    window: timedelta,
+    since: datetime | None = None,
+    baseline: Baseline | None = None,
+) -> SenseRun:
+    """Events before ``since`` (default: ``window`` before the newest event) are learned as
+    normal; events from ``since`` on are examined. Reflex's own calls are set aside."""
+    files = load_all(paths)
+    events = sorted(dedupe(e for f in files for e in f.events), key=lambda e: e.time)
+    for e in events:
+        e.responder = is_responder(e)
+    newest = events[-1].time if events else datetime.now(UTC)
+    start = since or newest - window
+    learned = build([e for e in events if e.time < start], until=start)
+    if baseline is not None:
+        learned = baseline.merge(learned)
+    return SenseRun(
+        files=files,
+        since=start,
+        baseline=learned,
+        window=[e for e in events if e.time >= start and not e.responder],
+        responder=[e for e in events if e.responder],
+    )
+
+
+def dedupe(events: Iterable[Event]) -> list[Event]:
+    """CloudTrail and GitHub streams deliver at least once, so the same record can arrive twice
+    (or in two overlapping files). Keep the first copy of each record ID."""
+    seen: set[str] = set()
+    out = []
+    for e in events:
+        if e.raw_ref:
+            if e.raw_ref in seen:
+                continue
+            seen.add(e.raw_ref)
+        out.append(e)
+    return out
+
+
+def short(credential: str) -> str:
+    """Long credential IDs (GitHub hashed tokens) shortened for display."""
+    return credential if len(credential) <= 24 else f"{credential[:12]}…{credential[-4:]}"

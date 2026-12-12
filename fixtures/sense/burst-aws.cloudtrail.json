@@ -1,0 +1,1236 @@
+{
+  "Records": [
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000001",
+      "eventName": "GetCallerIdentity",
+      "eventSource": "sts.amazonaws.com",
+      "eventTime": "2026-12-01T06:00:00Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "198.51.100.20",
+      "userAgent": "aws-cli/2.30.1 md/command#s3.ls ci/github-actions",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000002",
+      "eventName": "ListAccessKeys",
+      "eventSource": "iam.amazonaws.com",
+      "eventTime": "2026-12-01T06:00:40Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": {
+        "userName": "legacy-ci-deployer"
+      },
+      "responseElements": null,
+      "sourceIPAddress": "198.51.100.20",
+      "userAgent": "aws-cli/2.30.1 md/command#s3.ls ci/github-actions",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000003",
+      "eventName": "GetCallerIdentity",
+      "eventSource": "sts.amazonaws.com",
+      "eventTime": "2026-12-02T06:00:00Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "198.51.100.20",
+      "userAgent": "aws-cli/2.30.1 md/command#s3.ls ci/github-actions",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000004",
+      "eventName": "ListAccessKeys",
+      "eventSource": "iam.amazonaws.com",
+      "eventTime": "2026-12-02T06:00:40Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": {
+        "userName": "legacy-ci-deployer"
+      },
+      "responseElements": null,
+      "sourceIPAddress": "198.51.100.20",
+      "userAgent": "aws-cli/2.30.1 md/command#s3.ls ci/github-actions",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000005",
+      "eventName": "GetCallerIdentity",
+      "eventSource": "sts.amazonaws.com",
+      "eventTime": "2026-12-03T06:00:00Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "198.51.100.20",
+      "userAgent": "aws-cli/2.30.1 md/command#s3.ls ci/github-actions",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000006",
+      "eventName": "ListAccessKeys",
+      "eventSource": "iam.amazonaws.com",
+      "eventTime": "2026-12-03T06:00:40Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": {
+        "userName": "legacy-ci-deployer"
+      },
+      "responseElements": null,
+      "sourceIPAddress": "198.51.100.20",
+      "userAgent": "aws-cli/2.30.1 md/command#s3.ls ci/github-actions",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000007",
+      "eventName": "GetCallerIdentity",
+      "eventSource": "sts.amazonaws.com",
+      "eventTime": "2026-12-04T06:00:00Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "198.51.100.20",
+      "userAgent": "aws-cli/2.30.1 md/command#s3.ls ci/github-actions",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000008",
+      "eventName": "ListAccessKeys",
+      "eventSource": "iam.amazonaws.com",
+      "eventTime": "2026-12-04T06:00:40Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": {
+        "userName": "legacy-ci-deployer"
+      },
+      "responseElements": null,
+      "sourceIPAddress": "198.51.100.20",
+      "userAgent": "aws-cli/2.30.1 md/command#s3.ls ci/github-actions",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000009",
+      "eventName": "GetCallerIdentity",
+      "eventSource": "sts.amazonaws.com",
+      "eventTime": "2026-12-05T06:00:00Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "198.51.100.20",
+      "userAgent": "aws-cli/2.30.1 md/command#s3.ls ci/github-actions",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000010",
+      "eventName": "ListAccessKeys",
+      "eventSource": "iam.amazonaws.com",
+      "eventTime": "2026-12-05T06:00:40Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": {
+        "userName": "legacy-ci-deployer"
+      },
+      "responseElements": null,
+      "sourceIPAddress": "198.51.100.20",
+      "userAgent": "aws-cli/2.30.1 md/command#s3.ls ci/github-actions",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000011",
+      "eventName": "GetCallerIdentity",
+      "eventSource": "sts.amazonaws.com",
+      "eventTime": "2026-12-06T06:00:00Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "198.51.100.20",
+      "userAgent": "aws-cli/2.30.1 md/command#s3.ls ci/github-actions",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000012",
+      "eventName": "ListAccessKeys",
+      "eventSource": "iam.amazonaws.com",
+      "eventTime": "2026-12-06T06:00:40Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": {
+        "userName": "legacy-ci-deployer"
+      },
+      "responseElements": null,
+      "sourceIPAddress": "198.51.100.20",
+      "userAgent": "aws-cli/2.30.1 md/command#s3.ls ci/github-actions",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000013",
+      "eventName": "GetCallerIdentity",
+      "eventSource": "sts.amazonaws.com",
+      "eventTime": "2026-12-07T06:00:00Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "198.51.100.20",
+      "userAgent": "aws-cli/2.30.1 md/command#s3.ls ci/github-actions",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000014",
+      "eventName": "ListAccessKeys",
+      "eventSource": "iam.amazonaws.com",
+      "eventTime": "2026-12-07T06:00:40Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": {
+        "userName": "legacy-ci-deployer"
+      },
+      "responseElements": null,
+      "sourceIPAddress": "198.51.100.20",
+      "userAgent": "aws-cli/2.30.1 md/command#s3.ls ci/github-actions",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000015",
+      "eventName": "GetCallerIdentity",
+      "eventSource": "sts.amazonaws.com",
+      "eventTime": "2026-12-08T06:00:00Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "198.51.100.20",
+      "userAgent": "aws-cli/2.30.1 md/command#s3.ls ci/github-actions",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000016",
+      "eventName": "ListAccessKeys",
+      "eventSource": "iam.amazonaws.com",
+      "eventTime": "2026-12-08T06:00:40Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": {
+        "userName": "legacy-ci-deployer"
+      },
+      "responseElements": null,
+      "sourceIPAddress": "198.51.100.20",
+      "userAgent": "aws-cli/2.30.1 md/command#s3.ls ci/github-actions",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000017",
+      "eventName": "GetCallerIdentity",
+      "eventSource": "sts.amazonaws.com",
+      "eventTime": "2026-12-09T06:00:00Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "198.51.100.20",
+      "userAgent": "aws-cli/2.30.1 md/command#s3.ls ci/github-actions",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000018",
+      "eventName": "ListAccessKeys",
+      "eventSource": "iam.amazonaws.com",
+      "eventTime": "2026-12-09T06:00:40Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": {
+        "userName": "legacy-ci-deployer"
+      },
+      "responseElements": null,
+      "sourceIPAddress": "198.51.100.20",
+      "userAgent": "aws-cli/2.30.1 md/command#s3.ls ci/github-actions",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000019",
+      "eventName": "GetCallerIdentity",
+      "eventSource": "sts.amazonaws.com",
+      "eventTime": "2026-12-10T06:00:00Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "198.51.100.20",
+      "userAgent": "aws-cli/2.30.1 md/command#s3.ls ci/github-actions",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000020",
+      "eventName": "ListAccessKeys",
+      "eventSource": "iam.amazonaws.com",
+      "eventTime": "2026-12-10T06:00:40Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": {
+        "userName": "legacy-ci-deployer"
+      },
+      "responseElements": null,
+      "sourceIPAddress": "198.51.100.20",
+      "userAgent": "aws-cli/2.30.1 md/command#s3.ls ci/github-actions",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000021",
+      "eventName": "GetCallerIdentity",
+      "eventSource": "sts.amazonaws.com",
+      "eventTime": "2026-12-11T10:09:00Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.66",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "errorCode": "AccessDenied",
+      "errorMessage": "synthetic denial",
+      "eventID": "00000000-0000-4000-8000-000000000022",
+      "eventName": "ListUsers",
+      "eventSource": "iam.amazonaws.com",
+      "eventTime": "2026-12-11T10:09:00Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.66",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "errorCode": "AccessDenied",
+      "errorMessage": "synthetic denial",
+      "eventID": "00000000-0000-4000-8000-000000000023",
+      "eventName": "ListRoles",
+      "eventSource": "iam.amazonaws.com",
+      "eventTime": "2026-12-11T10:09:01Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.66",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000024",
+      "eventName": "ListAttachedUserPolicies",
+      "eventSource": "iam.amazonaws.com",
+      "eventTime": "2026-12-11T10:09:01Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": {
+        "userName": "legacy-ci-deployer"
+      },
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.66",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000025",
+      "eventName": "ListUserPolicies",
+      "eventSource": "iam.amazonaws.com",
+      "eventTime": "2026-12-11T10:09:02Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": {
+        "userName": "legacy-ci-deployer"
+      },
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.66",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000026",
+      "eventName": "GetUserPolicy",
+      "eventSource": "iam.amazonaws.com",
+      "eventTime": "2026-12-11T10:09:02Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": {
+        "policyName": "ci-self-service",
+        "userName": "legacy-ci-deployer"
+      },
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.66",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "errorCode": "AccessDenied",
+      "errorMessage": "synthetic denial",
+      "eventID": "00000000-0000-4000-8000-000000000027",
+      "eventName": "ListBuckets",
+      "eventSource": "s3.amazonaws.com",
+      "eventTime": "2026-12-11T10:09:03Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.66",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "errorCode": "Client.UnauthorizedOperation",
+      "errorMessage": "synthetic denial",
+      "eventID": "00000000-0000-4000-8000-000000000028",
+      "eventName": "DescribeInstances",
+      "eventSource": "ec2.amazonaws.com",
+      "eventTime": "2026-12-11T10:09:03Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.66",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "eu-west-1",
+      "errorCode": "Client.UnauthorizedOperation",
+      "errorMessage": "synthetic denial",
+      "eventID": "00000000-0000-4000-8000-000000000029",
+      "eventName": "DescribeInstances",
+      "eventSource": "ec2.amazonaws.com",
+      "eventTime": "2026-12-11T10:09:04Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.66",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "errorCode": "AccessDenied",
+      "errorMessage": "synthetic denial",
+      "eventID": "00000000-0000-4000-8000-000000000030",
+      "eventName": "ListFunctions20150331",
+      "eventSource": "lambda.amazonaws.com",
+      "eventTime": "2026-12-11T10:09:05Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.66",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "eu-west-1",
+      "errorCode": "AccessDenied",
+      "errorMessage": "synthetic denial",
+      "eventID": "00000000-0000-4000-8000-000000000031",
+      "eventName": "ListFunctions20150331",
+      "eventSource": "lambda.amazonaws.com",
+      "eventTime": "2026-12-11T10:09:05Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.66",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "errorCode": "AccessDenied",
+      "errorMessage": "synthetic denial",
+      "eventID": "00000000-0000-4000-8000-000000000032",
+      "eventName": "ListSecrets",
+      "eventSource": "secretsmanager.amazonaws.com",
+      "eventTime": "2026-12-11T10:09:06Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.66",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "errorCode": "AccessDenied",
+      "errorMessage": "synthetic denial",
+      "eventID": "00000000-0000-4000-8000-000000000033",
+      "eventName": "ListKeys",
+      "eventSource": "kms.amazonaws.com",
+      "eventTime": "2026-12-11T10:09:07Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.66",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "errorCode": "AccessDenied",
+      "errorMessage": "synthetic denial",
+      "eventID": "00000000-0000-4000-8000-000000000034",
+      "eventName": "ListTables",
+      "eventSource": "dynamodb.amazonaws.com",
+      "eventTime": "2026-12-11T10:09:07Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.66",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "errorCode": "AccessDenied",
+      "errorMessage": "synthetic denial",
+      "eventID": "00000000-0000-4000-8000-000000000035",
+      "eventName": "DescribeDBInstances",
+      "eventSource": "rds.amazonaws.com",
+      "eventTime": "2026-12-11T10:09:08Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.66",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "errorCode": "AccessDenied",
+      "errorMessage": "synthetic denial",
+      "eventID": "00000000-0000-4000-8000-000000000036",
+      "eventName": "DescribeParameters",
+      "eventSource": "ssm.amazonaws.com",
+      "eventTime": "2026-12-11T10:09:09Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.66",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "errorCode": "AccessDenied",
+      "errorMessage": "synthetic denial",
+      "eventID": "00000000-0000-4000-8000-000000000037",
+      "eventName": "ListTopics",
+      "eventSource": "sns.amazonaws.com",
+      "eventTime": "2026-12-11T10:09:09Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.66",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "errorCode": "AccessDenied",
+      "errorMessage": "synthetic denial",
+      "eventID": "00000000-0000-4000-8000-000000000038",
+      "eventName": "ListQueues",
+      "eventSource": "sqs.amazonaws.com",
+      "eventTime": "2026-12-11T10:09:10Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.66",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "errorCode": "AccessDenied",
+      "errorMessage": "synthetic denial",
+      "eventID": "00000000-0000-4000-8000-000000000039",
+      "eventName": "DescribeTrails",
+      "eventSource": "cloudtrail.amazonaws.com",
+      "eventTime": "2026-12-11T10:09:11Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.66",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "errorCode": "AccessDenied",
+      "errorMessage": "synthetic denial",
+      "eventID": "00000000-0000-4000-8000-000000000040",
+      "eventName": "DescribeOrganization",
+      "eventSource": "organizations.amazonaws.com",
+      "eventTime": "2026-12-11T10:09:11Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.66",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "errorCode": "AccessDenied",
+      "errorMessage": "synthetic denial",
+      "eventID": "00000000-0000-4000-8000-000000000041",
+      "eventName": "GetAccountAuthorizationDetails",
+      "eventSource": "iam.amazonaws.com",
+      "eventTime": "2026-12-11T10:09:12Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.66",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000042",
+      "eventName": "ListAccessKeys",
+      "eventSource": "iam.amazonaws.com",
+      "eventTime": "2026-12-11T10:09:13Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": {
+        "userName": "legacy-ci-deployer"
+      },
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.66",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000043",
+      "eventName": "CreateAccessKey",
+      "eventSource": "iam.amazonaws.com",
+      "eventTime": "2026-12-11T10:09:14Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": false,
+      "recipientAccountId": "111111111111",
+      "requestParameters": {
+        "userName": "legacy-ci-deployer"
+      },
+      "responseElements": {
+        "accessKey": {
+          "accessKeyId": "AKIA000000002EXAMPLE",
+          "createDate": "Dec 11, 2026, 10:09:14 AM",
+          "status": "Active",
+          "userName": "legacy-ci-deployer"
+        }
+      },
+      "sourceIPAddress": "203.0.113.66",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000044",
+      "eventName": "AssumeRole",
+      "eventSource": "sts.amazonaws.com",
+      "eventTime": "2026-12-11T10:09:16Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": false,
+      "recipientAccountId": "111111111111",
+      "requestParameters": {
+        "roleArn": "arn:aws:iam::111111111111:role/lab-ops-readonly",
+        "roleSessionName": "x"
+      },
+      "responseElements": {
+        "assumedRoleUser": {
+          "arn": "arn:aws:sts::111111111111:assumed-role/lab-ops-readonly/x"
+        },
+        "credentials": {
+          "accessKeyId": "ASIA000000003EXAMPLE",
+          "expiration": "Dec 11, 2026, 11:09:16 AM",
+          "sessionToken": "[REDACTED]"
+        }
+      },
+      "sourceIPAddress": "203.0.113.66",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000045",
+      "eventName": "GetSecretValue",
+      "eventSource": "secretsmanager.amazonaws.com",
+      "eventTime": "2026-12-11T10:09:18Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": {
+        "secretId": "lab/honey-db"
+      },
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.66",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "errorCode": "AccessDenied",
+      "errorMessage": "synthetic denial",
+      "eventID": "00000000-0000-4000-8000-000000000046",
+      "eventName": "GetBucketPolicy",
+      "eventSource": "s3.amazonaws.com",
+      "eventTime": "2026-12-11T10:09:20Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": {
+        "bucketName": "lab-bucket"
+      },
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.66",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "errorCode": "AccessDenied",
+      "errorMessage": "synthetic denial",
+      "eventID": "00000000-0000-4000-8000-000000000047",
+      "eventName": "CreateLoginProfile",
+      "eventSource": "iam.amazonaws.com",
+      "eventTime": "2026-12-11T10:09:23Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": false,
+      "recipientAccountId": "111111111111",
+      "requestParameters": {
+        "userName": "legacy-ci-deployer"
+      },
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.66",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000001EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "eu-west-1",
+      "eventID": "00000000-0000-4000-8000-000000000048",
+      "eventName": "DescribeInstances",
+      "eventSource": "ec2.amazonaws.com",
+      "eventTime": "2026-12-11T10:09:40Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.66",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "ASIA000000003EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:sts::111111111111:assumed-role/lab-ops-readonly/x",
+        "sessionContext": {
+          "sessionIssuer": {
+            "arn": "arn:aws:iam::111111111111:role/lab-ops-readonly",
+            "type": "Role"
+          }
+        },
+        "type": "AssumedRole"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000049",
+      "eventName": "ListBuckets",
+      "eventSource": "s3.amazonaws.com",
+      "eventTime": "2026-12-11T10:09:42Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.66",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "ASIA000000003EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:sts::111111111111:assumed-role/lab-ops-readonly/x",
+        "sessionContext": {
+          "sessionIssuer": {
+            "arn": "arn:aws:iam::111111111111:role/lab-ops-readonly",
+            "type": "Role"
+          }
+        },
+        "type": "AssumedRole"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000050",
+      "eventName": "GetCallerIdentity",
+      "eventSource": "sts.amazonaws.com",
+      "eventTime": "2026-12-11T10:12:00Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.67",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000002EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000051",
+      "eventName": "CreateUser",
+      "eventSource": "iam.amazonaws.com",
+      "eventTime": "2026-12-11T10:12:05Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": false,
+      "recipientAccountId": "111111111111",
+      "requestParameters": {
+        "userName": "svc-backup"
+      },
+      "responseElements": {
+        "user": {
+          "userName": "svc-backup"
+        }
+      },
+      "sourceIPAddress": "203.0.113.67",
+      "userAgent": "python-httpx/0.28.1 agent/autopilot",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000002EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    }
+  ]
+}

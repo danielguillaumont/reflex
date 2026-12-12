@@ -101,10 +101,27 @@ class Ev:
     def action(self) -> str:
         return f"{self.source}:{self.name}"
 
+    def identity(self) -> dict[str, Any]:
+        if self.key.startswith("ASIA"):
+            return {
+                "type": "AssumedRole",
+                "arn": f"arn:aws:sts::{fx.ACCOUNT}:assumed-role/lab-ops-readonly/x",
+                "accessKeyId": self.key,
+                "accountId": fx.ACCOUNT,
+                "sessionContext": {"sessionIssuer": {"type": "Role", "arn": fx.OPS_ROLE}},
+            }
+        return {
+            "type": "IAMUser",
+            "arn": f"arn:aws:iam::{fx.ACCOUNT}:user/{fx.USER}",
+            "userName": fx.USER,
+            "accessKeyId": self.key,
+            "accountId": fx.ACCOUNT,
+        }
+
     def cloudtrail(self, n: int) -> dict[str, Any]:
         raw: dict[str, Any] = {
             "eventVersion": "1.10",
-            "userIdentity": {"type": "IAMUser", "accessKeyId": self.key, "accountId": fx.ACCOUNT},
+            "userIdentity": self.identity(),
             "eventTime": self.time.strftime("%Y-%m-%dT%H:%M:%SZ"),
             "eventSource": f"{self.source}.amazonaws.com",
             "eventName": self.name,

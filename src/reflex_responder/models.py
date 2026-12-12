@@ -101,6 +101,7 @@ class Event(_Model):
     user_agent: str | None = None
     region: str | None = None
     credential_id: str | None = None
+    principal: str | None = Field(None, description="ARN, app ID or GitHub login, when known")
     phase: Phase = Phase.UNSPLIT
     novel_network: bool = False
     novel_agent: bool = False
