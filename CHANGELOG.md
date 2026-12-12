@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- v0.3 Shadow plan (BUILD_PLAN section 18): Reflex policies in "would have fired" mode, a
+  synthetic organisation corpus with held-out seeds, and a published false-positive table.
+
 ## [0.2.0] - 2026-12-12
 
 ### Added
