@@ -9,11 +9,13 @@ hot stove before your brain feels the pain. Reflex gives your cloud the same ref
 token or app secret is abused, it makes a safe, reversible move straight away, then hands a
 human the full story.
 
-> **Status: v0.2.0 (Sense) is released, tested on synthetic fixtures only.** It adds
-> detection to v0.1's Explain. The live labs haven't been run, so every live number in
-> [docs/results-v0.1.md](docs/results-v0.1.md) and [docs/results-v0.2.md](docs/results-v0.2.md)
-> says "not measured yet" ([why](docs/adr/0003-ship-v0.1-on-synthetic-fixtures.md)). The plan
-> is in [BUILD_PLAN.md](BUILD_PLAN.md).
+> **Status: v0.3.0 (Shadow) is released, measured on synthetic data only.** It runs Reflex's
+> response rules in "would have fired" mode and publishes how often they would have hit the
+> wrong credential. Reflex is still read-only. The live labs haven't been run, so every live
+> number in [docs/results-v0.1.md](docs/results-v0.1.md) and
+> [docs/results-v0.2.md](docs/results-v0.2.md) says "not measured yet"
+> ([why](docs/adr/0003-ship-v0.1-on-synthetic-fixtures.md)). The plan is in
+> [BUILD_PLAN.md](BUILD_PLAN.md).
 
 ## Why
 
@@ -109,6 +111,24 @@ uv run reflex sense fixtures/sense/*.json \
 It writes `sense/alerts.md` and `sense/alerts.jsonl`, and exits 5 when it raised alerts. Each
 alert ends with the `reflex explain` command to run next. See
 [docs/detectors.md](docs/detectors.md) and [docs/results-v0.2.md](docs/results-v0.2.md).
+
+## What v0.3 adds
+
+Before Reflex is allowed to switch off a key (v0.4), it has to show its working. A
+[policy file](docs/policies.md) says which alerts would lead to which containment action, with
+guards: a never-list, caps, a ratify window and expiring suppressions. `reflex shadow` records
+what Reflex **would** have done and what it would have broken. It changes nothing.
+
+```bash
+uv run reflex policy check
+uv run reflex shadow fixtures/sense/*.json \
+  --honey fixtures/sense/inputs/honey.yaml --leaks fixtures/sense/inputs/leaks.gitleaks.json
+```
+
+On ten synthetic organisations held out from tuning (11,080 benign credential-days), the default
+policy would have switched off **0** benign credentials. It raised 0.85 false alerts per 100
+credential-days and caught 60/60 v0.2-style attacks. See [docs/shadow.md](docs/shadow.md),
+[docs/corpus.md](docs/corpus.md) and [docs/results-v0.3.md](docs/results-v0.3.md).
 
 ## Roadmap
 
