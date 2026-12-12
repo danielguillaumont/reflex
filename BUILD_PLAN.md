@@ -611,7 +611,7 @@ a credential starts acting like a stolen one.
    format's fields against vendor docs before coding.
 2. **Learn what normal looks like** per credential from the earlier part of the input (or a
    saved baseline): networks, user agents, services, regions, call rate.
-3. **Detect** with five small, explainable detectors (17.3). Each returns signals that cite the
+3. **Detect** with six small, explainable detectors (17.3). Each returns signals that cite the
    exact events behind them.
 4. **Alert once.** Signals for the same credential within an hour merge into one alert with a
    severity, plain-language reasons, the evidence, and the `reflex explain` command to run next.
@@ -634,8 +634,9 @@ a credential starts acting like a stolen one.
 | `RFX-S-001` | **Honey touch** | Any event by a credential listed in `honey.yaml` (AWS key IDs, GitHub `hashed_token`s, Entra app IDs). Decoys have no legitimate use. | critical |
 | `RFX-S-002` | **Known leak used** | A credential in a secret-scanner report (gitleaks or TruffleHog JSON) is used after the finding's time. AWS key IDs are read directly; GitHub tokens are hashed in memory to `hashed_token`. Raw secrets never leave memory. | critical |
 | `RFX-S-003` | **Machine-speed burst from a new place** | At least 5 calls, each at most 5 s after the last, from one network, where the network or user agent was never seen for this credential. Reasons give calls per second, services touched and denied calls. | high |
-| `RFX-S-004` | **Session used from elsewhere** | An AWS temporary key (`ASIA…`) is used from a network other than the one its issuing `AssumeRole`/`GetSessionToken` call came from. | high |
-| `RFX-S-005` | **AI model spend** | A credential with no Bedrock history calls model-invocation APIs, or runs the model-access reconnaissance sequence seen in LLMjacking. **(verify)** event names. | high |
+| `RFX-S-004` | **Session used from elsewhere** | An AWS temporary key (`ASIA…`) is used from a network other than the one its issuing `AssumeRole`/`AssumeRoleWithWebIdentity`/`AssumeRoleWithSAML`/`GetSessionToken`/`GetFederationToken` call came from. Needs the issuing call in the logs; calls made through an AWS service (a service name instead of an IP) are not compared. The burst rule also treats a session's issuing network as known. | high |
+| `RFX-S-005` | **AI model spend** | A credential with no Bedrock history invokes a model (`InvokeModel`, `Converse` and their streaming forms; `StartAsyncInvoke`, bidirectional streams and `bedrock-mantle` `CreateInference` are data events), turns model access on or prompt logging off, or makes 2 distinct look-around calls. Critical when prompt logging is turned off. Event names checked 2026-12-11 (docs/verification.md). | high |
+| `RFX-S-006` | **App signed in from a new network** | An Entra app secret with at least 3 earlier sign-ins signs in from a network it never used. Workload identities sign in from fixed infrastructure; people and AWS keys roam too much for this rule. Added while building S3: without it, a leaked Entra secret used at human speed raised nothing. | medium |
 
 Detectors are pure functions: events, baseline and config in; signals out. Each lives in its own
 module with its own tests and a page in `docs/detectors.md`.
@@ -656,7 +657,7 @@ module with its own tests and a page in `docs/detectors.md`.
 |---|---|---|---|
 | **S1** | Intake and baseline | Parsers for the four formats, `principal` on `Event`, baseline builder, `reflex sense` printing events per credential; the three v0.1 bursts written out as log files | Each burst's log files parse into the same events Explain sees |
 | **S2** | First detectors | `RFX-S-001` honey, `RFX-S-002` known leak (scanner report intake), `RFX-S-003` burst; honey and leak fixtures | Each fixture raises its signal; scanner secrets appear in no output (test) |
-| **S3** | Session and AI spend | `RFX-S-004`, `RFX-S-005`; session-theft and LLMjacking fixtures; event names checked against docs | Each fixture raises its signal |
+| **S3** | Session, AI spend, workload | `RFX-S-004`, `RFX-S-005`, `RFX-S-006`; session-theft and LLMjacking fixtures; event names checked against docs | Each fixture raises its signal |
 | **S4** | Alerts and gate | Grouping into alerts, `alerts.md`, exit code 5, `explain` handoff, a benign corpus fixture (CI bots, people in several regions, a known deploy burst, nightly jobs), the v0.2 gate, `docs/detectors.md`, `docs/results-v0.2.md`, release notes draft | v0.2 gate passes in CI |
 
 ### 17.6 v0.2 release gate (synthetic fixtures)

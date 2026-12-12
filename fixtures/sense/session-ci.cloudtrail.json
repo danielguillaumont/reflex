@@ -1,0 +1,225 @@
+{
+  "Records": [
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-9000-000000000001",
+      "eventName": "AssumeRoleWithWebIdentity",
+      "eventSource": "sts.amazonaws.com",
+      "eventTime": "2026-12-11T08:00:00Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "requestParameters": {
+        "roleArn": "arn:aws:iam::111111111111:role/ci-deploy",
+        "roleSessionName": "gha-run-4242"
+      },
+      "responseElements": {
+        "credentials": {
+          "accessKeyId": "ASIA000000004EXAMPLE",
+          "expiration": "Dec 11, 2026, 9:00:00 AM",
+          "sessionToken": "[REDACTED]"
+        }
+      },
+      "sourceIPAddress": "198.51.100.30",
+      "userAgent": "aws-sdk-js/3.700.0 ci/github-actions",
+      "userIdentity": {
+        "identityProvider": "token.actions.githubusercontent.com",
+        "principalId": "token.actions.githubusercontent.com:sts.amazonaws.com:repo",
+        "type": "WebIdentityUser",
+        "userName": "repo:reflex-lab/app:ref:refs/heads/main"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-9000-000000000002",
+      "eventName": "GetCallerIdentity",
+      "eventSource": "sts.amazonaws.com",
+      "eventTime": "2026-12-11T08:00:05Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "sourceIPAddress": "198.51.100.30",
+      "userAgent": "aws-sdk-js/3.700.0 ci/github-actions",
+      "userIdentity": {
+        "accessKeyId": "ASIA000000004EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:sts::111111111111:assumed-role/ci-deploy/gha-run-4242",
+        "sessionContext": {
+          "sessionIssuer": {
+            "arn": "arn:aws:iam::111111111111:role/ci-deploy",
+            "type": "Role"
+          }
+        },
+        "type": "AssumedRole"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-9000-000000000003",
+      "eventName": "DescribeStacks",
+      "eventSource": "cloudformation.amazonaws.com",
+      "eventTime": "2026-12-11T08:00:06Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "sourceIPAddress": "198.51.100.30",
+      "userAgent": "aws-sdk-js/3.700.0 ci/github-actions",
+      "userIdentity": {
+        "accessKeyId": "ASIA000000004EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:sts::111111111111:assumed-role/ci-deploy/gha-run-4242",
+        "sessionContext": {
+          "sessionIssuer": {
+            "arn": "arn:aws:iam::111111111111:role/ci-deploy",
+            "type": "Role"
+          }
+        },
+        "type": "AssumedRole"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-9000-000000000004",
+      "eventName": "DescribeStacks",
+      "eventSource": "cloudformation.amazonaws.com",
+      "eventTime": "2026-12-11T08:00:07Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "sourceIPAddress": "198.51.100.30",
+      "userAgent": "aws-sdk-js/3.700.0 ci/github-actions",
+      "userIdentity": {
+        "accessKeyId": "ASIA000000004EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:sts::111111111111:assumed-role/ci-deploy/gha-run-4242",
+        "sessionContext": {
+          "sessionIssuer": {
+            "arn": "arn:aws:iam::111111111111:role/ci-deploy",
+            "type": "Role"
+          }
+        },
+        "type": "AssumedRole"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-9000-000000000005",
+      "eventName": "GetTemplate",
+      "eventSource": "cloudformation.amazonaws.com",
+      "eventTime": "2026-12-11T08:00:08Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "sourceIPAddress": "198.51.100.30",
+      "userAgent": "aws-sdk-js/3.700.0 ci/github-actions",
+      "userIdentity": {
+        "accessKeyId": "ASIA000000004EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:sts::111111111111:assumed-role/ci-deploy/gha-run-4242",
+        "sessionContext": {
+          "sessionIssuer": {
+            "arn": "arn:aws:iam::111111111111:role/ci-deploy",
+            "type": "Role"
+          }
+        },
+        "type": "AssumedRole"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-9000-000000000006",
+      "eventName": "DescribeStackEvents",
+      "eventSource": "cloudformation.amazonaws.com",
+      "eventTime": "2026-12-11T08:00:09Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "sourceIPAddress": "198.51.100.30",
+      "userAgent": "aws-sdk-js/3.700.0 ci/github-actions",
+      "userIdentity": {
+        "accessKeyId": "ASIA000000004EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:sts::111111111111:assumed-role/ci-deploy/gha-run-4242",
+        "sessionContext": {
+          "sessionIssuer": {
+            "arn": "arn:aws:iam::111111111111:role/ci-deploy",
+            "type": "Role"
+          }
+        },
+        "type": "AssumedRole"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-9000-000000000007",
+      "eventName": "DescribeStacks",
+      "eventSource": "cloudformation.amazonaws.com",
+      "eventTime": "2026-12-11T08:00:10Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "sourceIPAddress": "198.51.100.30",
+      "userAgent": "aws-sdk-js/3.700.0 ci/github-actions",
+      "userIdentity": {
+        "accessKeyId": "ASIA000000004EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:sts::111111111111:assumed-role/ci-deploy/gha-run-4242",
+        "sessionContext": {
+          "sessionIssuer": {
+            "arn": "arn:aws:iam::111111111111:role/ci-deploy",
+            "type": "Role"
+          }
+        },
+        "type": "AssumedRole"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-9000-000000000020",
+      "eventName": "GetCallerIdentity",
+      "eventSource": "sts.amazonaws.com",
+      "eventTime": "2026-12-11T08:41:00Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "sourceIPAddress": "203.0.113.77",
+      "userAgent": "aws-cli/2.22.0",
+      "userIdentity": {
+        "accessKeyId": "ASIA000000004EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:sts::111111111111:assumed-role/ci-deploy/gha-run-4242",
+        "sessionContext": {
+          "sessionIssuer": {
+            "arn": "arn:aws:iam::111111111111:role/ci-deploy",
+            "type": "Role"
+          }
+        },
+        "type": "AssumedRole"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-9000-000000000021",
+      "eventName": "ListBuckets",
+      "eventSource": "s3.amazonaws.com",
+      "eventTime": "2026-12-11T08:41:30Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.11",
+      "recipientAccountId": "111111111111",
+      "sourceIPAddress": "203.0.113.77",
+      "userAgent": "aws-cli/2.22.0",
+      "userIdentity": {
+        "accessKeyId": "ASIA000000004EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:sts::111111111111:assumed-role/ci-deploy/gha-run-4242",
+        "sessionContext": {
+          "sessionIssuer": {
+            "arn": "arn:aws:iam::111111111111:role/ci-deploy",
+            "type": "Role"
+          }
+        },
+        "type": "AssumedRole"
+      }
+    }
+  ]
+}

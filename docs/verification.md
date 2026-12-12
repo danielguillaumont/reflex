@@ -41,6 +41,26 @@ Checked against docs is not the same as checked against a live account. See
   180 days for web and API events, 7 for Git; `token_id` in a token listing matches audit events;
   the `GitHub-Authentication-Token-Expiration` header; token prefixes; the org membership roles.
 
+## Checked for v0.2 Sense (2026-12-11)
+
+- **Bedrock CloudTrail** ([logging-using-cloudtrail](https://docs.aws.amazon.com/bedrock/latest/userguide/logging-using-cloudtrail.html)):
+  `InvokeModel`, `InvokeModelWithResponseStream`, `Converse` and `ConverseStream` are management
+  events on `bedrock.amazonaws.com`. `InvokeModelWithBidirectionalStream` and `StartAsyncInvoke`
+  are data events, so a trail without a data-event selector won't show them. Streaming calls add an
+  `AwsServiceEvent` completion record with the same name, which Sense skips. The model-access calls
+  (`ListFoundationModelAgreementOffers`, `PutUseCaseForModelAccess`,
+  `CreateFoundationModelAgreement`, `GetFoundationModelAvailability`) are documented API
+  operations ([model access](https://docs.aws.amazon.com/bedrock/latest/userguide/model-access.html)).
+- **bedrock-mantle** ([logging-cloudtrail-mantle](https://docs.aws.amazon.com/bedrock/latest/userguide/logging-cloudtrail-mantle.html)):
+  its own event source; all inference is the data event `CreateInference`.
+- **Known gaps for RFX-S-005:** inference logged only as data events is Unknown when the trail has
+  no data-event selector, never "no use". Most models now turn on at first use, so the
+  enablement events may never appear. A Bedrock bug in July and August 2024 logged failed calls
+  without `errorCode` ([Sysdig](https://sysdig.com/blog/bedrock-slip-sysdig-trt-discovers-cloudtrail-logging-missteps)),
+  so a missing error code doesn't prove a call succeeded.
+- **STS issuers:** `AssumeRole`, `AssumeRoleWithSAML`, `GetSessionToken` and `GetFederationToken`
+  return `credentials.accessKeyId` in `responseElements`.
+
 ## Still `TODO(verify)` (needs a lab)
 
 | Where | Question the docs don't answer |
@@ -52,4 +72,7 @@ Checked against docs is not the same as checked against a live account. See
 | `intake.py` | The "Q~" client-secret layout (a community pattern, not documented by Microsoft) |
 | `providers/github.py` | The expiry header's value format; `actor_ip` field name; that fine-grained tokens omit `X-OAuth-Scopes`; that `pat_ids` takes the grant `id` |
 | `providers/aws_trace.py` | CloudTrail field names for CreateAccessKey and the GetSessionToken expiry format (no AWS example exists) |
+| `sense/detectors.py` | `PutFoundationModelEntitlement` as a CloudTrail event name: an IAM action, reported in logs only by third-party LLMjacking research |
+| `sense/detectors.py` | Whether a Bedrock API key call carries `additionalEventData.callWithBearerToken` on `bedrock.amazonaws.com` (documented only for `bedrock-mantle`) |
+| `sense/logs.py` | That `AssumeRoleWithWebIdentity` records carry `responseElements.credentials.accessKeyId` |
 | Lab | How long Event history takes to show a call (AWS documents about 5 minutes only for trail delivery) |

@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import gzip
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -37,12 +37,37 @@ class LogFormatError(ValueError):
     """A file Sense can't read. The message names the file, never its contents."""
 
 
+# Calls whose responseElements name a new credential. AssumeRoleWithSAML's record shows
+# credentials in AWS's CloudTrail examples; TODO(verify): AssumeRoleWithWebIdentity's.
+# https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html
+SESSION_ISSUERS = {
+    "AssumeRole",
+    "AssumeRoleWithSAML",
+    "AssumeRoleWithWebIdentity",
+    "GetSessionToken",
+    "GetFederationToken",
+}
+
+
+@dataclass(frozen=True)
+class Issuance:
+    """A credential created by a logged call: who made it, from where, and when."""
+
+    child: str
+    parent: str | None  # the access key that made the call; None for SAML and web identity
+    op: str
+    at: datetime
+    ip: str | None
+    role_arn: str | None = None
+
+
 @dataclass
 class LogFile:
     path: Path
     format: str
     events: list[Event]
     skipped: int = 0
+    issued: list[Issuance] = field(default_factory=list)
 
 
 def read_bytes(path: Path) -> str:
@@ -112,6 +137,8 @@ def _records(path: Path, fmt: str, records: list[Any]) -> LogFile:
         if kind is None:
             raise LogFormatError(f"{path.name}: record {n} isn't a log format Sense reads.")
         kinds.add(kind)
+        if kind == "cloudtrail" and (issued := issuance(r)) is not None:
+            out.issued.append(issued)
         event = to_sense_event(kind, r)
         if event is None:
             out.skipped += 1
@@ -143,6 +170,33 @@ def to_sense_event(kind: str, r: dict[str, Any]) -> Event | None:
         return _entra(r)
     event = Event.model_validate(r)
     return event if event.credential_id else None
+
+
+def issuance(r: dict[str, Any]) -> Issuance | None:
+    """The credential a CloudTrail record created, if any (sessions and new access keys)."""
+    name = r.get("eventName")
+    resp = r.get("responseElements") or {}
+    if not isinstance(resp, dict) or r.get("errorCode"):
+        return None
+    if name in SESSION_ISSUERS:
+        child = (resp.get("credentials") or {}).get("accessKeyId")
+        role = (r.get("requestParameters") or {}).get("roleArn")
+    elif name == "CreateAccessKey":
+        # TODO(verify): no AWS example; field names follow the API response (see aws_trace).
+        child = (resp.get("accessKey") or {}).get("accessKeyId")
+        role = None
+    else:
+        return None
+    if not child:
+        return None
+    return Issuance(
+        child=str(child),
+        parent=(r.get("userIdentity") or {}).get("accessKeyId") or None,
+        op=str(name),
+        at=datetime.fromisoformat(str(r["eventTime"]).replace("Z", "+00:00")),
+        ip=r.get("sourceIPAddress"),
+        role_arn=role,
+    )
 
 
 def _cloudtrail(r: dict[str, Any]) -> Event | None:
