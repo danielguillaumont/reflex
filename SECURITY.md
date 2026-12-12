@@ -15,7 +15,9 @@ Especially welcome:
 
 ## Design commitments
 
-- **Read-only by construction** until v0.4 (see `docs/adr/0001-read-only-by-construction.md`).
+- **Read-only by construction** (`docs/adr/0001-read-only-by-construction.md`), except Tier 1
+  containment in v0.4: reversible, scoped, behind a separate allowlist and identity, and only
+  with `mode: react` and `--execute` (`docs/adr/0004-reversible-containment-by-construction.md`).
 - **Secrets stay in memory.** Only derived fingerprints are stored.
 - **Your credentials only.** Reflex is for investigating credentials that belong to your own
   organization, using a least-privilege responder identity.
