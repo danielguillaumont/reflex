@@ -28,8 +28,12 @@ from reflex_responder.sources.base import CallError
 from reflex_responder.sources.http import HttpSource
 
 API = "https://api.github.com"
-AUDIT_RETENTION_DAYS = 180  # web and API events; TODO(verify)
-EXPIRY_HEADER = "github-authentication-token-expiration"  # TODO(verify) header name
+# Web and API events are kept 180 days, Git events 7 (checked 2026-12-11):
+# https://docs.github.com/en/enterprise-cloud@latest/organizations/keeping-your-organization-secure/managing-security-settings-for-your-organization/reviewing-the-audit-log-for-your-organization
+AUDIT_RETENTION_DAYS = 180
+# Header name from https://github.blog/changelog/2021-07-26-expiration-options-for-personal-access-tokens/
+# TODO(verify): the value format isn't documented; parse_expiry accepts "UTC" or an offset.
+EXPIRY_HEADER = "github-authentication-token-expiration"
 _NEXT = re.compile(r'<([^>]+)>;\s*rel="next"')
 CHILD_ID_FIELDS = (
     "key",
@@ -76,6 +80,7 @@ class GitHubProvider:
         self.headers: dict[str, str] = {}
         self.probe_status: int | None = None
         self.token_id: str | None = None
+        self.grant_ids: list[str] = []
 
     def matches(self, ref: CredentialRef) -> bool:
         return ref.kind in {
@@ -165,6 +170,8 @@ class GitHubProvider:
     def reach(self, ident: Identity, ctx: Ctx) -> list[Grant]:
         cat = catalog()
         grants: list[Grant] = []
+        # X-OAuth-Scopes is documented for classic and OAuth tokens. TODO(verify): fine-grained
+        # tokens are expected to omit it, so an absent header proves nothing.
         scopes = self.headers.get("x-oauth-scopes")
         if scopes is not None:
             for scope in [s.strip() for s in scopes.split(",") if s.strip()]:
@@ -211,16 +218,23 @@ class GitHubProvider:
                 self._pages(
                     self.src,
                     f"{API}/orgs/{self.org}/personal-access-tokens",
-                    {"owner[]": login, "per_page": "100"},
+                    {"per_page": "100"},
                 )
             )
         except CallError as exc:
-            ctx.notes.append(f"Fine-grained tokens weren't listed ({exc.code}).")
+            ctx.notes.append(
+                f"Fine-grained tokens weren't listed ({exc.code}); GitHub only answers this "
+                "for a GitHub App installed on the org."
+            )
             return []
+        # The `owner` filter's query encoding isn't documented, so filter here instead.
+        tokens = [t for t in tokens if (t.get("owner") or {}).get("login") == login]
         if not tokens:
             return []
-        # TODO(verify): which field ties a listed token to audit events' token_id.
+        # `token_id` "can also be found in audit log events"; `id` is the grant (pat_id).
+        # https://docs.github.com/en/rest/orgs/personal-access-tokens
         exact = [t for t in tokens if self.token_id and str(t.get("token_id")) == self.token_id]
+        self.grant_ids = [str(t["id"]) for t in exact if t.get("id") is not None]
         grade = Grade.CONFIRMED if exact else Grade.POSSIBLE
         if not exact and len(tokens) > 1:
             ctx.notes.append(
@@ -306,7 +320,7 @@ class GitHubProvider:
             action=f"github:{e.get('action', 'unknown')}",
             target=e.get("repo") or e.get("name") or e.get("user"),
             result=Result.SUCCESS,
-            ip=e.get("actor_ip"),
+            ip=e.get("actor_ip"),  # TODO(verify): field name; absent unless IP disclosure is on
             user_agent=e.get("user_agent"),
             credential_id=ident.credential_id,
             raw_ref=f"audit:{e.get('_document_id') or e.get('@timestamp')}",
@@ -322,6 +336,8 @@ class GitHubProvider:
             kind = kinds.get(action.lower())
             if not kind:
                 continue
+            if action == "public_key.create" and e.get("repo"):
+                kind = "deploy_key"  # the same action covers account SSH keys and deploy keys
             cid = next((str(e[f]) for f in CHILD_ID_FIELDS if e.get(f)), action)
             out.setdefault(
                 (kind, cid),
@@ -339,17 +355,21 @@ class GitHubProvider:
 
     def next_moves(self, ident: Identity, children: list[Child], ctx: Ctx) -> list[str]:
         moves = [f"# Run as an owner of {self.org}."]
-        if self.token_id:
+        for grant in self.grant_ids:
+            # TODO(verify): pat_ids takes the grant `id` (the docs name it pat_id) and not the
+            # token_id. Only a GitHub App installed on the org may call this endpoint.
             moves += [
-                "# Revoke the fine-grained token's access to the org:",
+                "# Revoke the fine-grained token's access to the org (GitHub App token):",
                 f"gh api -X POST /orgs/{self.org}/personal-access-tokens "
-                f"-f action=revoke -F 'pat_ids[]={self.token_id}'",
+                f"-f action=revoke -F 'pat_ids[]={grant}'",
             ]
         moves += [
-            "# Revoke the token itself with GitHub's credential revocation API (TODO(verify)).",
-            "# Pipe the token in; never put it on a command line:",
-            "#   jq -Rn '{credentials: [input]}' < leaked-token.txt | "
-            "gh api -X POST /credentials/revoke --input -",
+            "# Revoke the token itself with GitHub's credential revocation API. It must be",
+            "# called WITHOUT authentication (an authenticated call gets 403), up to 60 an hour,",
+            "# and doesn't accept ghs_ installation tokens. Pipe the token in from a file:",
+            "#   jq -Rn '{credentials: [input]}' < leaked-token.txt | curl -s -X POST "
+            "-H 'Accept: application/vnd.github+json' "
+            "https://api.github.com/credentials/revoke --data-binary @-",
             f"# Ask {ident.principal_name} to rotate anything the token could read.",
         ]
         for c in children:

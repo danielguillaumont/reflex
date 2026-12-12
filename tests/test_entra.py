@@ -4,11 +4,19 @@ from pathlib import Path
 
 import pytest
 
+from reflex_responder.catalogs import entra as entra_catalog
 from reflex_responder.explain import Fixture, build_provider, run_explain
 from reflex_responder.gate import score
 from reflex_responder.ledger import Ledger
 from reflex_responder.models import Case, Grade, Phase
-from reflex_responder.providers.entra import APP_SELECT, BETA, GRAPH
+from reflex_responder.providers.entra import (
+    APP_SELECT,
+    BETA,
+    GRAPH,
+    activity_by,
+    audit_kind,
+    kv_query,
+)
 from reflex_responder.report import write_case
 from reflex_responder.sources.base import ResponseStore
 from reflex_responder.sources.http import recorded
@@ -159,3 +167,44 @@ def test_missing_signin_license_is_a_gap(tmp_path: Path) -> None:
     cov = next(c for c in case.coverage if c.source == "entra:signIns")
     assert not cov.available
     assert "P1 or P2" in (cov.reason or "")
+
+
+def test_other_callers_activity_is_dropped(case: Case) -> None:
+    every = [e.target or "" for e in case.suspect_events + case.responder_events]
+    assert not any(t.endswith("roleAssignments/y") for t in every)
+    assert not any(c.id.endswith("roleAssignments/y") for c in case.children)
+
+
+@pytest.mark.parametrize(
+    ("name", "kind"),
+    [
+        ("Update application - Certificates and secrets management", "app_credential"),
+        ("Update application \u2013 Certificates and secrets management ", "app_credential"),
+        ("ADD SERVICE PRINCIPAL CREDENTIALS", "sp_credential"),
+        ("Add eligible member to role in PIM completed (permanent)", "role_member"),
+        ("Add member to role in PIM requested (timebound)", "role_member"),
+        ("Add member to role outside of PIM (permanent)", "role_member"),
+        ("Add member to group", "group_member"),
+        ("Add member to roles and more", None),
+        ("Update user", None),
+    ],
+)
+def test_audit_names_match_docs_and_real_logs(name: str, kind: str | None) -> None:
+    assert audit_kind(name, entra_catalog().children_audit) == kind
+
+
+def test_activity_caller_is_matched_by_app_id_object_id_or_claim() -> None:
+    app, sp = "AAAA-app", "bbbb-sp"
+    assert activity_by({"caller": "aaaa-app"}, app, sp)
+    assert activity_by({"caller": "BBBB-SP"}, app, sp)
+    assert activity_by({"caller": "x", "claims": {"appid": app}}, app, sp)
+    assert not activity_by({"caller": "someone@example.com"}, app, sp)
+    assert not activity_by({}, app, None)
+
+
+def test_key_vault_query_skips_rbac_vaults() -> None:
+    assert "enableRbacAuthorization" in kv_query("sp")
+
+
+def test_retention_note_covers_free_and_premium(case: Case) -> None:
+    assert any("7 days on Free" in n for n in case.notes)

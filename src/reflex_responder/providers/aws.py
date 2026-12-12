@@ -165,9 +165,10 @@ class AwsProvider:
         if any(st.get("NotAction") for _, d in docs for st in statements(d)):
             ctx.notes.append("A policy uses NotAction; Reach lists only the catalog actions.")
         ctx.notes.append(
-            "AWS reach comes from SimulatePrincipalPolicy (identity policies and the "
-            "permissions boundary) and the policy documents. Organization SCPs and resource "
-            "policies can change it and aren't evaluated here."
+            "AWS reach comes from SimulatePrincipalPolicy (identity policies, the permissions "
+            "boundary and Organization SCPs) and the policy documents. Resource policies, "
+            "resource control policies (RCPs) and session policies can change it and aren't "
+            "evaluated here."
         )
         return grants
 

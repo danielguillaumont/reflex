@@ -70,8 +70,10 @@ _GITHUB = (
     (re.compile(r"\bghs_[A-Za-z0-9._-]{36,255}"), CredentialKind.GITHUB_APP_INSTALLATION_TOKEN),
     (re.compile(r"\bghr_[A-Za-z0-9]{36,255}\b"), CredentialKind.GITHUB_REFRESH_TOKEN),
 )
-# TODO(verify): Entra client secrets created since 2021 carry "Q~" after a 3-character
-# prefix and a digit, 40 characters in all. Confirm against secrets from a lab tenant.
+# Heuristic, not documented by Microsoft: secrets created since about 2021 carry "Q~" after a
+# 3-character prefix and a digit, 40 characters in all (the gitleaks pattern). Microsoft's own
+# definition is only "up to 40 characters" of letters, digits and -_.~
+# TODO(verify): confirm against secrets from a lab tenant.
 _E = r"[A-Za-z0-9_~.-]"
 _ENTRA_SECRET = re.compile(rf"(?<!{_E}){_E}{{3}}\dQ~{_E}{{31,34}}(?!{_E})")
 

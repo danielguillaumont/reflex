@@ -1,7 +1,7 @@
 """M4: Trace and Children, checked against The Burst's ground truth."""
 
 import json
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -10,6 +10,7 @@ from reflex_responder.explain import Fixture, run_explain
 from reflex_responder.gate import score
 from reflex_responder.models import Case, Phase, Result
 from reflex_responder.providers.aws import AwsProvider
+from reflex_responder.providers.aws_trace import _parse_expiry, is_caller_call
 from reflex_responder.sources.aws import AwsSource, scrub_lookup_events
 from tests import aws_burst
 from tests import aws_fixture as fx
@@ -137,3 +138,25 @@ def test_session_tokens_are_scrubbed() -> None:
     out = scrub_lookup_events({"Events": [{"CloudTrailEvent": json.dumps(raw)}]})
     assert "tok" not in out["Events"][0]["CloudTrailEvent"]
     assert "ASIA" in out["Events"][0]["CloudTrailEvent"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Jul 18, 2014, 4:07:39 PM",  # AssumeRole credentials.expiration (AWS docs)
+        "Jul 18, 2014 4:07:39 PM",  # IAM createDate form, no comma after the year
+        "2014-07-18T16:07:39Z",
+    ],
+)
+def test_cloudtrail_dates_parse_in_every_documented_form(text: str) -> None:
+    assert _parse_expiry(text) == datetime(2014, 7, 18, 16, 7, 39, tzinfo=UTC)
+
+
+def test_unknown_cloudtrail_date_is_refused() -> None:
+    with pytest.raises(ValueError, match="unrecognised"):
+        _parse_expiry("next tuesday")
+
+
+def test_stream_completion_records_are_not_caller_actions() -> None:
+    assert is_caller_call({"eventType": "AwsApiCall", "eventName": "ConverseStream"})
+    assert not is_caller_call({"eventType": "AwsServiceEvent", "eventName": "ConverseStream"})

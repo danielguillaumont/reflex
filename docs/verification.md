@@ -1,0 +1,55 @@
+# API details checked against vendor docs
+
+Every API detail Reflex relies on was checked against current vendor documentation on
+**2026-12-11**. This page lists what was confirmed, what was wrong and fixed, and what is still
+`TODO(verify)`: those are details the docs don't state, which only a lab run can settle.
+
+Checked against docs is not the same as checked against a live account. See
+[ADR-0003](adr/0003-ship-v0.1-on-synthetic-fixtures.md).
+
+## Fixed in v0.1.1
+
+| Provider | What was wrong | Now | Source |
+|---|---|---|---|
+| Entra | Activity Log was filtered with `caller eq '…'`, which the API doesn't allow ("No other syntax is allowed") | Filter by time only, match the caller in Reflex: app ID, service principal object ID or the `appid` claim | [Activity Logs - List](https://learn.microsoft.com/en-us/rest/api/monitor/activity-logs/list) |
+| Entra | Audit names compared exactly; real logs write "Update application – Certificates and secrets management " with an en dash and trailing space, the docs a hyphen | Names normalised for case, spaces and dashes | [Audit activities](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities) |
+| Entra | PIM role assignments ("Add eligible member to role in PIM completed (permanent)") weren't recognised | Matched by prefix | same |
+| Entra | Retention said "about 30 days" | 30 days with P1/P2, 7 days on Free | [Data retention](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-reports-data-retention) |
+| Entra | Resource Graph api-version 2022-10-01 | 2024-04-01 (latest GA) | [Resources](https://learn.microsoft.com/en-us/rest/api/azureresourcegraph/resourcegraph/resources/resources) |
+| Entra | Key Vault access policies read even on RBAC vaults, which ignore them | Vaults with `enableRbacAuthorization` skipped | [Vault ARM schema](https://learn.microsoft.com/en-us/azure/templates/microsoft.keyvault/vaults) |
+| GitHub | `deploy_key.create`, `repository_secret.create`, `org_secret.create` aren't audit actions | `public_key.create` (a deploy key when it names a repo), `repo.create_actions_secret`, `org.create_actions_secret`, plus `environment.create_actions_secret` | [Org audit events](https://docs.github.com/en/enterprise-cloud@latest/organizations/keeping-your-organization-secure/managing-security-settings-for-your-organization/audit-log-events-for-your-organization) |
+| GitHub | `oauth_authorization.create` is only in a user's security log | Replaced with `oauth_application.create`; added `personal_access_token.access_granted` | same |
+| GitHub | Next moves revoked `pat_ids[]` with the audit `token_id` | Uses the grant `id` of the matched fine-grained token, and only when one matched | [Fine-grained PATs](https://docs.github.com/en/rest/orgs/personal-access-tokens) |
+| GitHub | `/credentials/revoke` was shown through `gh api`, which authenticates; GitHub returns 403 for authenticated calls | `curl` without auth; notes the 60/hour limit and that `ghs_` tokens aren't accepted | [Revoke credentials](https://docs.github.com/en/rest/credentials/revoke) |
+| GitHub | Token list filtered with `owner[]`, an undocumented encoding | Listed in full, filtered by owner in Reflex; a failure explains only GitHub Apps may call it | [Fine-grained PATs](https://docs.github.com/en/rest/orgs/personal-access-tokens) |
+| AWS | Dates parsed in one form; IAM `createDate` has no comma after the year | Both "Jul 18, 2014, 4:07:39 PM" and "Jul 19, 2023 9:25:09 PM" | [IAM CloudTrail examples](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html) |
+| AWS | Streaming calls log an extra `AwsServiceEvent` record with the same name | Only `AwsApiCall` records count | [Bedrock CloudTrail](https://docs.aws.amazon.com/bedrock/latest/userguide/logging-using-cloudtrail.html) |
+| AWS | Reach said SCPs aren't evaluated | SimulatePrincipalPolicy includes SCPs; it doesn't fetch resource policies, support RCPs or evaluate session policies | [SimulatePrincipalPolicy](https://docs.aws.amazon.com/IAM/latest/APIReference/API_SimulatePrincipalPolicy.html) |
+| AWS | Catalog lacked streamed Bedrock calls | Added `bedrock:InvokeModelWithResponseStream`; all 25 action names checked | [Service Authorization Reference](https://docs.aws.amazon.com/service-authorization/latest/reference/reference_policies_actions-resources-contextkeys.html) |
+
+## Confirmed as built
+
+- **AWS:** LookupEvents limits (2 requests per second per account per region, 90 days,
+  MaxResults 50, one lookup attribute, management events only); `AKIA` long-term and `ASIA`
+  temporary keys; GetAccessKeyInfo returns the owning account; AssumeRole's
+  `responseElements.credentials.accessKeyId` and `assumedRoleUser.arn`.
+- **Entra:** `passwordCredentials[].hint` is the first 3 characters; sign-in error codes
+  7000215, 7000222 and 700027; `AADServicePrincipalSignInLogs` has
+  `ServicePrincipalCredentialKeyId`; Activity Log keeps 90 days on api-version 2015-04-01; all 13
+  audit names exist.
+- **GitHub:** audit search by `hashed_token` (base64 SHA-256); search returns no Git events;
+  180 days for web and API events, 7 for Git; `token_id` in a token listing matches audit events;
+  the `GitHub-Authentication-Token-Expiration` header; token prefixes; the org membership roles.
+
+## Still `TODO(verify)` (needs a lab)
+
+| Where | Question the docs don't answer |
+|---|---|
+| `providers/entra.py` | Whether client-secret sign-ins fill `servicePrincipalCredentialKeyId` (docs say "key credential") |
+| `providers/entra.py` | Whether Activity Log `caller` is the app ID or the object ID (Reflex accepts both) |
+| `providers/entra.py` | `properties.roleName` in Resource Graph, and whether built-in role IDs differ by subscription prefix between assignment and definition |
+| `providers/entra.py` | Key Vault access-policy paths inside Resource Graph's `resources` table |
+| `intake.py` | The "Q~" client-secret layout (a community pattern, not documented by Microsoft) |
+| `providers/github.py` | The expiry header's value format; `actor_ip` field name; that fine-grained tokens omit `X-OAuth-Scopes`; that `pat_ids` takes the grant `id` |
+| `providers/aws_trace.py` | CloudTrail field names for CreateAccessKey and the GetSessionToken expiry format (no AWS example exists) |
+| Lab | How long Event history takes to show a call (AWS documents about 5 minutes only for trail delivery) |

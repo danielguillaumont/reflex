@@ -149,6 +149,8 @@ ACTIVITY = [
         "status": {"value": "Succeeded"},
         "resourceId": f"/subscriptions/{SUB}/resourceGroups/lab-rg",
         "httpRequest": {"clientIpAddress": ATTACKER},
+        "caller": APP_ID,
+        "claims": {"appid": APP_ID},
     },
     {
         "eventDataId": "act-2",
@@ -157,6 +159,8 @@ ACTIVITY = [
         "status": {"value": "Started"},
         "resourceId": f"/subscriptions/{SUB}/providers/Microsoft.Authorization/roleAssignments/x",
         "httpRequest": {"clientIpAddress": ATTACKER},
+        "caller": APP_ID,
+        "claims": {"appid": APP_ID},
     },
     {
         "eventDataId": "act-3",
@@ -165,6 +169,20 @@ ACTIVITY = [
         "status": {"value": "Failed"},
         "resourceId": f"/subscriptions/{SUB}/providers/Microsoft.Authorization/roleAssignments/x",
         "httpRequest": {"clientIpAddress": ATTACKER},
+        "caller": APP_ID,
+        "claims": {"appid": APP_ID},
+    },
+    {
+        # Someone else's change in the same subscription: the Activity Log can't be filtered by
+        # caller, so Reflex must drop this row itself.
+        "eventDataId": "act-other",
+        "eventTimestamp": "2026-12-11T10:09:30Z",
+        "operationName": {"value": "Microsoft.Authorization/roleAssignments/write"},
+        "status": {"value": "Succeeded"},
+        "resourceId": f"/subscriptions/{SUB}/providers/Microsoft.Authorization/roleAssignments/y",
+        "httpRequest": {"clientIpAddress": "198.51.100.7"},
+        "caller": "ops-admin@example.com",
+        "claims": {"appid": "00000000-0000-0000-0000-00000000c11e"},
     },
 ]
 
@@ -359,8 +377,7 @@ def calls() -> list[Recorded]:
             {"value": ACTIVITY},
             params={
                 "api-version": ACTIVITY_LOG_VERSION,
-                "$filter": f"eventTimestamp ge '{start}' and eventTimestamp le '{odata_time(NOW)}' "
-                f"and caller eq '{APP_ID}'",
+                "$filter": f"eventTimestamp ge '{start}' and eventTimestamp le '{odata_time(NOW)}'",
             },
         ),
     ]

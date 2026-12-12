@@ -58,9 +58,10 @@ permissions plus `sts:AssumeRole` on `arn:aws:iam::*:role/ReflexReadOnly`.
 | `iam:ListRoles`, `iam:GetRole` | Find roles the user can assume |
 | `cloudtrail:LookupEvents`, `cloudtrail:DescribeTrails`, `ec2:DescribeRegions` | Trace (M4) |
 
-**Limits:** `SimulatePrincipalPolicy` evaluates identity policies and the permissions
-boundary. Organization SCPs and RCPs, and resource-based policies, can change the answer and
-aren't evaluated. Reflex grades what it can't evaluate as Possible.
+**Limits:** `SimulatePrincipalPolicy` evaluates identity policies, the permissions boundary
+and Organization SCPs (it doesn't say which SCP statement matched). It doesn't fetch resource
+policies, doesn't support RCPs, and doesn't evaluate session policies, so those can still
+change the answer. Reflex grades what it can't evaluate as Possible.
 
 ## Entra ID
 
@@ -80,7 +81,7 @@ any of the usual sign-in methods work. Pass the tenant with `--entra-tenant`.
 Reflex sends only GET requests to Graph and ARM, plus POSTs to the Resource Graph and Log
 Analytics query endpoints, which can't change anything (`sources/http.py`, tested).
 
-**Limits:** sign-in and audit logs are kept about 30 days (TODO(verify)), so older activity is
+**Limits:** sign-in and audit logs are kept 30 days with P1 or P2 (7 on Free), so older activity is
 shown as a gap. Graph sign-ins may not name the exact secret; when they don't, the report says
 the sign-ins are for the whole app. A workspace with `--workspace` gives exact matching.
 

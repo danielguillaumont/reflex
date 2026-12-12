@@ -5,6 +5,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Every API detail was checked against current AWS, Microsoft and GitHub docs
+  (`docs/verification.md`). Fixes from that check:
+  - Entra: the Activity Log is no longer filtered by caller, which the API doesn't allow; the
+    caller is matched in Reflex. Audit names are normalised (real logs use an en dash and a
+    trailing space) and PIM role assignments are recognised. Retention is 30 days with P1/P2,
+    7 on Free. Resource Graph api-version 2024-04-01. Key Vaults using RBAC are skipped.
+  - GitHub: correct audit action names for deploy keys and Actions secrets; the fine-grained
+    token revoke uses the grant ID; the credential revocation command is unauthenticated, as
+    GitHub requires.
+  - AWS: both CloudTrail date forms parse; streaming completion records aren't counted as
+    actions; Reach notes say SimulatePrincipalPolicy includes SCPs; the Tier-0 catalog adds
+    streamed Bedrock calls and records its verified date.
+
 ## [0.1.0] - 2026-12-11
 
 Released with the release gate met on synthetic fixtures only; live lab numbers are planned

@@ -216,7 +216,6 @@
     "params": {
       "url": "https://api.github.com/orgs/reflex-lab/personal-access-tokens",
       "params": {
-        "owner[]": "dana-dev",
         "per_page": "100"
       },
       "body": null

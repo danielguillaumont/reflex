@@ -1,12 +1,12 @@
 # Entra ID and Azure catalog. Names are matched at runtime (app roles are resolved from the
 # resource service principal's appRoles, never from hard-coded GUIDs).
-# TODO(verify): confirm each entry against a lab tenant and fill `verified` before v0.1.0.
+# Names were checked against the sources below on `verified`, not yet against a lab tenant.
 sources:
   graph_permissions: https://learn.microsoft.com/en-us/graph/permissions-reference
   directory_roles: https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/permissions-reference
   azure_roles: https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles
   audit_activities: https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities
-verified: null
+verified: 2026-12-11
 
 app_roles:  # application permissions (app-only)
   - {name: "RoleManagement.ReadWrite.Directory", tier0: true, why: "assign any directory role, including Global Administrator"}
@@ -41,7 +41,8 @@ azure_roles:  # `subscription_or_higher: true` means tier0 only at subscription 
   - {name: "Key Vault Secrets User", tier0: true, why: "read vault secrets"}
   - {name: "Virtual Machine Contributor", tier0: true, subscription_or_higher: true, why: "run commands on VMs"}
 
-# Directory audit activityDisplayName -> child kind. TODO(verify) the exact names in a lab tenant.
+# Directory audit activityDisplayName -> child kind. Matched after normalising case, spaces and
+# dashes; PIM's longer "Add (eligible) member to role in PIM ..." names match by prefix.
 children_audit:
   "Add service principal credentials": sp_credential
   "Update application – Certificates and secrets management": app_credential

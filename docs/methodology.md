@@ -32,15 +32,17 @@ show up in **Coverage** and as `RFX-C-001`. They never show up as "no activity".
 ## Known limits (v0.1)
 
 - **AWS:** LookupEvents has management events only; S3 object reads and Lambda invokes need a
-  trail. Organization SCPs and RCPs and resource policies aren't evaluated, so grants are
-  Confirmed against identity policies and the boundary only.
+  trail. The simulator includes identity policies, the permissions boundary and Organization
+  SCPs; resource policies, RCPs and session policies aren't evaluated, so a Confirmed grant can
+  still be blocked by them.
 - **Entra:** sign-ins from Graph may not name the exact secret. When they don't, the report
   says the sign-ins are for the whole app; `--workspace` gives exact matching. Directory audits
   are per app, not per secret.
 - **GitHub:** the audit log API needs Enterprise Cloud. Without it, Trace is Unknown. Git events
   are never in audit search.
-- Items marked `TODO(verify)` in the code are API details taken from documentation and not yet
-  checked against a live lab.
+- Items marked `TODO(verify)` in the code are API details the vendor docs don't state; only a
+  lab run can settle them. Everything else was checked against the docs
+  ([verification](verification.md)).
 
 ## Proof
 
