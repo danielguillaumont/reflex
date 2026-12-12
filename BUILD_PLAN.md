@@ -946,6 +946,15 @@ never:
   action ID. `reflex actions` lists the queue and the ledger.
 - Exit codes: 0 when nothing failed; 6 when an action failed or a guard refused one.
 
+*Built (R1, R2), where it differs from the plan above:*
+- An action falls due once the ratify window has passed **on the clock**, counted from when it
+  was queued, not at the log-time `lands_at`. Replaying old logs could otherwise make
+  everything due at once and skip the human window.
+- A guard's refusal is either for good (outside scope, on the never-list, an unresolved
+  target, Tier 2: status `refused`), or for now (dry run, kill switch, caps: the action stays
+  `pending`).
+- `reflex actions --stop` and `--resume` work the kill switch.
+
 ### 19.5 API calls (checked against vendor docs on 2026-12-12)
 
 | Action | Call | Undo | Permission |

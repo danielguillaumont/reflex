@@ -1,9 +1,10 @@
 # Containment actions a Reflex policy can name (BUILD_PLAN 18.4).
 #
-# v0.3 only records what it WOULD do: nothing here is ever called before v0.4, and no code
-# path that could make these calls exists yet. Every call below is unverified: v0.4 must check
-# each one against current vendor docs, add it to safety.py's allowlist and to
-# docs/permissions.md, and flip `verified` to true.
+# Shadow mode only records what Reflex WOULD do. React mode (v0.4) carries out Tier 1 actions
+# through src/reflex_responder/react/. `verified: true` means the call was checked against
+# current vendor docs (BUILD_PLAN 19.5), is on safety.py's containment allowlist and in
+# docs/permissions.md, and has an executor tested on stubbed APIs. No action has yet run
+# against a real account.
 #
 # tier 1: reversible; v0.4 may do it on its own, inside the ratify window and caps.
 # tier 2: irreversible; v0.4 only asks a human.
@@ -11,30 +12,30 @@ actions:
   - id: aws.deactivate_access_key
     provider: aws
     tier: 1
-    call: "iam:UpdateAccessKey with Status=Inactive"
+    call: "iam:UpdateAccessKey with UserName, AccessKeyId and Status=Inactive"
     undo: "iam:UpdateAccessKey with Status=Active"
     permission: iam:UpdateAccessKey
     breaks: "Everything that uses this access key, until it is reactivated."
     applies_to: [access-key]
-    verified: false
+    verified: true
   - id: aws.deny_all_inline
     provider: aws
     tier: 1
-    call: "iam:PutUserPolicy with a policy that denies every action"
-    undo: "iam:DeleteUserPolicy for that policy"
-    permission: iam:PutUserPolicy
+    call: "iam:PutUserPolicy ReflexDenyAll, denying every action"
+    undo: "iam:DeleteUserPolicy ReflexDenyAll"
+    permission: "iam:PutUserPolicy, iam:DeleteUserPolicy"
     breaks: "Every credential of the IAM user, including console sign-in."
     applies_to: [access-key]
-    verified: false
+    verified: true
   - id: aws.revoke_role_sessions
     provider: aws
     tier: 1
-    call: "iam:PutRolePolicy denying tokens issued before now (aws:TokenIssueTime)"
-    undo: "iam:DeleteRolePolicy for that policy"
-    permission: iam:PutRolePolicy
+    call: "iam:PutRolePolicy AWSRevokeOlderSessions, denying tokens issued before now (aws:TokenIssueTime)"
+    undo: "iam:DeleteRolePolicy AWSRevokeOlderSessions, or the policy that was there before"
+    permission: "iam:PutRolePolicy, iam:DeleteRolePolicy"
     breaks: "Every live session of the role; new sessions still work."
     applies_to: [session]
-    verified: false
+    verified: true
   - id: entra.disable_service_principal
     provider: entra
     tier: 1

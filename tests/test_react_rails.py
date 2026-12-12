@@ -116,7 +116,7 @@ class FakeAccount:
         assert action.before is not None
         self.keys[str(action.target.access_key_id)] = action.before["Status"]
 
-    def contained(self, state: dict[str, Any]) -> bool:
+    def contained(self, action: PendingAction, state: dict[str, Any]) -> bool:
         return state.get("Status") == "Inactive"
 
 
@@ -601,84 +601,61 @@ def test_cli_react_queues_and_carries_out_nothing(tmp_path: Path) -> None:
         "--leaks",
         str(SENSE / "inputs" / "leaks.gitleaks.json"),
     ]
-    result = runner.invoke(
-        app,
-        [
-            "react",
-            *logs,
-            "--policy",
-            str(policy),
-            "--state",
-            str(state),
-            "--out",
-            str(tmp_path / "out"),
-            *opts,
-        ],
-    )
+    base = ["--policy", str(policy), "--state", str(state)]
+    result = runner.invoke(app, ["react", *logs, *base, "--out", str(tmp_path / "out"), *opts])
     assert result.exit_code == 0, result.output
     assert "Queued 3 new action(s)" in result.output
     assert "Nothing was carried out." in result.output
-    listed = runner.invoke(app, ["actions", "list", "--state", str(state)])
+    listed = runner.invoke(app, ["actions", "--state", str(state)])
     assert listed.output.count("[pending]") == 3
 
-    stop = runner.invoke(app, ["actions", "stop", "--state", str(state)])
+    stop = runner.invoke(app, ["actions", "--stop", "--state", str(state)])
     assert stop.exit_code == 0
-    assert (
-        "Kill switch: the kill switch is on"
-        in runner.invoke(app, ["actions", "list", "--state", str(state)]).output
-    )
-    runner.invoke(app, ["actions", "resume", "--state", str(state)])
+    assert "Kill switch: the kill switch is on" in stop.output
+    resumed = runner.invoke(app, ["actions", "--resume", "--ledger", "--state", str(state)])
     assert not (state / STOP_FILE).exists()
+    assert "Ledger: 3 entries, chain intact." in resumed.output
 
     ident = listed.output.split()[0]
-    vetoed = runner.invoke(
-        app, ["actions", "veto", ident, "--reason", "test", "--state", str(state)]
-    )
+    vetoed = runner.invoke(app, ["veto", ident, "--reason", "test", "--state", str(state)])
     assert vetoed.exit_code == 0
     assert f"Vetoed {ident}." in vetoed.output
-    again = runner.invoke(app, ["actions", "veto", ident, "--reason", "x", "--state", str(state)])
+    again = runner.invoke(app, ["veto", ident, "--reason", "x", "--state", str(state)])
     assert again.exit_code == EXIT_ERROR
     assert "only a pending action can be vetoed" in again.output
     missing = runner.invoke(
-        app, ["actions", "approve", "RFX-X-0000000000", "--reason", "x", "--state", str(state)]
+        app, ["approve", "RFX-X-0000000000", "--reason", "x", "--state", str(state)]
     )
     assert missing.exit_code == EXIT_ERROR
     assert "no action RFX-X-0000000000" in missing.output
+    nothing = runner.invoke(app, ["react", *base])
+    assert nothing.exit_code == 2
 
 
-def test_cli_apply_holds_without_an_executor(tmp_path: Path) -> None:
+def test_cli_apply_due_is_a_dry_run_without_execute(tmp_path: Path) -> None:
     p = _policy(tmp_path)
-    _state, [a] = _queued(tmp_path, p, [_decision(policy=p)])
+    _, [a] = _queued(tmp_path, p, [_decision(policy=p)])
     runner = CliRunner()
-    approved = runner.invoke(
-        app, ["actions", "approve", a.id, "--reason", "now", "--state", str(tmp_path / "state")]
-    )
+    state = ["--state", str(tmp_path / "state")]
+    approved = runner.invoke(app, ["approve", a.id, "--reason", "now", *state])
     assert approved.exit_code == 0
     dry = runner.invoke(
-        app,
-        [
-            "actions",
-            "apply",
-            "--policy",
-            str(tmp_path / "react.yaml"),
-            "--state",
-            str(tmp_path / "state"),
-        ],
+        app, ["react", "--apply-due", "--policy", str(tmp_path / "react.yaml"), *state]
     )
     assert dry.exit_code == 0
     assert "[pending] dry run" in dry.output
-    run = runner.invoke(
+    stopped = runner.invoke(
         app,
-        [
-            "actions",
-            "apply",
-            "--policy",
-            str(tmp_path / "react.yaml"),
-            "--state",
-            str(tmp_path / "state"),
-            "--execute",
-        ],
+        ["react", "--apply-due", "--execute", "--policy", str(tmp_path / "react.yaml"), *state],
+        env={STOP_ENV: "1"},
     )
-    assert run.exit_code == 0
-    assert "no executor for aws.deactivate_access_key in this version" in run.output
-    assert EXIT_ACTION == 6
+    assert stopped.exit_code == EXIT_ACTION
+    assert "kill switch is on (REFLEX_STOP=1)" in stopped.output
+
+
+def test_policy_check_says_what_a_react_policy_can_do(tmp_path: Path) -> None:
+    result = CliRunner().invoke(app, ["policy", "check", str(_cli_policy(tmp_path))])
+    assert result.exit_code == 0, result.output
+    assert f"aws-keys: aws.deactivate_access_key in aws {ACCOUNT}" in result.output
+    assert f"entra-decoy: entra.disable_service_principal in entra {TENANT}" in result.output
+    assert "github: github.revoke_token is Tier 2, so a human is asked instead" in result.output
