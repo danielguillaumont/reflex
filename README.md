@@ -93,6 +93,22 @@ More: [permissions](docs/permissions.md) · [methodology](docs/methodology.md) �
 [threat model](docs/threat-model.md) · [findings](docs/findings.md) ·
 [results](docs/results-v0.1.md) · [lab](lab/README.md) · [fixtures](fixtures/README.md)
 
+## What's coming in v0.2 (on `main`, not released yet)
+
+`reflex sense` reads the logs you already export and makes no cloud calls. It learns what each
+credential normally does, then raises one alert per incident: a decoy key touched, a leaked key
+used, a machine-speed burst from somewhere new, a session used away from where it was issued, AI
+models running on a credential that never used them, or an app signing in from a new network.
+
+```bash
+uv run reflex sense fixtures/sense/*.json \
+  --honey fixtures/sense/inputs/honey.yaml --leaks fixtures/sense/inputs/leaks.gitleaks.json
+```
+
+It writes `sense/alerts.md` and `sense/alerts.jsonl`, and exits 5 when it raised alerts. Each
+alert ends with the `reflex explain` command to run next. See
+[docs/detectors.md](docs/detectors.md) and [docs/results-v0.2.md](docs/results-v0.2.md).
+
 ## Roadmap
 
 | Version | Theme | What it adds |

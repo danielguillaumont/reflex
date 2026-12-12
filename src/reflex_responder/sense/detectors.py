@@ -107,6 +107,7 @@ def known_leak(events: list[Event], leaks: LeakReport) -> list[Signal]:
                 ),
                 evidence=evidence(after),
                 first_event=first.time,
+                exposed_at=leak.found_at,
                 networks=nets,
             )
         )

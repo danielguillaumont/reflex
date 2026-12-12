@@ -24,6 +24,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (LLMjacking); `RFX-S-006` an established Entra app secret signing in from a new network. The
   burst rule now treats a session's issuing network as known, so CI's own fast calls stay quiet.
   Fixtures for a replayed CI session and an LLMjacking run.
+- v0.2 S4: alerts. Signals for one credential within an hour of each other become one alert,
+  with the highest severity, every reason, the networks, evidence IDs and the `reflex explain`
+  command to run next (`--leaked-at` from the scanner's commit time when known). Written to
+  `alerts.md` and `alerts.jsonl`; exit code 5 now means alerts were raised. A benign corpus
+  (CI, nightly jobs, a travelling person, a Bedrock app, per-run sessions, a rotated secret, a
+  release bot) raises nothing. The v0.2 gate runs in CI (`tests/test_sense_gate.py`).
+  `docs/detectors.md`, `docs/results-v0.2.md` and a v0.2.0 release-notes draft.
 
 ### Fixed
 
