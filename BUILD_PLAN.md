@@ -2,8 +2,8 @@
 
 > **Contain in seconds. Explain in minutes. Heal for good.**
 > Reflex is an open-source responder for stolen and leaked cloud credentials. This plan covers
-> **v0.1 Explain** in full detail and **v0.2 Sense** in section 17. Later versions are outlined in
-> section 0.
+> **v0.1 Explain** in full detail, **v0.2 Sense** in section 17 and **v0.3 Shadow** in section 18.
+> Later versions are outlined in section 0.
 
 Planning baseline: 11 December 2026. This is a build specification, not evidence that any
 feature exists. Every cloud API, field name, permission and retention period marked
@@ -676,3 +676,176 @@ module with its own tests and a page in `docs/detectors.md`.
 each credential normally does from your existing logs, and raises one alert with plain reasons
 when it sees a decoy touched, a known-leaked key used, a machine-speed burst from somewhere new,
 a session used from elsewhere, or AI models running on your bill."
+
+---
+
+## 18. v0.3 Shadow
+
+**One line:** before Reflex is allowed to touch anything (v0.4 React), it runs its response rules
+in **"would have fired"** mode on a large corpus and publishes how often they would have hit
+the wrong credential, with denominators.
+
+v0.2's benign corpus was 711 events that its author wrote alongside the detectors, so its "0
+false alerts" proves little. v0.3 is about measuring properly: a corpus big and varied enough to
+include awkward but innocent behaviour, generated before any tuning, and scored on held-out data.
+
+### 18.1 Goals
+
+1. **Reflex policies in YAML.** A policy file says which alerts lead to which containment
+   action. It also holds the guards v0.4 will enforce: a never-list, caps, a ratify window and
+   expiring suppressions. In v0.3 the only mode is `shadow`.
+2. **`reflex shadow`** runs Sense, applies the policies and writes **decisions**. A decision
+   records:
+   - what Reflex would have done, to which credential, and at what log time;
+   - which guard stopped it, if any;
+   - what it would have broken: the blast radius, worked out from the baseline.
+3. **A synthetic organisation** generator. It builds a month of logs for dozens of credentials
+   of realistic kinds, including innocent behaviour that looks suspicious, and injects labelled
+   attacks.
+4. **The false-positive table.** For each detector and each policy: alerts and would-be
+   containments on benign credentials, per credential-day, plus recall on the injected attacks.
+   Every false positive is listed with its cause. Results go in `docs/results-v0.3.md`.
+5. **Tuning without fooling ourselves.** Tune on some seeds and report on others (18.6).
+
+### 18.2 Non-goals for v0.3
+
+- **Still read-only.** No action is carried out. The code that would carry one out doesn't exist
+  until v0.4, and a test checks that the shadow package imports no cloud client.
+- No user logs collected and no telemetry. Real public datasets are used only if their licence
+  allows it (18.6).
+- No machine learning, no live polling and no web UI.
+
+### 18.3 Policy file
+
+```yaml
+version: 1
+mode: shadow                      # v0.3 refuses anything else
+ratify_window: 15m                # v0.4: time a human has to veto before the action lands
+caps: {per_hour: 3, per_day: 10}  # stop if Reflex wants to act more often than this
+never:                            # never contained automatically, whatever fires
+  principals: ["arn:aws:iam::111111111111:role/break-glass"]
+  credentials: []
+networks:                         # known-good places, by CIDR, used by the detectors too
+  - name: ci-runners
+    cidrs: ["198.51.100.0/26"]
+    principals: ["arn:aws:iam::111111111111:user/ci-*"]
+policies:
+  - name: decoys-and-known-leaks
+    when: {detectors: [RFX-S-001, RFX-S-002]}
+    do: aws.deactivate_access_key
+  - name: burst-from-new-place
+    when: {detectors: [RFX-S-003], min_severity: high}
+    do: aws.deny_all_inline
+suppress:
+  - detector: RFX-S-005
+    principal: "arn:aws:iam::111111111111:user/ml-*"
+    until: 2027-01-31             # required: suppressions expire
+    reason: "ML team starting on Bedrock, ticket SEC-123"
+```
+
+- `reflex policy check FILE` validates a file and explains every error by line and key.
+- Unknown keys, a past `until`, a suppression without a `reason`, an action that doesn't
+  match the alert's provider, and any mode other than `shadow` are all refused.
+- `networks` makes the detectors CIDR-aware. This covers runner pools and egress ranges that
+  change address. A match makes a network "known", but it never silences honey or known-leak
+  alerts.
+
+### 18.4 Action catalog (`catalogs/actions.yaml`, data only in v0.3)
+
+Each action has:
+- a provider and tier: **1** is reversible and v0.4 may do it on its own; **2** is irreversible
+  and needs a human;
+- the API call v0.4 would make and how it's undone;
+- the permission it needs;
+- what it usually breaks.
+
+| Action | Tier | v0.4 call **(verify)** | Undo |
+|---|---|---|---|
+| `aws.deactivate_access_key` | 1 | `iam:UpdateAccessKey` with `Status=Inactive` | the same call with `Active` |
+| `aws.deny_all_inline` | 1 | `iam:PutUserPolicy` with an explicit deny on `*` | `iam:DeleteUserPolicy` |
+| `aws.revoke_role_sessions` | 1 | `iam:PutRolePolicy` denying tokens issued before now (`aws:TokenIssueTime`) | `iam:DeleteRolePolicy` |
+| `entra.disable_service_principal` | 1 | Graph `PATCH /servicePrincipals/{id}` with `accountEnabled: false` | the same call with `true` |
+| `entra.remove_client_secret` | 2 | Graph `POST /applications/{id}/removePassword` | none: issue a new secret |
+| `github.revoke_token` | 2 | the fine-grained grant revoke, or `POST /credentials/revoke` | none |
+
+GitHub has no reversible action, so GitHub policies can only end in a Tier 2 decision:
+"would have asked a human".
+
+### 18.5 Shapes and outputs
+
+- `Decision`:
+  - policy, alert ID, credential, principal and action;
+  - tier;
+  - outcome: `would_act`, `would_ask` (Tier 2), `blocked_by_never_list`, `capped` or
+    `suppressed`;
+  - log time it would have fired, and the time after the ratify window;
+  - blast radius: days used in the last 30, services, last benign use, and whether it looks like
+    CI or a person.
+- `reflex shadow <logs…> --policy reflex.yaml [--honey …] [--leaks …]` writes `decisions.jsonl`
+  and `shadow.md`, alongside Sense's outputs. Exit code 0. Shadow measures; it doesn't alert.
+- `reflex corpus generate --seed N --days 30 --out DIR` writes a synthetic organisation and a
+  `labels.jsonl` saying which events are the injected attacks.
+- `reflex corpus score DIR --policy …` prints the false-positive table for one corpus.
+
+### 18.6 The corpus, and keeping the measurement honest
+
+**Archetypes.** Each corpus has 40 to 80 credentials drawn from the types below, with seeded
+randomness in counts, times and networks:
+
+| Credential type | Innocent behaviour included |
+|---|---|
+| CI keys and per-run OIDC sessions | Fast deploy bursts. Hosted runners come from a changing pool of addresses within a range. |
+| People | Office, home, VPN and travel; a CLI upgrade that changes the user agent; human speed. |
+| Nightly and weekly jobs | Fast runs; a job moved to a new host halfway through the month. |
+| SaaS integrations | Fixed egress addresses; a vendor changing its egress range. |
+| Bedrock apps | Steady model use; **a team starting on Bedrock for the first time.** |
+| Entra apps | Two egress addresses; secret rotation; a new region added. |
+| GitHub bots and people | Release bots; developers on laptops. |
+
+**Attacks.** The six v0.2 scenarios are re-timed and injected into randomly chosen credentials.
+Two new variants are added:
+- a slow attacker who stays under the burst rule;
+- an attacker working from inside a known cloud range.
+
+The labels record the attack events. Some attacks are expected to be missed, and the results
+say so rather than hiding it.
+
+**Honesty rules:**
+1. The archetypes are frozen in H1, before any tuning.
+2. Seeds 1 to 5 are for tuning. Seeds 101 to 110 are held out, and results are reported only
+   on those. Changing a detector after looking at held-out results counts as tuning: the
+   results doc says so, and the next 10 seeds become the held-out set.
+3. Each false positive is listed with its cause, and either fixed (with the fix named) or
+   accepted (with the reason).
+4. A public real CloudTrail dataset (for example the flaws.cloud logs) is used as a second,
+   real-world corpus **only if its licence allows it** **(verify)**. Nothing is committed if it
+   doesn't; the script downloads it and the user runs it.
+
+### 18.7 Milestones
+
+| # | Milestone | Build | Done when |
+|---|---|---|---|
+| **H1** | Synthetic organisation | Archetypes, `reflex corpus generate`, attack injection, `labels.jsonl`, the "before tuning" false-positive table with v0.2's detectors on the held-out seeds | Same seed gives identical bytes; Sense runs on a 30-day corpus in under 60 s; the "before" table is committed |
+| **H2** | Policy language | Policy schema and `reflex policy check`; never-list, caps, ratify window and suppressions; CIDR `networks` passed to the detectors; `catalogs/actions.yaml` with tiers | Every invalid example in `docs/policies.md` is refused with a clear message (tests); CIDR networks change detector results as expected |
+| **H3** | Shadow engine | `reflex shadow`, `Decision`, blast radius from the baseline, `decisions.jsonl`, `shadow.md`, guard order (suppress, then never-list, then caps); a test that the shadow package imports no cloud client | Each v0.2 attack fixture yields its expected decision; a never-listed credential is never `would_act` |
+| **H4** | Measure and gate | Tune on seeds 1 to 5; score held-out seeds 101 to 110; `reflex corpus score`; `docs/results-v0.3.md` with the before and after tables; `docs/policies.md`; release notes draft | v0.3 gate passes in CI |
+
+### 18.8 v0.3 release gate (held-out seeds 101 to 110, default policy pack)
+
+| Gate | Target |
+|---|---|
+| **Recall** | Every injected v0.2-style attack raises its alert. Recall on the two new variants is reported, with no target. |
+| **Wrong containment** | **0** `would_act` decisions on benign credentials |
+| **Alert false positives** | At most **1 per 100 benign credential-days** overall, reported per detector with its denominator |
+| **Explained** | Every false positive is listed with its cause and marked fixed or accepted |
+| **Time to contain** (log time) | Reported for each attack: first attacker event to `would_act`, with and without the ratify window |
+| **Guards** | Never-list, caps and expired suppressions are each proven in tests |
+| **Still read-only** | No cloud calls from `sense`, `shadow` or `corpus` (enforced in tests) |
+| **Secret hygiene** | Unchanged from v0.2 |
+
+### 18.9 How to talk about v0.3
+
+"Before Reflex is allowed to switch off a key, it has to show its working. Shadow runs the
+response rules over a month of realistic activity for dozens of credentials, including people
+travelling, CI changing address and a team trying Bedrock for the first time. It publishes how
+often it would have locked out the wrong credential: zero, measured on data it wasn't tuned on."
