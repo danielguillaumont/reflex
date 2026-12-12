@@ -188,8 +188,13 @@ def build_ref(kind: CredentialKind, value: str, *, app_id: str | None = None) ->
     return CredentialRef(kind, fingerprint(value), _display(value))
 
 
-def read_credential(text: str, *, app_id: str | None = None) -> Intake:
-    """Classify a credential read from stdin or a file."""
+def read_credential(
+    text: str, *, app_id: str | None = None, keep_aws_secret: bool = False
+) -> Intake:
+    """Classify a credential read from stdin or a file.
+
+    ``keep_aws_secret`` is only for the prove-dead retest (``reflex heal verify --probe``): the
+    AWS secret access key next to the key ID is kept, in memory only, to sign one call."""
     if not text.strip():
         raise IntakeError("No credential found in the input.")
     kind, value = classify(text)
@@ -199,9 +204,20 @@ def read_credential(text: str, *, app_id: str | None = None) -> Intake:
             "(AWS access key, Entra client secret or GitHub token)."
         )
     ref = build_ref(kind, value, app_id=app_id)
-    # For AWS, Reflex only needs the key ID. A secret access key in the input is dropped.
-    secret = None if ref.key_id else Secret(value)
-    return Intake(ref, secret)
+    # For AWS, Reflex only needs the key ID. A secret access key in the input is dropped,
+    # unless a retest needs it.
+    if ref.key_id:
+        return Intake(ref, _aws_secret(text) if keep_aws_secret else None)
+    return Intake(ref, Secret(value))
+
+
+def _aws_secret(text: str) -> Secret | None:
+    """The secret access key in an env file, a credentials file or a bare pair. Split on the
+    separators those use first: ``=`` is also a base64 character."""
+    for part in re.split(r"[\s=:,'\"]+", text):
+        if _looks_like_aws_secret(part):
+            return Secret(part)
+    return None
 
 
 def read_aws_key_id(key_id: str) -> Intake:

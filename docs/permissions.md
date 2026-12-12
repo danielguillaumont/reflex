@@ -95,7 +95,7 @@ token with `read:audit_log` and `read:org`. Pass the org with `--github-org`.
 |---|---|---|
 | `GET /orgs/{org}/audit-log?phrase=hashed_token:"…"` | GitHub Enterprise Cloud, org owner, `read:audit_log` | Find the token's owner and everything it did, without the token |
 | `GET /orgs/{org}/memberships/{user}` | `read:org` | The owner's org role, which caps what the token can do |
-| `GET /orgs/{org}/personal-access-tokens` (and `/repositories`) | Org owner, fine-grained token policy enabled | A fine-grained token's permissions, repositories and expiry |
+| `GET /orgs/{org}/personal-access-tokens` (and `/repositories`) | A **GitHub App** installed on the org: GitHub's docs say only GitHub Apps can use this endpoint. With an org owner's token, Reflex gets an error and says so in the report. | A fine-grained token's permissions, repositories and expiry |
 | `GET /user` **with the leaked token** | `--probe` only | Owner, classic scopes (`X-OAuth-Scopes`) and expiry |
 
 The probe is opt-in because it uses the leaked token. It talks only to `api.github.com`, is
@@ -176,3 +176,23 @@ any other Graph write, and any PATCH body other than `{"accountEnabled": true|fa
 
 Tier 2 actions (`entra.remove_client_secret`, `github.revoke_token`) need no permission:
 Reflex never carries them out, and prints the command for a human instead.
+
+## Heal (v0.5)
+
+Heal needs **no new permission**. It reads the same inventory as Explain, with `ReflexReadOnly`
+and the read-only Entra and GitHub identities:
+- AWS: `sts:GetAccessKeyInfo`, `iam:GetAccessKeyLastUsed`, `iam:ListAccessKeys`;
+- Entra: the application's `passwordCredentials`, and its service principal's
+  `accountEnabled`;
+- GitHub: nothing. GitHub lists no classic tokens to responders.
+
+The prove-dead retest is the one call made **with the old secret**, and only with `--probe`:
+
+| Provider | Retest | Refused when |
+|---|---|---|
+| AWS | STS `GetCallerIdentity` signed with the old key (needs no permission) | An authentication error such as `UnrecognizedClientException` or `InvalidClientTokenId` |
+| Entra | `POST https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token` with the old secret | `invalid_client`, or `AADSTS7000215`, `7000222` or `7000112` |
+| GitHub | `GET /user` with the old token | HTTP 401 |
+
+The Entra token endpoint is on a probe-only allowlist (`safety.check_probe_http`). If the old
+secret still works, the token that comes back is dropped unread, and the result is **ALIVE**.

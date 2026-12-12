@@ -143,3 +143,20 @@ def check_http_contain(method: str, url: str, body: Any = None) -> None:
         and isinstance(body["accountEnabled"], bool)
     ):
         raise WriteNotAllowed("A service principal PATCH may only set accountEnabled.")
+
+
+# -- Probes (v0.5 Heal) -------------------------------------------------------------------------
+#
+# The prove-dead retests are the only calls made with an old secret, and only with --probe.
+# AWS uses sts:GetCallerIdentity (on the read-only list) and GitHub uses GET /user (a read). The
+# Entra retest asks the token endpoint for a token with the old secret: a POST, allowed here and
+# nowhere else. A token it returns is dropped unread (heal/retest.py).
+ENTRA_TOKEN_URL = re.compile(
+    rf"^https://login\.microsoftonline\.com/(?:{_GUID}|[a-z0-9-]+(?:\.[a-z0-9-]+)+)/oauth2/v2\.0/token$"
+)
+
+
+def check_probe_http(method: str, url: str) -> None:
+    """The one HTTP probe that isn't a read: POST to Entra's v2.0 token endpoint."""
+    if method.upper() != "POST" or not ENTRA_TOKEN_URL.match(url):
+        raise ReadOnlyViolation(f"{method} {url} is not an allowed probe; nothing was sent.")

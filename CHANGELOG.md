@@ -15,6 +15,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - a revocation debt page.
 
   Reflex never creates or deletes a credential.
+- v0.5 L1 prove dead: `reflex heal verify` ([docs/heal.md](docs/heal.md)).
+  - It grades three pieces of evidence: a retest of the old secret (`--probe` only), the
+    provider's inventory, and use in the logs after `--cutover`.
+  - Verdicts are DEAD (exit 0), POSSIBLE or UNKNOWN (exit 5), and ALIVE (exit 7).
+  - The retests are STS `GetCallerIdentity`, Entra's client-credentials token endpoint (on a
+    new probe-only allowlist; a token it returns is dropped unread) and GitHub `GET /user`.
+  - Each retest is recorded in a hash-chained ledger as an outcome and a code only.
+
+### Fixed
+
+- `docs/permissions.md` said an org owner can list fine-grained tokens. GitHub's docs say only a
+  GitHub App can. v0.1 already reported the error, but the permissions table didn't say so.
 
 ## [0.4.0] - 2026-12-12
 

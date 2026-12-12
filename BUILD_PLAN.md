@@ -1039,7 +1039,10 @@ live rows say "not measured" until a lab exists.
      someone is still trying the old secret.
 
    Grades:
-   - **Confirmed dead**: retest refused and inventory gone or inactive.
+   - **Confirmed dead**: retest refused and inventory gone or inactive. *Built (L1):* also
+     when the provider keeps no inventory a responder can read for that kind (GitHub classic
+     tokens), so GitHub's own refusal can confirm. A missing inventory source still gives
+     Possible.
    - **Possible**: only one of the two, or no retest without `--probe`.
    - **Unknown**: the source was missing.
    - **ALIVE**: the provider accepted the old secret. This is a critical finding, never a
