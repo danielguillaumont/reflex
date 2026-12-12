@@ -303,6 +303,7 @@ AI_ENABLE = {
     "bedrock:DeleteModelInvocationLoggingConfiguration",
 }
 AI_RECON_MIN = 2  # distinct look-around calls before recon alone is a signal
+AI_LOGGING_CHECK = "bedrock:GetModelInvocationLoggingConfiguration"
 
 
 def _uses_bedrock(services: list[str]) -> bool:
@@ -349,19 +350,25 @@ def ai_spend(events: list[Event], baseline: Baseline) -> list[Signal]:
             else "no history in these logs"
         )
         logging_off = "DeleteModelInvocationLoggingConfiguration" in enables
-        # The owner starting on Bedrock uses its usual network and tooling; a thief doesn't.
-        familiar = bool(
-            known
-            and all(known.knows_network(e.ip) for e in ai if e.ip)
-            and all(_knows_family(known, e.user_agent) for e in ai if e.user_agent)
+        # LLMjacking research (Sysdig, Permiso) describes thieves checking whether prompts are
+        # logged, turning model access on, and probing with invocations that fail. The owner
+        # starting on Bedrock does none of that, from its usual network or its usual tooling.
+        abuse = bool(enables) or failed > 0 or AI_LOGGING_CHECK in {e.action for e in ai}
+        new_place = not known or any(not known.knows_network(e.ip) for e in ai if e.ip)
+        new_tool = not known or any(
+            not _knows_family(known, e.user_agent) for e in ai if e.user_agent
         )
         if logging_off:
             severity = Severity.CRITICAL
-        elif familiar:
-            severity = Severity.MEDIUM
-            parts.append("from a network and user agent it already used")
-        else:
+        elif abuse or (new_place and new_tool):
             severity = Severity.HIGH
+        else:
+            severity = Severity.MEDIUM
+            parts.append(
+                "no sign of abuse, and "
+                + ("a user agent family" if new_place else "a network")
+                + " it already used"
+            )
         out.append(
             Signal(
                 detector=AI_SPEND,
