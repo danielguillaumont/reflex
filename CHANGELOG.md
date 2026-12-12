@@ -5,6 +5,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- v0.5 Heal plan (BUILD_PLAN section 20). Read-only:
+  - rotation playbooks built from who used the credential;
+  - prove-dead (retest behind `--probe`, inventory and logs, graded);
+  - short-lived migration recommendations (GitHub OIDC, workload identity federation, IAM
+    Roles Anywhere);
+  - a revocation debt page.
+
+  Reflex never creates or deletes a credential.
+
 ## [0.4.0] - 2026-12-12
 
 ### Added
