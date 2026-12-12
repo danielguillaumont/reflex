@@ -30,16 +30,50 @@ GRAPH = "https://graph.microsoft.com/v1.0"
 BETA = "https://graph.microsoft.com/beta"
 ARM = "https://management.azure.com"
 RESOURCE_GRAPH = f"{ARM}/providers/Microsoft.ResourceGraph/resources"
-RESOURCE_GRAPH_VERSION = "2022-10-01"
+RESOURCE_GRAPH_VERSION = "2024-04-01"  # latest GA, checked 2026-12-11
 ACTIVITY_LOG_VERSION = "2015-04-01"
 LOG_ANALYTICS = "https://api.loganalytics.azure.com/v1/workspaces"
 APP_SELECT = "id,appId,displayName,passwordCredentials,createdDateTime"
 # Sign-in error codes that mean "the secret was refused" rather than some other failure.
 BAD_SECRET_CODES = {7000215, 7000222, 700027}
+# https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-reports-data-retention
 SIGNIN_RETENTION_NOTE = (
-    "Entra keeps sign-in and audit logs for about 30 days with P1 or P2 (TODO(verify)); "
+    "Entra keeps sign-in and audit logs for 30 days with P1 or P2 and 7 days on Free; "
     "older activity is unknown unless the logs are exported to a workspace."
 )
+# Activity Log $filter allows only eventTimestamp plus one of resourceGroupName, resourceUri,
+# resourceProvider or correlationId ("No other syntax is allowed"), so the caller is matched
+# here. https://learn.microsoft.com/en-us/rest/api/monitor/activity-logs/list
+PIM_ROLE_PREFIXES = ("add eligible member to role", "add member to role")
+
+
+def audit_name(value: str) -> str:
+    """Normalise an activityDisplayName: Microsoft's docs use a hyphen where real logs have an
+    en dash (U+2013) and a trailing space."""
+    return " ".join(value.replace("\u2013", "-").lower().split())
+
+
+def audit_kind(name: str, catalog_names: dict[str, str]) -> str | None:
+    """Child kind for an audit activity. PIM logs role assignments under longer names such as
+    "Add eligible member to role in PIM completed (permanent)"."""
+    key = audit_name(name)
+    known = {audit_name(k): v for k, v in catalog_names.items()}
+    if key in known:
+        return known[key]
+    for prefix in PIM_ROLE_PREFIXES:
+        if key.startswith(prefix + " "):
+            return known.get(prefix)
+    return None
+
+
+def activity_by(row: dict[str, Any], app_id: str, sp_id: str | None) -> bool:
+    """Whether an Activity Log row was made by this app. TODO(verify): the docs don't say if
+    `caller` holds the app ID or the service principal object ID, so accept either, or the
+    token's appid claim."""
+    ids = {app_id.lower(), (sp_id or "").lower()} - {""}
+    caller = str(row.get("caller") or "").lower()
+    claims = row.get("claims") or {}
+    return caller in ids or str(claims.get("appid") or "").lower() == app_id.lower()
 
 
 def parse_time(value: Any) -> datetime:
@@ -376,13 +410,15 @@ class EntraProvider:
                 )
             )
             return []
+        # servicePrincipalCredentialKeyId is beta-only and not filterable, so match it here.
+        # TODO(verify): the docs say "key credential"; check client-secret sign-ins fill it.
         narrowed = [r for r in rows if "servicePrincipalCredentialKeyId" in r]
         if self.key_id and narrowed:
             rows = [r for r in rows if r.get("servicePrincipalCredentialKeyId") == self.key_id]
         elif rows:
             ctx.notes.append(
                 "Sign-ins are for the whole app, not narrowed to this secret: Graph didn't "
-                "return the credential key ID (TODO(verify)). Use --workspace for exact matching."
+                "return the credential key ID. Use --workspace for exact matching."
             )
         events = [self._signin_event(r, "createdDateTime", "ipAddress") for r in rows]
         ctx.coverage.append(_coverage("entra:signIns", ctx, events))
@@ -495,10 +531,9 @@ class EntraProvider:
         events = []
         failed = []
         for sub in sorted(self.subscriptions):
-            # TODO(verify): which ID the Activity Log uses as caller for a service principal.
             flt = (
                 f"eventTimestamp ge '{odata_time(ctx.window_start)}' and "
-                f"eventTimestamp le '{odata_time(ctx.now)}' and caller eq '{app_id}'"
+                f"eventTimestamp le '{odata_time(ctx.now)}'"
             )
             try:
                 rows = list(
@@ -511,7 +546,10 @@ class EntraProvider:
             except CallError as exc:
                 failed.append(f"{sub} ({exc.code})")
                 continue
+            sp_id = str(self.sp["id"]) if self.sp.get("id") else None
             for r in rows:
+                if not activity_by(r, app_id, sp_id):
+                    continue
                 status = str((r.get("status") or {}).get("value", ""))
                 if status not in {"Succeeded", "Failed"}:
                     continue  # Started/Accepted duplicates of the same operation
@@ -542,7 +580,7 @@ class EntraProvider:
         cat = catalog()
         out: dict[tuple[str, str], Child] = {}
         for a in self.raw_audits:
-            kind = cat.children_audit.get(str(a.get("activityDisplayName", "")).lower())
+            kind = audit_kind(str(a.get("activityDisplayName", "")), cat.children_audit)
             if not kind or a.get("result") != "success":
                 continue
             target = (a.get("targetResources") or [{}])[0]
@@ -601,8 +639,10 @@ class EntraProvider:
 
 
 def rbac_query(sp_id: str) -> str:
-    """Azure role assignments for a principal, with role names.
-    TODO(verify): the role definition join and field names against a lab subscription."""
+    """Azure role assignments for a principal, with role names. The join on a lowercased
+    roleDefinitionId follows Microsoft's authorizationresources announcement.
+    TODO(verify): properties.roleName, and whether a built-in role's ID carries a subscription
+    prefix on the assignment but not on the definition."""
     return (
         "authorizationresources"
         " | where type =~ 'microsoft.authorization/roleassignments'"
@@ -618,9 +658,12 @@ def rbac_query(sp_id: str) -> str:
 
 
 def kv_query(sp_id: str) -> str:
-    """Legacy Key Vault access policies naming a principal. TODO(verify) the properties path."""
+    """Legacy Key Vault access policies naming a principal. Paths follow the ARM schema
+    (properties.accessPolicies[].objectId, .permissions.secrets); vaults using RBAC ignore their
+    access policies. TODO(verify): the same paths in Resource Graph's resources table."""
     return (
         "resources | where type =~ 'microsoft.keyvault/vaults'"
+        " | where tobool(properties.enableRbacAuthorization) != true"
         " | mv-expand p = properties.accessPolicies"
         f" | where tostring(p.objectId) =~ '{sp_id}'"
         " | project id, secrets = p.permissions.secrets, subscriptionId"

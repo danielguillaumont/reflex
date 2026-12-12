@@ -39,7 +39,8 @@ uv run python lab/emulate/burst_aws.py before --run lab/runs/r1
 # Switch networks here (CloudShell, VPN, hotspot) so "new network" is real.
 uv run python lab/emulate/burst_aws.py burst --run lab/runs/r1 \
     --bucket <lab_bucket> --honey-secret <honey_secret_arn>
-# Wait for CloudTrail delivery (usually under 15 minutes).
+# Wait about 15 minutes. AWS says trail delivery averages about 5 minutes, not guaranteed;
+# Event history has no documented delay.
 uv run reflex explain --aws-key-id <key> --leaked-at <leaked_at from run.json> \
     --record lab/runs/r1/fixture --aws-profile reflex
 cp lab/runs/r1/ground_truth.jsonl lab/runs/r1/fixture/

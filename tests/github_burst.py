@@ -99,7 +99,7 @@ ATTACK = [
         datetime(2026, 12, 11, 10, 5, 15, tzinfo=UTC),
         "public_key.create",
         {"repo": f"{ORG}/infra", "fingerprint": DEPLOY_KEY},
-        {"kind": "ssh_key", "id": DEPLOY_KEY},
+        {"kind": "deploy_key", "id": DEPLOY_KEY},
     ),
 ]
 
@@ -191,7 +191,7 @@ def calls() -> list[Recorded]:
             "GET",
             f"{API}/orgs/{ORG}/personal-access-tokens",
             [],
-            params={"owner[]": LOGIN, "per_page": "100"},
+            params={"per_page": "100"},
         ),
     ]
 

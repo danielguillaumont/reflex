@@ -80,8 +80,48 @@ def test_git_events_are_a_stated_gap(case: Case) -> None:
 def test_next_moves_never_contain_the_token(case: Case) -> None:
     joined = "\n".join(case.next_moves)
     assert gb.TOKEN not in joined
-    assert "personal-access-tokens -f action=revoke" in joined
+    # A classic token has no org grant to revoke; the revocation API must be unauthenticated.
+    assert "action=revoke" not in joined
+    assert "curl -s -X POST" in joined
+    assert "gh api -X POST /credentials/revoke" not in joined
     assert "webhook 77" in joined
+
+
+def _token(grant: int, token_id: str, login: str) -> dict[str, object]:
+    return {
+        "id": grant,
+        "token_id": int(token_id),
+        "token_name": f"token-{grant}",
+        "owner": {"login": login},
+        "repository_selection": "all",
+        "permissions": {"repository": {"contents": "write"}, "organization": {}},
+    }
+
+
+def test_fine_grained_token_matched_by_token_id(tmp_path: Path) -> None:
+    tokens = [
+        _token(4242, gb.TOKEN_ID, gb.LOGIN),
+        _token(5555, "1", gb.LOGIN),
+        _token(6666, gb.TOKEN_ID, "someone-else"),
+    ]
+    # The store keeps the first recording for a key, so this replaces the empty token list.
+    listing = recorded(
+        "github",
+        gb.ORG,
+        "GET",
+        f"{API}/orgs/{gb.ORG}/personal-access-tokens",
+        tokens,
+        params={"per_page": "100"},
+    )
+    case = _run(tmp_path, ResponseStore([listing, *gb.calls()]))
+    fine = [g for g in case.grants if g.via.startswith("fine-grained")]
+    assert [(g.via, g.permission, g.grade) for g in fine] == [
+        ("fine-grained token token-4242", "contents: write", Grade.CONFIRMED)
+    ]
+    assert fine[0].tier0
+    joined = "\n".join(case.next_moves)
+    assert "pat_ids[]=4242" in joined
+    assert "6666" not in joined
 
 
 def test_token_never_reaches_any_output(case: Case, tmp_path: Path) -> None:

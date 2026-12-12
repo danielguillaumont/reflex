@@ -1,7 +1,9 @@
 # High-risk IAM actions Reflex checks for every AWS identity.
 # tier0: true means the action can hand an attacker more power, persistence or crown-jewel data.
-# Each entry needs a source and a verified date before v0.1.0. TODO(verify): fill verified dates.
+# Every action name was checked against the Service Authorization Reference on `verified`.
+# iam:PassRole is permission-only: it's never a CloudTrail eventName.
 source: https://docs.aws.amazon.com/service-authorization/latest/reference/reference_policies_actions-resources-contextkeys.html
+verified: 2026-12-11
 actions:
   - {action: "iam:CreateAccessKey", tier0: true, why: "mint new long-lived keys (persistence)"}
   - {action: "iam:CreateUser", tier0: true, why: "create a backdoor identity"}
@@ -23,7 +25,8 @@ actions:
   - {action: "ec2:RunInstances", tier0: false, why: "launch compute (cryptomining, pivot)"}
   - {action: "s3:GetObject", tier0: false, why: "read stored data"}
   - {action: "s3:PutBucketPolicy", tier0: true, why: "make data public or cross-account"}
-  - {action: "bedrock:InvokeModel", tier0: false, why: "run AI models on your bill (LLMjacking)"}
+  - {action: "bedrock:InvokeModel", tier0: false, why: "run AI models on your bill (LLMjacking); also authorizes Converse"}
+  - {action: "bedrock:InvokeModelWithResponseStream", tier0: false, why: "streamed AI model calls on your bill (LLMjacking); also authorizes ConverseStream"}
   - {action: "cloudtrail:StopLogging", tier0: true, why: "blind the audit log"}
   - {action: "cloudtrail:DeleteTrail", tier0: true, why: "blind the audit log"}
   - {action: "organizations:LeaveOrganization", tier0: true, why: "escape organization guardrails"}

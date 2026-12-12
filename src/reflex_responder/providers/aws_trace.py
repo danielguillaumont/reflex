@@ -61,13 +61,34 @@ def _result(raw: dict[str, Any]) -> Result:
     return Result.DENIED if str(code).endswith(DENIED_CODES) else Result.ERROR
 
 
+# CloudTrail writes dates in responseElements without a time zone (UTC is implied by AWS's
+# examples). AssumeRole's credentials.expiration has a comma after the year ("Jul 18, 2014,
+# 4:07:39 PM"); IAM createDate fields don't ("Jul 19, 2023 9:25:09 PM"). Checked 2026-12-11:
+# https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html
+# TODO(verify): GetSessionToken has no documented example; assumed to match AssumeRole.
+CLOUDTRAIL_DATE_FORMATS = ("%b %d, %Y, %I:%M:%S %p", "%b %d, %Y %I:%M:%S %p")
+
+
 def _parse_expiry(value: Any) -> datetime:
-    """CloudTrail writes session expiry either as ISO time or as 'Dec 11, 2026, 11:02:00 AM'."""
-    text = str(value)
+    """Parse a CloudTrail response date: ISO time or either of AWS's 'Mon D, YYYY' forms."""
+    text = str(value).strip()
     try:
         return parse_time(text)
     except ValueError:
-        return datetime.strptime(text, "%b %d, %Y, %I:%M:%S %p").replace(tzinfo=UTC)
+        pass
+    for fmt in CLOUDTRAIL_DATE_FORMATS:
+        try:
+            return datetime.strptime(text, fmt).replace(tzinfo=UTC)
+        except ValueError:
+            continue
+    raise ValueError("unrecognised CloudTrail date")
+
+
+def is_caller_call(raw: dict[str, Any]) -> bool:
+    """False for service-emitted records. Streaming calls (e.g. Bedrock ConverseStream) add an
+    AwsServiceEvent completion record with the same eventName; only the AwsApiCall is the
+    caller's action. https://docs.aws.amazon.com/bedrock/latest/userguide/logging-using-cloudtrail.html"""
+    return raw.get("eventType") != "AwsServiceEvent"
 
 
 @dataclass
@@ -218,6 +239,8 @@ class AwsTracer:
                 ):
                     for item in page.get("Events", []):
                         raw = json.loads(item["CloudTrailEvent"])
+                        if not is_caller_call(raw):
+                            continue
                         parsed = to_event(raw, region, key_id)
                         self.raw.append(parsed)
                         events.append(parsed.event)
@@ -275,6 +298,8 @@ class AwsTracer:
                     Child(kind=kind, id=str(creds["accessKeyId"]), detail=p.get("roleArn"), **made)
                 )
         elif name == "CreateAccessKey":
+            # TODO(verify): AWS has no documented CloudTrail example for CreateAccessKey; field
+            # names follow the API response (AccessKey.AccessKeyId, UserName) in camelCase.
             key = resp.get("accessKey") or {}
             if key.get("accessKeyId"):
                 out.append(

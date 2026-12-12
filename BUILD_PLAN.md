@@ -9,7 +9,8 @@ Concept and market research: https://claude.ai/artifact/FfrgZZfPrmuHejpj4vyjmX
 Planning baseline: 11 December 2026. This is a build specification, not evidence that any
 feature exists. Every cloud API, field name, permission and retention period marked
 **(verify)** must be checked against current vendor docs before it is coded. Mark anything
-unverified in code with `# TODO(verify):`.
+unverified in code with `# TODO(verify):`. The results of the docs check on 2026-12-11 are in
+`docs/verification.md`; it supersedes the **(verify)** notes below.
 
 ---
 

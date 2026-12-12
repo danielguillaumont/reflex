@@ -1,9 +1,10 @@
-# GitHub catalog. TODO(verify): confirm names against a lab org and fill `verified`.
+# GitHub catalog. Audit actions were checked against the org and enterprise event lists on
+# `verified`; scope and permission names against the sources below.
 sources:
   scopes: https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps
   fine_grained: https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens
   audit_events: https://docs.github.com/en/enterprise-cloud@latest/admin/monitoring-activity-in-your-enterprise/reviewing-audit-logs-for-your-enterprise/audit-log-events-for-your-enterprise
-verified: null
+verified: 2026-12-11
 
 # Classic PAT scopes.
 scopes:
@@ -35,18 +36,20 @@ fine_grained:
   - {name: "packages", tier0: true, why: "publish packages"}
   - {name: "environments", tier0: true, why: "change deployment environments and their secrets"}
 
-# Audit log action -> child kind. TODO(verify) exact action names in a lab org.
+# Audit log action -> child kind. public_key.create covers both account SSH keys and repository
+# deploy keys; the provider calls it a deploy key when the event names a repo.
 children:
   "public_key.create": ssh_key
-  "deploy_key.create": deploy_key
   "repo.add_member": collaborator
   "org.add_member": org_member
   "org.invite_member": org_invitation
   "org.add_outside_collaborator": outside_collaborator
   "hook.create": webhook
   "integration_installation.create": app_installation
-  "oauth_authorization.create": oauth_authorization
+  "oauth_application.create": oauth_app
   "personal_access_token.request_created": token_request
-  "repository_secret.create": actions_secret
-  "org_secret.create": actions_secret
+  "personal_access_token.access_granted": token_grant
+  "repo.create_actions_secret": actions_secret
+  "org.create_actions_secret": actions_secret
+  "environment.create_actions_secret": actions_secret
   "workflows.created_workflow_run": workflow_run

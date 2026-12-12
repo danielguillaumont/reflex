@@ -111,6 +111,7 @@
         "s3:GetObject",
         "s3:PutBucketPolicy",
         "bedrock:InvokeModel",
+        "bedrock:InvokeModelWithResponseStream",
         "cloudtrail:StopLogging",
         "cloudtrail:DeleteTrail",
         "organizations:LeaveOrganization"
@@ -241,6 +242,12 @@
         },
         {
           "EvalActionName": "bedrock:InvokeModel",
+          "EvalResourceName": "*",
+          "EvalDecision": "implicitDeny",
+          "MatchedStatements": []
+        },
+        {
+          "EvalActionName": "bedrock:InvokeModelWithResponseStream",
           "EvalResourceName": "*",
           "EvalDecision": "implicitDeny",
           "MatchedStatements": []
