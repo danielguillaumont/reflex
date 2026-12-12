@@ -31,6 +31,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   services, last benign use, machine or person). `reflex corpus score --policy` adds wrong
   containments and time to contain. The baseline now records the days each credential was
   used.
+- v0.3 H4: detectors tuned on seeds 1 to 5, and later 101 to 110. Credentials seen on 5 or
+  more networks roam, so a new address alone doesn't alert for them. A burst is `high` only when
+  it also uses a new service or is mostly denied. First-time Bedrock use is `high` only with a
+  sign of abuse, or from a new network and a new tool together. On held-out seeds 111 to 120
+  with the default pack: 0.85 false alerts per 100 benign credential-days (from 4.94), 0 wrong
+  containments (from 71), and 60/60 v0.2-style attacks caught (`docs/results-v0.3.md`,
+  `tests/test_shadow_gate.py`). Release notes draft in `docs/release-notes/v0.3.0.md`.
 
 ## [0.2.0] - 2026-12-12
 
