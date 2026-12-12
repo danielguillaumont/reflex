@@ -29,6 +29,7 @@ def prove_dead(
     cutover: datetime | None,
     now: datetime,
     ledger: Ledger | None = None,
+    credential_id: str | None = None,
 ) -> ProveDead:
     """Grade the evidence. ``retest`` is None when it wasn't run (no --probe, or no secret)."""
     evidence = []
@@ -84,6 +85,7 @@ def prove_dead(
         credential=ref.display,
         fingerprint=ref.fingerprint,
         kind=ref.kind.value,
+        credential_id=credential_id,
         verdict=verdict,
         retest=outcome,
         inventory=inventory.state,

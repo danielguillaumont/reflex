@@ -42,6 +42,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - Everything else gets "rotate on a schedule", with the reason.
   - Every JSON document parses and uses only the documented keys (tests).
   - A consumer seen from addresses used one after another is marked as a host that moved.
+- v0.5 L4 revocation debt and gate: `reflex debt` writes `debt.md` and `debt.html`
+  ([docs/heal.md](docs/heal.md)).
+  - It lists everything left open, oldest first: credentials that still work, containment not
+    proven dead, keys left inactive, containment policies left in place, Explain children,
+    secrets past `--max-age`, and open playbooks with a short-lived path.
+  - It reads files only and lists what it didn't read.
+  - Prove-dead results now record the credential ID the logs and v0.4 use.
+  - The v0.5 gate runs in CI ([docs/results-v0.5.md](docs/results-v0.5.md)).
+  - Release notes draft: [docs/release-notes/v0.5.0.md](docs/release-notes/v0.5.0.md).
 
 ### Fixed
 

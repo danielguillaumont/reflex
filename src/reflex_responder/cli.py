@@ -1280,7 +1280,7 @@ def heal_verify(
         used = log_use(events, credential_id, when) if events is not None else None
         result = prove_dead(
             ref, retest=result_retest, inventory=found, logs=used, cutover=when, now=now,
-            ledger=ledger,
+            ledger=ledger, credential_id=credential_id,
         )  # fmt: skip
     path = save(result, folder)
     typer.echo(f"{ref.label} {ref.display}: {result.verdict.value.upper()}")
@@ -1292,4 +1292,40 @@ def heal_verify(
     if result.verdict is Verdict.ALIVE:
         raise typer.Exit(EXIT_ALIVE)
     if result.verdict is not Verdict.DEAD:
+        raise typer.Exit(EXIT_SIGNALS)
+
+
+@app.command("debt")
+def debt_cmd(
+    state: Annotated[Path | None, typer.Option(help="v0.4's state folder.")] = Path(".reflex"),
+    cases: Annotated[Path | None, typer.Option(help="v0.1 case folders.")] = Path("cases"),
+    heal: Annotated[Path | None, typer.Option(help="Heal's folder.")] = Path("heal"),
+    max_age: Annotated[
+        str, typer.Option(help="The organisation's maximum secret age, such as 90d.")
+    ] = "90d",
+    out: Annotated[Path, typer.Option(help="Where debt.md and debt.html go.")] = Path(),
+) -> None:
+    """Revocation debt: everything left open, oldest first, from files only. Run reflex heal
+    status first for fresh inventory. Exit 0 nothing open, 5 debt remains, 7 an old credential
+    still works."""
+    from reflex_responder.heal import debt as dbt
+
+    try:
+        age = parse_since(max_age)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from None
+    found = dbt.gather(now=datetime.now(UTC), state=state, cases=cases, heal=heal, max_age=age)
+    md, page = dbt.write(found, out)
+    typer.echo(f"{len(found.items)} open item(s).")
+    for item in found.items[:10]:
+        typer.echo(f"  {item.opened_at.date().isoformat()}  {dbt.TITLES[item.kind]}: "
+                   f"{item.credential} {item.title}")  # fmt: skip
+    if len(found.items) > 10:
+        typer.echo(f"  ... and {len(found.items) - 10} more")
+    for gap in found.gaps:
+        typer.echo(f"  not read: {gap}")
+    typer.echo(f"Debt: {md} and {page}")
+    if found.alive:
+        raise typer.Exit(EXIT_ALIVE)
+    if found.items:
         raise typer.Exit(EXIT_SIGNALS)

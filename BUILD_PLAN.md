@@ -1086,6 +1086,12 @@ live rows say "not measured" until a lab exists.
 
    It is built from v0.4's state folder, v0.1 case folders, Heal's own state and read-only
    inventory calls.
+
+   *Built (L4):* `reflex debt` reads files only; the inventory calls happen in `reflex heal
+   status`, which records what it finds in `heal.json`. A stolen role session isn't retested:
+   its action is a policy on the role and the session expires on its own, so debt lists the
+   policy left in place instead. Containment policies (`AWSRevokeOlderSessions`,
+   `ReflexDenyAll`) are their own debt item, closed by `reflex undo`.
 5. **Progress that survives runs.** `reflex heal status` re-checks every open step read-only
    and updates `heal.json`. The hash-chained ledger records every check and probe.
 

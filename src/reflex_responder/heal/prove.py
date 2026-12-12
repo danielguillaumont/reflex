@@ -75,6 +75,9 @@ class ProveDead(_Model):
     credential: str = Field(description="Display form: first 4 and last 4 characters")
     fingerprint: str
     kind: str
+    credential_id: str | None = Field(
+        None, description="What logs and v0.4 call it: key ID, keyId, app ID or hashed token"
+    )
     verdict: Verdict
     retest: Retest
     inventory: Inventory
