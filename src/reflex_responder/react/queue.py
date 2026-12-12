@@ -40,9 +40,11 @@ def enqueue(
     now: datetime,
     entra_tenant: str | None = None,
 ) -> list[PendingAction]:
-    """Queue every new ``would_act`` decision. A decision already queued is left alone."""
-    if entra_tenant is None and policy.scope and len(policy.scope.entra_tenants) == 1:
-        entra_tenant = policy.scope.entra_tenants[0]
+    """Queue every new ``would_act`` decision. A decision already queued is left alone.
+
+    ``entra_tenant`` is the tenant the logs came from. It is never taken from the policy's
+    scope: an app ID is the same in every tenant the app is used in, so guessing the tenant
+    could switch off the app somewhere the alert never happened."""
     added = []
     for d in decisions:
         if d.outcome != "would_act":
