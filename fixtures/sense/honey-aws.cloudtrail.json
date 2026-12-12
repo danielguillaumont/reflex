@@ -1,0 +1,74 @@
+{
+  "Records": [
+    {
+      "awsRegion": "us-east-1",
+      "eventID": "00000000-0000-4000-8000-000000000900",
+      "eventName": "GetCallerIdentity",
+      "eventSource": "sts.amazonaws.com",
+      "eventTime": "2026-12-11T09:30:00Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.99",
+      "userAgent": "python-requests/2.32.3",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000009EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "errorCode": "AccessDenied",
+      "errorMessage": "synthetic denial",
+      "eventID": "00000000-0000-4000-8000-000000000901",
+      "eventName": "ListBuckets",
+      "eventSource": "s3.amazonaws.com",
+      "eventTime": "2026-12-11T09:30:04Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.99",
+      "userAgent": "python-requests/2.32.3",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000009EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    },
+    {
+      "awsRegion": "us-east-1",
+      "errorCode": "AccessDenied",
+      "errorMessage": "synthetic denial",
+      "eventID": "00000000-0000-4000-8000-000000000902",
+      "eventName": "ListUsers",
+      "eventSource": "iam.amazonaws.com",
+      "eventTime": "2026-12-11T09:30:08Z",
+      "eventType": "AwsApiCall",
+      "eventVersion": "1.10",
+      "readOnly": true,
+      "recipientAccountId": "111111111111",
+      "requestParameters": null,
+      "responseElements": null,
+      "sourceIPAddress": "203.0.113.99",
+      "userAgent": "python-requests/2.32.3",
+      "userIdentity": {
+        "accessKeyId": "AKIA000000009EXAMPLE",
+        "accountId": "111111111111",
+        "arn": "arn:aws:iam::111111111111:user/legacy-ci-deployer",
+        "type": "IAMUser",
+        "userName": "legacy-ci-deployer"
+      }
+    }
+  ]
+}

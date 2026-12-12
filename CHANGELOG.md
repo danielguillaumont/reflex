@@ -13,6 +13,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   or stream; Reflex's own `timeline.jsonl`), learns a per-credential baseline of networks,
   user agents, services and regions, and lists each credential's activity in the window with
   what's new. Synthetic log files for the three bursts in `fixtures/sense`. No cloud calls.
+- v0.2 S2: the first three detectors. `RFX-S-001` decoy credential used (`--honey honey.yaml`),
+  `RFX-S-002` known-leaked credential used after it was found (`--leaks` with a gitleaks or
+  TruffleHog JSON report; raw secrets stay in memory, GitHub tokens are matched by
+  `hashed_token`), and `RFX-S-003` machine-speed burst from a network or user agent the
+  credential never used. Signals go to `signals.jsonl`; `reflex sense` exits 5 when any fire.
 
 ### Fixed
 

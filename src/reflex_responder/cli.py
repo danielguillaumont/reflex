@@ -6,6 +6,7 @@ Exit codes:
     2  usage error (from Click)
     3  refused: a secret was passed on the command line
     4  not built yet: the command arrives in a later milestone
+    5  sense raised signals: something needs a look
 """
 
 import sys
@@ -58,9 +59,10 @@ from reflex_responder.providers.base import Provider
 from reflex_responder.report import verdict, write_case
 from reflex_responder.sanitize import UnsafeFixture, sanitize_folder
 from reflex_responder.sense.baseline import Baseline
+from reflex_responder.sense.inputs import HoneyList, InputError, load_leaks
 from reflex_responder.sense.logs import LogFormatError
+from reflex_responder.sense.run import detect, save_signals, short
 from reflex_responder.sense.run import run as sense_run
-from reflex_responder.sense.run import short
 from reflex_responder.sources.aws import RESPONDER_ROLE, AwsSource
 from reflex_responder.sources.base import ResponseStore
 from reflex_responder.sources.http import HttpSource
@@ -68,6 +70,7 @@ from reflex_responder.sources.http import HttpSource
 EXIT_ERROR = 1
 EXIT_REFUSED = 3
 NOT_BUILT = 4
+EXIT_SIGNALS = 5
 
 ARGV_REFUSAL = (
     "Refused: that looks like a secret on the command line. It is now in your shell history, "
@@ -393,8 +396,22 @@ def sense(
         Path | None,
         typer.Option(help="A saved baseline.json to learn from as well.", exists=True),
     ] = None,
+    honey: Annotated[
+        Path | None,
+        typer.Option(help="honey.yaml: decoy credentials that must never be used.", exists=True),
+    ] = None,
+    leaks: Annotated[
+        list[Path] | None,
+        typer.Option(
+            help="A gitleaks or TruffleHog JSON report. Raw secrets in it stay in memory.",
+            exists=True,
+            dir_okay=False,
+        ),
+    ] = None,
 ) -> None:
-    """Read exported logs and learn what each credential normally does (v0.2 Sense)."""
+    """Read exported logs, learn what each credential normally does, and flag what isn't.
+
+    Exits 5 when a detector fired."""
     try:
         span = parse_since(window)
     except ValueError as exc:
@@ -402,8 +419,10 @@ def sense(
     start = _parse_time(since)
     try:
         saved = Baseline.load(baseline) if baseline else None
+        decoys = HoneyList.load(honey) if honey else None
+        found = load_leaks(leaks) if leaks else None
         result = sense_run(paths, window=span, since=start, baseline=saved)
-    except (LogFormatError, ValueError) as exc:
+    except (LogFormatError, InputError, ValueError) as exc:
         _fail(str(exc))
     for f in result.files:
         typer.echo(f"Read {f.path.name}: {f.format}, {len(f.events)} events, {f.skipped} skipped")
@@ -424,8 +443,27 @@ def sense(
         )
     if result.responder:
         typer.echo(f"Set aside {len(result.responder)} of Reflex's own calls.")
+    if found is not None:
+        typer.echo(
+            f"Leak reports: {len(found.leaks)} finding(s) Sense can match"
+            + (
+                f", {found.unmatchable} it can't (no log field to match)"
+                if found.unmatchable
+                else ""
+            )
+        )
+    signals = detect(result, honey=decoys, leaks=found)
     path = result.baseline.save(out)
     typer.echo(f"Baseline: {path}")
+    typer.echo(f"Signals: {save_signals(signals, out)}")
+    if not signals:
+        typer.echo("No signals.")
+        return
+    typer.echo("")
+    for s in signals:
+        typer.echo(f"[{s.severity}] {s.detector} {s.title}: {short(s.credential)}")
+        typer.echo(f"    {s.reason}")
+    raise typer.Exit(EXIT_SIGNALS)
 
 
 @app.command()

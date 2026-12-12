@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner
 
-from reflex_responder.cli import EXIT_ERROR, app
+from reflex_responder.cli import EXIT_ERROR, EXIT_SIGNALS, app
 from reflex_responder.explain import Fixture, run_explain
 from reflex_responder.models import Case, Event
 from reflex_responder.providers.aws import AwsProvider
@@ -196,7 +196,7 @@ def test_short_credential_display() -> None:
 def test_cli_sense(tmp_path: Path) -> None:
     files = [str(p) for p in sorted(SENSE.glob("*.json"))]
     result = CliRunner().invoke(app, ["sense", *files, "--out", str(tmp_path)])
-    assert result.exit_code == 0, result.output
+    assert result.exit_code == EXIT_SIGNALS, result.output  # the Burst is flagged (S2)
     assert "cloudtrail, 51 events" in result.output
     assert "1 new network(s)" in result.output
     assert "Set aside 1 of Reflex's own calls." in result.output
