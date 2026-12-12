@@ -494,3 +494,69 @@ def verify(
         return
     typer.echo(f"BROKEN at line {result.first_bad_line}: {result.reason}", err=True)
     raise typer.Exit(code=EXIT_ERROR)
+
+
+corpus_app = typer.Typer(
+    help="Synthetic organisations for measuring Sense (v0.3). Everything in them is fake.",
+    no_args_is_help=True,
+)
+app.add_typer(corpus_app, name="corpus")
+
+
+@corpus_app.command("generate")
+def corpus_generate(
+    seed: Annotated[int, typer.Option(help="Random seed. The same seed gives the same bytes.")],
+    out: Annotated[Path, typer.Option(help="Folder to write the corpus into.")],
+    days: Annotated[int, typer.Option(help="Days of activity, at least 14.")] = 30,
+) -> None:
+    """Write a month of fake activity for dozens of credentials, with labelled attacks."""
+    from reflex_responder.corpus.generate import generate
+
+    try:
+        meta = generate(seed, out, days=days)
+    except ValueError as exc:
+        _fail(str(exc))
+    typer.echo(
+        f"Seed {seed}: {meta['events']:,} events, {meta['credentials']} credentials, "
+        f"{meta['attacks']} attacks over {days} days in {out}"
+    )
+
+
+@corpus_app.command("score")
+def corpus_score(
+    folders: Annotated[
+        list[Path],
+        typer.Argument(
+            help="Corpus folders from `reflex corpus generate`.", exists=True, file_okay=False
+        ),
+    ],
+    out: Annotated[
+        Path | None, typer.Option(help="Write the full table and every false positive here.")
+    ] = None,
+    learn_days: Annotated[int, typer.Option(help="Days learned before the first scored day.")] = 7,
+) -> None:
+    """Replay each corpus one day at a time and count right and wrong alerts."""
+    from reflex_responder.corpus.score import Score, markdown, rate, score
+
+    total = Score()
+    for folder in folders:
+        try:
+            total = total.merge(score(folder, learn_days=learn_days))
+        except (FileNotFoundError, KeyError, ValueError) as exc:
+            _fail(f"{folder} isn't a corpus folder: {exc}")
+    fp = len(total.false_positives)
+    main = [a for a in total.attacks if not a.label.variant]
+    variants = [a for a in total.attacks if a.label.variant]
+    typer.echo(
+        f"{len(total.seeds)} corpus(es), {total.benign_days:,} benign credential-days: "
+        f"{fp} false positive(s), {rate(fp, total.benign_days)} per 100 credential-days."
+    )
+    typer.echo(
+        f"v0.2-style attacks with every expected detector: "
+        f"{sum(a.as_expected for a in main)}/{len(main)}; new variants caught: "
+        f"{sum(a.detected for a in variants)}/{len(variants)}."
+    )
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(markdown(total), encoding="utf-8", newline="\n")
+        typer.echo(f"Table: {out}")

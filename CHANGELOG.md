@@ -9,6 +9,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - v0.3 Shadow plan (BUILD_PLAN section 18): Reflex policies in "would have fired" mode, a
   synthetic organisation corpus with held-out seeds, and a published false-positive table.
+- v0.3 H1: `reflex corpus generate` writes a month of fake activity for dozens of credentials of
+  11 kinds, including innocent behaviour that looks suspicious, with 8 labelled attacks (the six
+  v0.2 scenarios and two harder variants). `reflex corpus score` replays a corpus day by day and
+  reports false alerts per 100 benign credential-days, recall and time to detect. The
+  before-tuning table on held-out seeds is in `docs/results-v0.3.md`: 60/60 v0.2-style attacks
+  caught, 4.43 false alerts per 100 credential-days (mostly CI keys on hosted runners).
 
 ## [0.2.0] - 2026-12-12
 
