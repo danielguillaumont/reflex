@@ -2,8 +2,9 @@
 
 > **Contain in seconds. Explain in minutes. Heal for good.**
 > Reflex is an open-source responder for stolen and leaked cloud credentials. This plan covers
-> **v0.1 Explain** in full detail, **v0.2 Sense** in section 17, **v0.3 Shadow** in section 18 and
-> **v0.4 React** in section 19. Later versions are outlined in section 0.
+> **v0.1 Explain** in full detail, **v0.2 Sense** in section 17, **v0.3 Shadow** in section 18,
+> **v0.4 React** in section 19 and **v0.5 Heal** in section 20. Later versions are outlined in
+> section 0.
 
 Planning baseline: 11 December 2026. This is a build specification, not evidence that any
 feature exists. Every cloud API, field name, permission and retention period marked
@@ -998,4 +999,176 @@ Sources:
 | **Guards** | Scope, never-list, caps, kill switch, veto and dry-run are each proven in tests. |
 | **Writes only on the list** | Every call the fakes received is on the write or read allowlist; any other call raises before sending. |
 | **Secret hygiene** | Unchanged: no secret in the ledger, queue, logs or reports. |
+| **Live** | Not measured until a lab exists. The release notes say so. |
+
+---
+
+## 20. v0.5 Heal
+
+**One line:** after containment, Reflex walks the owner through replacing the credential, then
+proves the old one is dead: retested and refused by the provider, gone from its inventory, and
+unused in the logs.
+
+Containment (v0.4) switches a credential off. It doesn't fix anything. The key still exists,
+everything that used it is now broken, and the same kind of key will leak again. v0.5 Heal
+covers the rest:
+- a rotation playbook built from who actually used the credential;
+- proof that the old credential is dead;
+- a migration path to short-lived credentials;
+- a running list of the revocation debt still open.
+
+**Heal is read-only.** Reflex never creates a credential, never sees a new secret, and never
+deletes anything. Every create, deploy and delete is a printed command that a human runs. Reflex
+verifies each step from read-only sources. The one call made *with* the old secret is the
+prove-dead retest. It runs only with `--probe` (ADR-0001 rule 4), is recorded in the ledger, and
+carries Reflex's user agent. v0.5 adds no write permission and no new ADR beyond extending the
+probe to Entra's token endpoint (20.5).
+
+**No sandbox yet.** As for v0.4: built and tested offline against stubbed APIs and fixtures;
+live rows say "not measured" until a lab exists.
+
+### 20.1 Goals
+
+1. **Prove dead (`reflex heal verify`).** For one credential, gather three independent
+   pieces of evidence and grade the result:
+   - **Retest** (`--probe` only): the provider refuses the old secret.
+   - **Inventory**: the provider no longer lists it as usable. AWS: the key is gone from
+     `ListAccessKeys`, or `Inactive`. Entra: its `keyId` is gone from the app's
+     `passwordCredentials`, or expired. GitHub: the token is expired or revoked.
+   - **Logs**: no successful use since the cut-over. Failed attempts are reported separately:
+     someone is still trying the old secret.
+
+   Grades:
+   - **Confirmed dead**: retest refused and inventory gone or inactive.
+   - **Possible**: only one of the two, or no retest without `--probe`.
+   - **Unknown**: the source was missing.
+   - **ALIVE**: the provider accepted the old secret. This is a critical finding, never a
+     grade to round down.
+2. **Rotation playbook (`reflex heal plan`).** From the logs, list the credential's
+   **consumers**: distinct hosts or networks, user agents, CI runners, repositories and Entra
+   resources that used it in the baseline. Then write an ordered playbook:
+   - contain (link the v0.4 action, if any);
+   - create the replacement (or migrate, see goal 3);
+   - deploy it to each consumer;
+   - watch until every consumer has switched;
+   - delete the old credential;
+   - prove dead.
+
+   Each step has its printed command and the read-only check that shows it is done.
+3. **Short-lived migration.** For each consumer, recommend the replacement that removes the
+   long-lived secret, with the exact configuration:
+   - **GitHub Actions to AWS:** an IAM OIDC provider for
+     `https://token.actions.githubusercontent.com`, audience `sts.amazonaws.com`, and a role
+     trust policy conditioned on `token.actions.githubusercontent.com:sub` and `:aud`.
+   - **GitHub Actions to Entra:** a federated identity credential with that issuer, audience
+     `api://AzureADTokenExchange`, and the repository's subject.
+   - **Servers outside AWS:** IAM Roles Anywhere (trust anchor, profile, role,
+     `aws_signing_helper`).
+   - **Anything else:** "keep a long-lived secret, rotate it on a schedule", stated as a
+     recommendation, never a silent default.
+4. **Revocation debt (`reflex debt`).** One page (Markdown and HTML) of everything left open,
+   oldest first:
+   - contained credentials not yet proven dead;
+   - keys left `Inactive` instead of deleted;
+   - Explain children not yet cleaned up;
+   - secrets past the organisation's maximum age;
+   - long-lived credentials with a short-lived path available.
+
+   It is built from v0.4's state folder, v0.1 case folders, Heal's own state and read-only
+   inventory calls.
+5. **Progress that survives runs.** `reflex heal status` re-checks every open step read-only
+   and updates `heal.json`. The hash-chained ledger records every check and probe.
+
+### 20.2 Non-goals for v0.5
+
+- No write of any kind: no create, deploy, delete or secret-store call. A later version may add
+  human-confirmed deletes, with its own ADR.
+- No new detectors, and no change to Sense, Shadow or React decisions.
+- No live polling or daemon. `reflex heal status` is run by hand or on a schedule.
+- No web UI. `reflex debt` writes static files.
+
+### 20.3 How consumers are found
+
+- **AWS keys:** distinct `(source network, user agent family)` pairs in the baseline.
+  - Known networks from the policy file name them, for example "GitHub-hosted runners".
+  - An unlisted address is reported as an address, never guessed.
+  - CloudTrail never names the machine, so a consumer is graded **Possible** unless a network
+    or agent family identifies it.
+- **Entra secrets:** distinct sign-in IP addresses and resources per `keyId`. Graph sign-ins
+  may not name the exact secret. When they don't, the consumers are the whole app's (as in
+  Explain).
+- **GitHub tokens:** repositories and the actor from the audit log. Git events are absent from
+  audit log search, so clones and pushes are always a gap (as in Explain).
+- **The corpus:** it gets a consumer label for each credential, so consumer-finding can be
+  measured. The generated log streams stay byte-identical, so v0.3 results still hold. Bump
+  `GENERATOR_VERSION`.
+
+### 20.4 Shapes and outputs
+
+- `heal/<credential fingerprint>/` holds:
+  - `heal.json`: the playbook, step states and evidence;
+  - `playbook.md`: the printed commands and checks;
+  - `ledger.jsonl`.
+- `ProveDead`:
+  - the grade;
+  - each piece of evidence, with its source, time and result;
+  - the retest's provider error code, never the response body.
+- `reflex heal plan <logs…> --credential KEY_ID|--stdin [--policy FILE]` writes the playbook.
+- `reflex heal verify --credential KEY_ID [--stdin --probe]` runs prove-dead.
+- `reflex heal status` re-checks every open step.
+- `reflex debt [--state .reflex] [--cases cases/] [--heal heal/] [--max-age 90d]` writes
+  `debt.md` and `debt.html`.
+- Exit codes:
+  - 0: nothing open;
+  - 5: debt or open steps remain;
+  - 7: the old credential is **ALIVE**.
+
+### 20.5 API calls (checked against vendor docs on 2026-12-12)
+
+All read-only. The retest is the only call made with the old secret.
+
+| Use | Call | Notes |
+|---|---|---|
+| AWS retest | STS `GetCallerIdentity` signed with the old key | Needs no permission. The common errors page lists `UnrecognizedClientException` (403) for a key "not in our records". TODO(verify): the exact code for an inactive and a deleted key (often seen as `InvalidClientTokenId`); any auth error is graded "refused", anything else Unknown. |
+| AWS inventory | IAM `ListAccessKeys`, `GetAccessKeyLastUsed` | `GetAccessKeyLastUsed` returns `AccessKeyLastUsed` {`LastUsedDate`, `ServiceName`, `Region`} and `UserName`. `LastUsedDate` is null if never used. The docs give no lag figure, so it is evidence, never proof. |
+| AWS delete (printed) | `aws iam delete-access-key --user-name U --access-key-id K` | DeleteAccessKey takes `AccessKeyId` and optional `UserName`; always pass both. Two keys per user at most, so rotation creates the new one first. |
+| Entra retest | `POST https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token`, `grant_type=client_credentials` | `AADSTS7000215` invalid secret, `AADSTS7000222` expired, `AADSTS7000112` application disabled. TODO(verify): the codes' wording on the live page. If the secret still works, the returned token is dropped unread and the grade is ALIVE. |
+| Entra inventory | Graph application `passwordCredentials` (`keyId`, `hint`, `startDateTime`, `endDateTime`, `displayName`) | TODO(verify): `GET /applications(appId='{appId}')?$select=passwordCredentials` on the alternate key. |
+| Entra delete (printed) | `az ad app credential delete --id <appId> --key-id <keyId>` | Checked for v0.4. |
+| GitHub retest | `GET /user` with the old token | 401 refused. A token without the user scope still gets 200, so 200 means ALIVE. |
+| GitHub inventory | `GET /orgs/{org}/personal-access-tokens`: `token_expired`, `token_expires_at`, `token_last_used_at` | The docs say only GitHub Apps can use this endpoint. v0.1 calls it with an org owner's token. TODO(verify): check v0.1's use in L1, and fix or document it. |
+| Migration: GitHub to AWS | IAM OIDC provider `https://token.actions.githubusercontent.com`, audience `sts.amazonaws.com`, conditions on `token.actions.githubusercontent.com:sub` and `:aud` | Subjects such as `repo:ORG/REPO:ref:refs/heads/BRANCH` or `repo:ORG/REPO:environment:NAME`. Repositories created after 2026-07-15, or opted in, use immutable IDs (`repo:ORG@ID/REPO@ID:…`). Reflex can't tell which from logs, so it prints both and says so. |
+| Migration: GitHub to Entra | Federated identity credential: issuer `https://token.actions.githubusercontent.com`, audience `api://AzureADTokenExchange`, subject as above | No wildcards. A wrong subject is accepted at creation and only fails at token exchange, so the playbook says to test it. 20 per application. |
+| Migration: servers to AWS | IAM Roles Anywhere: trust anchor, profile, role; `aws_signing_helper credential-process` | |
+
+Sources:
+- AWS STS API reference (`GetCallerIdentity`, Common Errors).
+- AWS IAM API reference (`GetAccessKeyLastUsed`, `AccessKeyLastUsed`, `DeleteAccessKey`,
+  `CreateAccessKey`) and the IAM User Guide (access keys).
+- IAM Roles Anywhere User Guide (introduction, credential helper).
+- GitHub docs: "Configuring OpenID Connect in Amazon Web Services"; REST "Users" and
+  "Personal access tokens" (orgs).
+- Microsoft identity platform: client credentials flow, and AADSTS error codes.
+- Microsoft Graph `passwordCredential`.
+- Entra workload identity federation: "Create a trust".
+
+### 20.6 Milestones
+
+| # | Milestone | Build | Done when |
+|---|---|---|---|
+| **L1** | Prove dead | `reflex heal verify`: the three retests behind `--probe` (STS, the Entra token endpoint added to the probe allowlist only, GitHub `GET /user`); inventory reads; log evidence; grading; ALIVE as exit 7; settle the GitHub org token list question | For each provider, a stubbed credential in each state (alive, inactive or disabled, deleted or expired, source missing) gets the right grade. An accepted retest is always ALIVE. A returned Entra token never reaches any output. No retest without `--probe`. |
+| **L2** | Rotation playbook | Consumers from the logs; corpus consumer labels; the playbook and `heal.json`; `reflex heal plan` and `status`; printed commands | On the v0.2 fixtures, every consumer in the fixture is listed. On held-out seeds 111 to 120, consumer recall and precision are reported against the labels. `status` marks a step done only from evidence. |
+| **L3** | Short-lived migration | Recommendations per consumer, with the exact configuration from 20.5 | Each recommendation's JSON parses and uses only the documented keys. GitHub-hosted consumers get OIDC, servers outside AWS get Roles Anywhere, and the rest get "rotate on a schedule". |
+| **L4** | Revocation debt and gate | `reflex debt` (Markdown and HTML); `docs/heal.md`; results; release notes draft | v0.5 gate passes in CI. |
+
+### 20.7 v0.5 release gate
+
+| Gate | Target |
+|---|---|
+| **Prove dead** | On fixtures in every state, each grade is right, and an old credential that still works is ALIVE every time (0 false "dead"). |
+| **Retest refused** | The showcase: for each v0.2 attack credential, after its v0.4 action and a stubbed delete, `heal verify --probe` reports "retested and refused". |
+| **Consumers** | On the v0.2 fixtures, 100% of consumers are found. On held-out seeds 111 to 120, recall and precision are published with their denominators. |
+| **Debt** | `reflex debt` lists every open item from the v0.4 gate run, oldest first, and nothing that is closed. |
+| **Read-only** | No Heal code path can make a write call (tests). The only calls made with the old secret are the three retests, each behind `--probe` and in the ledger. |
+| **Secret hygiene** | Unchanged, plus: a token returned by a successful Entra retest never reaches any file, log or report. |
 | **Live** | Not measured until a lab exists. The release notes say so. |
