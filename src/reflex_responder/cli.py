@@ -6,8 +6,9 @@ Exit codes:
     2  usage error (from Click)
     3  refused: a secret was passed on the command line
     4  not built yet: the command arrives in a later milestone
-    5  sense raised alerts: something needs a look
+    5  sense raised alerts, or Heal found something still open
     6  a containment action failed, or a guard refused it for good
+    7  heal verify: the old credential still works
 """
 
 import sys
@@ -78,6 +79,7 @@ EXIT_REFUSED = 3
 NOT_BUILT = 4
 EXIT_SIGNALS = 5
 EXIT_ACTION = 6
+EXIT_ALIVE = 7
 
 ARGV_REFUSAL = (
     "Refused: that looks like a secret on the command line. It is now in your shell history, "
@@ -139,7 +141,12 @@ def _fail(message: str) -> NoReturn:
 
 
 def read_input(
-    *, stdin: bool, from_file: Path | None, aws_key_id: str | None, app_id: str | None
+    *,
+    stdin: bool,
+    from_file: Path | None,
+    aws_key_id: str | None,
+    app_id: str | None,
+    keep_aws_secret: bool = False,
 ) -> Intake:
     chosen = sum([stdin, from_file is not None, aws_key_id is not None])
     if chosen != 1:
@@ -148,7 +155,7 @@ def read_input(
         if aws_key_id is not None:
             return read_aws_key_id(aws_key_id)
         text = read_file(from_file) if from_file is not None else read_limited(sys.stdin)
-        return read_credential(text, app_id=app_id)
+        return read_credential(text, app_id=app_id, keep_aws_secret=keep_aws_secret)
     except IntakeError as exc:
         _fail(str(exc))
 
@@ -1007,3 +1014,104 @@ def undo(
     typer.echo(f"{ident}: {what}")
     if what.startswith("undo failed"):
         raise typer.Exit(EXIT_ACTION)
+
+
+# -- v0.5 Heal ----------------------------------------------------------------------------------
+
+heal_app = typer.Typer(help="Heal: prove the old credential dead (v0.5).", no_args_is_help=True)
+app.add_typer(heal_app, name="heal")
+
+
+@heal_app.command("verify")
+def heal_verify(
+    logs: Annotated[
+        list[Path] | None,
+        typer.Argument(help="Exported logs to check for use after the cut-over.", exists=True),
+    ] = None,
+    stdin: Annotated[
+        bool, typer.Option("--stdin", help="Read the old credential from stdin.")
+    ] = False,
+    from_file: Annotated[
+        Path | None, typer.Option(help="Read the old credential from a file.", exists=True)
+    ] = None,
+    aws_key_id: Annotated[
+        str | None, typer.Option(help="An AWS key ID, when you don't have the secret.")
+    ] = None,
+    probe: Annotated[
+        bool,
+        typer.Option(
+            "--probe", help="Retest the old secret against the provider. Recorded in the ledger."
+        ),
+    ] = False,
+    cutover: Annotated[
+        str | None,
+        typer.Option(help="When the old credential was removed (ISO time), for the log check."),
+    ] = None,
+    user: Annotated[str | None, typer.Option(help="The AWS key's IAM user, if known.")] = None,
+    aws_profile: Annotated[str | None, typer.Option(help="AWS profile for Reflex itself.")] = None,
+    entra_tenant: Annotated[str | None, typer.Option(help="Entra tenant ID.")] = None,
+    app_id: Annotated[str | None, typer.Option(help="The Entra app's application ID.")] = None,
+    key_id: Annotated[str | None, typer.Option(help="The Entra secret's keyId, if known.")] = None,
+    out: Annotated[Path, typer.Option(help="Where heal results go.")] = Path("heal"),
+) -> None:
+    """Prove the old credential dead: retest it (--probe), read the provider's inventory, and
+    check the logs. Exit 0 dead, 5 not proven, 7 still works."""
+    from reflex_responder.heal import inventory as inv
+    from reflex_responder.heal import retest as rt
+    from reflex_responder.heal.prove import Verdict, log_use
+    from reflex_responder.heal.verify import prove_dead, save
+    from reflex_responder.sense.logs import load_all
+
+    intake = read_input(
+        stdin=stdin, from_file=from_file, aws_key_id=aws_key_id, app_id=app_id,
+        keep_aws_secret=probe,
+    )  # fmt: skip
+    ref, secret = intake.ref, intake.secret
+    now = datetime.now(UTC)
+    when = _parse_time(cutover)
+    folder = out / ref.fingerprint.replace(":", "-")
+    ledger = Ledger(folder / "ledger.jsonl")
+    case_id = f"heal-{ref.fingerprint[7:15]}"
+    with redaction([secret] if secret else []):
+        result_retest = None
+        if ref.kind is CredentialKind.AWS_ACCESS_KEY:
+            hub = AwsSource(case_id=case_id, ledger=ledger, profile=aws_profile)
+            found = inv.aws(hub, str(ref.key_id), user)
+            if probe and secret is not None:
+                result_retest = rt.aws(str(ref.key_id), secret, case_id)
+            credential_id = str(ref.key_id)
+        elif ref.kind is CredentialKind.ENTRA_CLIENT_SECRET:
+            if not (entra_tenant and app_id):
+                raise typer.BadParameter("Entra secrets need --entra-tenant and --app-id.")
+            graph = HttpSource(
+                "entra", case_id, ledger=ledger, account=entra_tenant,
+                token=azure_tokens(entra_tenant),
+            )  # fmt: skip
+            found = inv.entra(graph, app_id, now, key_id=key_id, hint=ref.hint)
+            if probe and secret is not None:
+                result_retest = rt.entra(entra_tenant, app_id, secret, case_id)
+            credential_id = key_id or app_id
+        elif ref.kind.value.startswith("github_"):
+            found = inv.github(ref.kind.value)
+            if probe and secret is not None:
+                result_retest = rt.github(secret, case_id)
+            credential_id = str(ref.hashed_token)
+        else:
+            _fail(f"{ref.label} isn't supported by heal verify.")
+        events = [e for f in load_all(logs) for e in f.events] if logs else None
+        used = log_use(events, credential_id, when) if events is not None else None
+        result = prove_dead(
+            ref, retest=result_retest, inventory=found, logs=used, cutover=when, now=now,
+            ledger=ledger,
+        )  # fmt: skip
+    path = save(result, folder)
+    typer.echo(f"{ref.label} {ref.display}: {result.verdict.value.upper()}")
+    for reason in result.reasons:
+        typer.echo(f"  {reason}")
+    if probe and secret is None:
+        typer.echo("  --probe needs the secret itself (from --stdin or --from-file).")
+    typer.echo(f"Result: {path}")
+    if result.verdict is Verdict.ALIVE:
+        raise typer.Exit(EXIT_ALIVE)
+    if result.verdict is not Verdict.DEAD:
+        raise typer.Exit(EXIT_SIGNALS)
