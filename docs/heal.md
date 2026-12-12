@@ -1,4 +1,4 @@
-# Heal: prove the old credential is dead
+# Heal: rotate the credential, then prove the old one dead
 
 > **Never run against a real account yet.** v0.5 is tested against stubbed APIs only. Heal is
 > read-only: it never creates, deploys or deletes a credential.
@@ -24,6 +24,48 @@ uv run reflex heal verify --from-file old-secret.txt --probe \
 # GitHub: the token on stdin.
 uv run reflex heal verify --stdin --probe < old-token.txt
 ```
+
+## The rotation playbook
+
+```bash
+# Consumers come from the logs before the incident: pass --until with its start.
+uv run reflex heal plan cloudtrail/*.json.gz --aws-key-id AKIA... --until 2026-12-11T00:00:00Z
+
+# Later, as each step is done by hand: re-check every open step, read-only.
+uv run reflex heal status cloudtrail-since/*.json.gz --state .reflex
+```
+
+`heal plan` writes `heal/<fingerprint>/heal.json` and `playbook.md`.
+
+**Consumers** are everything that must get the replacement before the old credential can go.
+Logs never name a machine, so Reflex groups use by what they do show:
+- AWS keys and GitHub tokens: the user agent without version numbers, so a tool upgrade isn't a
+  new consumer.
+- Entra secrets: the resource signed in to (`--key-id` names the secret as the sign-in logs do).
+
+A consumer seen from one address, or only inside one network your policy names (`--policy`), is
+**confirmed**. One seen from several unnamed addresses is **possible**: one machine that moves,
+or several hosts with the same tool. Without `--until`, the incident is in the baseline and an
+attacker would be listed too, so Reflex warns.
+
+**Steps**, each with the command a human runs and the check that shows it is done:
+
+| Step | AWS | Entra | GitHub | Done when |
+|---|---|---|---|---|
+| Contain | `update-access-key --status Inactive` | (v0.4 action) | (none) | A v0.4 action applied, or the inventory shows it inactive, expired or gone |
+| Create | `create-access-key` | `az ad app credential reset --append` | GitHub settings | A new credential created after rotation started (inventory; GitHub: the audit log) |
+| Deploy, one per consumer | | | | The consumer's latest use is another credential of the same owner |
+| Watch | | | | Every deploy is done, and no successful use of the old credential since |
+| Delete | `delete-access-key` | `az ad app credential delete` | Delete or revoke | Gone from the inventory (GitHub: the retest is refused) |
+| Prove dead | `reflex heal verify --probe` | | | `prove-dead.json` says DEAD |
+
+A step is done only from evidence, and once done it keeps the evidence that closed it. Every
+check is written to the playbook's hash-chained ledger. `--offline` skips the inventory reads.
+`heal status` exits 0 when every step is done, 5 when some are open, 7 when a prove-dead
+result says ALIVE.
+
+An Entra app disabled by v0.4 also stops the new secret. Delete the old secret first, then
+re-enable the app with `reflex undo`.
 
 ## Verdicts
 

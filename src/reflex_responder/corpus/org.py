@@ -102,6 +102,10 @@ class Cred:
     archetype: str
     source: str
     info: dict[str, Any] = field(default_factory=dict)
+    # Ground truth for Heal (generator version 2): what must get a replacement before this
+    # credential can go. Short-lived sessions have none. Set without drawing from the RNG, so
+    # the log streams stay byte-identical to version 1.
+    consumers: list[dict[str, str]] = field(default_factory=list)
 
 
 @dataclass
@@ -185,6 +189,7 @@ class Org:
                 "ci-key-hosted" if hosted else "ci-key",
                 "cloudtrail",
                 {"identity": who, "ua": ua, "ip": ip},
+                [_agent(ua, "GitHub-hosted runners" if hosted else f"Jenkins at {ip}")],
             )
         )
         for d in range(self.days):
@@ -266,6 +271,7 @@ class Org:
                 "person",
                 "cloudtrail",
                 {"identity": who, "home": home, "bedrock": False},
+                [_agent(f"aws-cli/2.{minor}.0 Python/3.12.6 Windows/11 exe/AMD64", "a laptop")],
             )
         )
         for d in range(self.days):
@@ -307,7 +313,11 @@ class Org:
         weekly = self.rng.random() < 0.3
         hour = self.rng.uniform(0, 5)
         ua = f"Boto3/1.35.{self.rng.randint(0, 40)} md/Botocore#1.35.0 ua/2.0 cron/{name}"
-        self.add(Cred(key, who["arn"], "job", "cloudtrail", {"identity": who, "ip": host}))
+        what = f"a scheduled job at {host}" + (f", moving to {new_host}" if moves else "")
+        self.add(
+            Cred(key, who["arn"], "job", "cloudtrail", {"identity": who, "ip": host},
+                 [_agent(ua, what)])
+        )  # fmt: skip
         for d in range(self.days):
             if weekly and self.day(d).weekday() != 6:
                 continue
@@ -323,7 +333,10 @@ class Org:
         change_at = self.rng.randint(min(10, self.days - 5), self.days - 5) if changes else None
         new_egress = [hosts.take(), hosts.take()] if changes else []
         ua = f"Vendor{n}Scanner/3.{self.rng.randint(0, 9)} (saas; fake)"
-        self.add(Cred(key, who["arn"], "saas", "cloudtrail", {"identity": who}))
+        self.add(
+            Cred(key, who["arn"], "saas", "cloudtrail", {"identity": who},
+                 [_agent(ua, f"vendor {n}'s scanner")])
+        )  # fmt: skip
         for d in range(self.days):
             ips = new_egress if change_at is not None and d >= change_at else egress
             for _ in range(self.rng.randint(3, 8)):
@@ -344,7 +357,10 @@ class Org:
         ip = hosts.take()
         ua = f"Boto3/1.35.0 md/Botocore#1.35.0 ua/2.0 app/{name}"
         model = {"modelId": "anthropic.claude-fake-model-v1"}
-        self.add(Cred(key, who["arn"], "bedrock-app", "cloudtrail", {"identity": who}))
+        self.add(
+            Cred(key, who["arn"], "bedrock-app", "cloudtrail", {"identity": who},
+                 [_agent(ua, f"the {name} service at {ip}")])
+        )  # fmt: skip
         for d in range(self.days):
             t = self.at(d, 6, 9)
             for _ in range(self.rng.randint(10, 60)):
@@ -397,6 +413,7 @@ class Org:
                         "active_from": rotate_at if i else 0,
                         "active_to": rotate_at if (rotates and i == 0) else self.days,
                     },
+                    [{"by": "resource", "key": "Microsoft Graph", "what": f"{app_name} workers"}],
                 )
             )
         every = self.rng.uniform(0.75, 2.5)
@@ -421,7 +438,10 @@ class Org:
         actor = f"release-bot-{n}"
         ip = hosts.take()
         ua = f"release-bot/1.{n} (fake)"
-        self.add(Cred(hashed, actor, "github-bot", "github:audit-log", {"token": token}))
+        self.add(
+            Cred(hashed, actor, "github-bot", "github:audit-log", {"token": token},
+                 [_agent(ua, f"{actor} at {ip}")])
+        )  # fmt: skip
         for d in range(self.days):
             t = self.at(d, 1, 23)
             for _ in range(self.rng.randint(4, 12)):
@@ -436,8 +456,9 @@ class Org:
         home = homes.take()
         ua = self.rng.choice(["git/2.47.0", "GitHubDesktop/3.4.9 (fake)", "gh/2.63.0"])
         self.add(
-            Cred(hashed, actor, "github-person", "github:audit-log", {"token": token, "ip": home})
-        )
+            Cred(hashed, actor, "github-person", "github:audit-log", {"token": token, "ip": home},
+                 [_agent(ua, f"{actor}'s machine")])
+        )  # fmt: skip
         for d in range(self.days):
             if self.rng.random() > (0.75 if self.workday(d) else 0.05):
                 continue
@@ -447,6 +468,11 @@ class Org:
                 repo = f"reflex-lab/service-{self.rng.randint(1, 6)}"
                 self.logs.github(t, hashed, actor, self.rng.choice(GH_PERSON_ACTIONS), ip, ua, repo)
                 t += timedelta(seconds=self.rng.uniform(20, 1500))
+
+
+def _agent(ua: str, what: str) -> dict[str, str]:
+    """A consumer label grouped by user agent. The scorer compares agent families."""
+    return {"by": "agent", "agent": ua, "what": what}
 
 
 def fake_github_token(rng: random.Random) -> str:

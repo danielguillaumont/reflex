@@ -12,7 +12,8 @@ from reflex_responder.corpus.attacks import Label, inject
 from reflex_responder.corpus.org import build
 from reflex_responder.corpus.records import Logs
 
-GENERATOR_VERSION = 1  # bump when archetypes change; results name the version they used
+GENERATOR_VERSION = 2  # bump when archetypes change; results name the version they used
+# 2 (v0.5 L2): consumer labels in credentials.json. The log streams are byte-identical to 1.
 START = datetime(2026, 11, 2, tzinfo=UTC)  # a Monday
 LABELS_FILE = "labels.jsonl"
 CREDENTIALS_FILE = "credentials.json"
@@ -61,6 +62,7 @@ def generate(seed: int, out: Path, *, days: int = 30, start: datetime = START) -
             "principal": c.principal,
             "archetype": c.archetype,
             "source": c.source,
+            "consumers": c.consumers,
         }
         for c in org.creds
     ]

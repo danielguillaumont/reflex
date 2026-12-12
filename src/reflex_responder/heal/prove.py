@@ -19,6 +19,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from reflex_responder.heal.consumers import is_reflex
 from reflex_responder.models import Event, Result
 
 
@@ -89,7 +90,7 @@ class ProveDead(_Model):
 
 def log_use(events: list[Event], credential_id: str, cutover: datetime | None) -> LogUse:
     """Use of ``credential_id`` in exported logs. Reflex's own calls are left out."""
-    mine = [e for e in events if e.credential_id == credential_id and not e.responder]
+    mine = [e for e in events if e.credential_id == credential_id and not is_reflex(e)]
     ok = [e for e in mine if e.result is Result.SUCCESS]
     after = [e for e in mine if cutover is not None and e.time >= cutover]
     return LogUse(
