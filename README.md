@@ -9,11 +9,11 @@ hot stove before your brain feels the pain. Reflex gives your cloud the same ref
 token or app secret is abused, it makes a safe, reversible move straight away, then hands a
 human the full story.
 
-> **Status: v0.3.0 (Shadow) is released, measured on synthetic data only.** It runs Reflex's
-> response rules in "would have fired" mode and publishes how often they would have hit the
-> wrong credential. Reflex is still read-only. The live labs haven't been run, so every live
-> number in [docs/results-v0.1.md](docs/results-v0.1.md) and
-> [docs/results-v0.2.md](docs/results-v0.2.md) says "not measured yet"
+> **Status: v0.4.0 (React) is released. It has never been run against a real account.** v0.4
+> can switch off a leaked credential on its own and undo it. It has been tested only against
+> stubbed and fake APIs ([results](docs/results-v0.4.md)). Without `mode: react` and
+> `--execute`, Reflex stays read-only. The live labs haven't been run, so every live number in
+> the results docs says "not measured yet"
 > ([why](docs/adr/0003-ship-v0.1-on-synthetic-fixtures.md)). The plan is in
 > [BUILD_PLAN.md](BUILD_PLAN.md).
 
@@ -85,8 +85,11 @@ Each run writes `cases/<case-id>/` with `report.html`, `report.md`, `case.json`,
 
 ## Safe by construction
 
-- **Read-only:** write calls are blocked before they leave the machine, twice. `reflex doctor`
-  warns if Reflex's own identity could write (`RFX-R-007`).
+- **Read-only, except reversible containment:** write calls are blocked before they leave the
+  machine, twice. `reflex doctor` warns if Reflex's read-only identity could write
+  (`RFX-R-007`). The only exception is v0.4's Tier 1 containment
+  ([ADR-0004](docs/adr/0004-reversible-containment-by-construction.md)). It needs `mode: react`,
+  a scope, `--execute` and a separate `ReflexContain` identity, and every action can be undone.
 - **The secret never touches disk or logs.** It's refused on the command line, redacted from
   logs, and only its fingerprint and first and last 4 characters are kept.
 - **Reflex's own lookups are kept apart** from the attacker's activity.
@@ -129,6 +132,33 @@ On ten synthetic organisations held out from tuning (11,080 benign credential-da
 policy would have switched off **0** benign credentials. It raised 0.85 false alerts per 100
 credential-days and caught 60/60 v0.2-style attacks. See [docs/shadow.md](docs/shadow.md),
 [docs/corpus.md](docs/corpus.md) and [docs/results-v0.3.md](docs/results-v0.3.md).
+
+## What v0.4 adds
+
+Reflex can now carry out the reversible actions it only recorded in v0.3. Each one passes its
+guards again when it's carried out:
+- a kill switch;
+- `--execute`;
+- the policy's `scope` (where Reflex may act);
+- a never-list that must cover Reflex's own roles;
+- caps.
+
+Each action waits out a ratify window, so a human can veto it. Every action can be undone.
+Actions that can't be undone (removing an Entra secret, revoking a GitHub token) always go to a
+human, with the exact command printed.
+
+```bash
+uv run reflex policy check src/reflex_responder/react/example.yaml
+uv run reflex react logs/*.json --policy reflex.yaml --entra-tenant <tenant-id>  # queue
+uv run reflex veto RFX-X-1a2b3c4d5e --reason "the nightly job"                  # or approve
+uv run reflex react --apply-due --execute --policy reflex.yaml                   # on a schedule
+uv run reflex undo RFX-X-1a2b3c4d5e --execute
+```
+
+In the v0.4 gate, against a fake account and tenant, every AWS attack fixture and a decoy Entra
+app are contained, then undone back to the exact state before. **Nothing has run against a
+real account yet.** See [docs/react.md](docs/react.md) and
+[docs/results-v0.4.md](docs/results-v0.4.md).
 
 ## Roadmap
 
