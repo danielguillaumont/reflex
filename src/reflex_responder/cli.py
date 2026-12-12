@@ -58,15 +58,16 @@ from reflex_responder.models import Case
 from reflex_responder.providers.base import Provider
 from reflex_responder.report import verdict, write_case
 from reflex_responder.sanitize import UnsafeFixture, sanitize_folder
+from reflex_responder.sense.alerts import Alert
 from reflex_responder.sense.alerts import group as group_alerts
 from reflex_responder.sense.alerts import save as save_alerts
 from reflex_responder.sense.baseline import Baseline
 from reflex_responder.sense.inputs import HoneyList, InputError, load_leaks
 from reflex_responder.sense.logs import LogFormatError
-from reflex_responder.sense.run import detect, save_signals, short
+from reflex_responder.sense.run import SenseRun, detect, save_signals, short
 from reflex_responder.sense.run import run as sense_run
+from reflex_responder.shadow.policy import Policy, split_suppressed
 from reflex_responder.shadow.policy import load as load_policy
-from reflex_responder.shadow.policy import split_suppressed
 from reflex_responder.sources.aws import RESPONDER_ROLE, AwsSource
 from reflex_responder.sources.base import ResponseStore
 from reflex_responder.sources.http import HttpSource
@@ -377,6 +378,82 @@ def _doctor_one(
     return github_checks(src, github_org)
 
 
+def _load_rules(path: Path) -> Policy:
+    try:
+        return load_policy(path)
+    except ValueError as exc:
+        _fail(str(exc))
+
+
+def _sense_core(
+    paths: list[Path],
+    *,
+    out: Path,
+    window: str,
+    since: str | None,
+    baseline: Path | None,
+    honey: Path | None,
+    leaks: list[Path] | None,
+    rules: Policy | None,
+    policy_name: str | None,
+) -> tuple[SenseRun, list[Alert], list[Alert]]:
+    """Run Sense as ``reflex sense`` does and save its files. Returns the run, the alerts, and
+    alerts built from the signals the policy suppressed."""
+    try:
+        span = parse_since(window)
+    except ValueError as exc:
+        _fail(str(exc))
+    start = _parse_time(since)
+    try:
+        saved = Baseline.load(baseline) if baseline else None
+        decoys = HoneyList.load(honey) if honey else None
+        found = load_leaks(leaks) if leaks else None
+        result = sense_run(paths, window=span, since=start, baseline=saved)
+    except (LogFormatError, InputError, ValueError) as exc:
+        _fail(str(exc))
+    for f in result.files:
+        typer.echo(f"Read {f.path.name}: {f.format}, {len(f.events)} events, {f.skipped} skipped")
+    typer.echo(f"Learning from before {result.since.isoformat()}; examining from then on.")
+    rows = result.summary()
+    if not rows:
+        typer.echo("No credential activity in the window.")
+    for r in rows:
+        new = []
+        if r.new_networks:
+            new.append(f"{len(r.new_networks)} new network(s)")
+        if r.new_agents:
+            new.append(f"{len(r.new_agents)} new user agent(s)")
+        typer.echo(
+            f"  {short(r.credential):<24} {r.principal or '-':<40} "
+            f"{r.in_window:>5} events, {r.learned:>5} learned"
+            + (f"  [{', '.join(new)}]" if new else "")
+        )
+    if result.responder:
+        typer.echo(f"Set aside {len(result.responder)} of Reflex's own calls.")
+    if found is not None:
+        typer.echo(
+            f"Leak reports: {len(found.leaks)} finding(s) Sense can match"
+            + (
+                f", {found.unmatchable} it can't (no log field to match)"
+                if found.unmatchable
+                else ""
+            )
+        )
+    ranges = rules.known_networks() if rules else None
+    signals, quiet = split_suppressed(
+        detect(result, honey=decoys, leaks=found, ranges=ranges), rules
+    )
+    if quiet:
+        typer.echo(f"{len(quiet)} signal(s) suppressed by {policy_name or 'policy'}.")
+    raised = group_alerts(signals)
+    path = result.baseline.save(out)
+    save_signals(signals, out)
+    jsonl, md = save_alerts(raised, out)
+    typer.echo(f"Baseline: {path}")
+    typer.echo(f"Alerts: {md} and {jsonl.name}")
+    return result, raised, group_alerts(quiet)
+
+
 @app.command()
 def sense(
     paths: Annotated[
@@ -424,59 +501,18 @@ def sense(
     """Read exported logs, learn what each credential normally does, and flag what isn't.
 
     Exits 5 when a detector fired."""
-    try:
-        span = parse_since(window)
-    except ValueError as exc:
-        _fail(str(exc))
-    start = _parse_time(since)
-    try:
-        saved = Baseline.load(baseline) if baseline else None
-        decoys = HoneyList.load(honey) if honey else None
-        found = load_leaks(leaks) if leaks else None
-        rules = load_policy(policy) if policy else None
-        result = sense_run(paths, window=span, since=start, baseline=saved)
-    except (LogFormatError, InputError, ValueError) as exc:
-        _fail(str(exc))
-    for f in result.files:
-        typer.echo(f"Read {f.path.name}: {f.format}, {len(f.events)} events, {f.skipped} skipped")
-    typer.echo(f"Learning from before {result.since.isoformat()}; examining from then on.")
-    rows = result.summary()
-    if not rows:
-        typer.echo("No credential activity in the window.")
-    for r in rows:
-        new = []
-        if r.new_networks:
-            new.append(f"{len(r.new_networks)} new network(s)")
-        if r.new_agents:
-            new.append(f"{len(r.new_agents)} new user agent(s)")
-        typer.echo(
-            f"  {short(r.credential):<24} {r.principal or '-':<40} "
-            f"{r.in_window:>5} events, {r.learned:>5} learned"
-            + (f"  [{', '.join(new)}]" if new else "")
-        )
-    if result.responder:
-        typer.echo(f"Set aside {len(result.responder)} of Reflex's own calls.")
-    if found is not None:
-        typer.echo(
-            f"Leak reports: {len(found.leaks)} finding(s) Sense can match"
-            + (
-                f", {found.unmatchable} it can't (no log field to match)"
-                if found.unmatchable
-                else ""
-            )
-        )
-    ranges = rules.known_networks() if rules else None
-    signals, quiet = split_suppressed(
-        detect(result, honey=decoys, leaks=found, ranges=ranges), rules
+    rules = _load_rules(policy) if policy else None
+    _, raised, _ = _sense_core(
+        paths,
+        out=out,
+        window=window,
+        since=since,
+        baseline=baseline,
+        honey=honey,
+        leaks=leaks,
+        rules=rules,
+        policy_name=policy.name if policy else None,
     )
-    if quiet:
-        typer.echo(f"{len(quiet)} signal(s) suppressed by {policy.name if policy else 'policy'}.")
-    raised = group_alerts(signals)
-    path = result.baseline.save(out)
-    save_signals(signals, out)
-    jsonl, md = save_alerts(raised, out)
-    typer.echo(f"Baseline: {path}")
-    typer.echo(f"Alerts: {md} and {jsonl.name}")
     if not raised:
         typer.echo("No alerts.")
         return
@@ -488,6 +524,89 @@ def sense(
             typer.echo(f"    {reason}")
         typer.echo(f"    Next: {a.next}")
     raise typer.Exit(EXIT_SIGNALS)
+
+
+@app.command()
+def shadow(
+    paths: Annotated[
+        list[Path],
+        typer.Argument(
+            help="Exported log files, as for `reflex sense`.", exists=True, dir_okay=False
+        ),
+    ],
+    policy: Annotated[
+        Path | None,
+        typer.Option(
+            help="A Reflex policy file. Leave out to use Reflex's default pack.",
+            exists=True,
+            dir_okay=False,
+        ),
+    ] = None,
+    out: Annotated[
+        Path, typer.Option("--out", help="Where decisions and Sense's files go.")
+    ] = Path("shadow"),
+    window: Annotated[
+        str,
+        typer.Option(help="Examine this much time before the newest event; learn from the rest."),
+    ] = "24h",
+    since: Annotated[
+        str | None, typer.Option(help="Start of the window as an ISO time, instead of --window.")
+    ] = None,
+    baseline: Annotated[
+        Path | None,
+        typer.Option(help="A saved baseline.json to learn from as well.", exists=True),
+    ] = None,
+    honey: Annotated[
+        Path | None,
+        typer.Option(help="honey.yaml: decoy credentials that must never be used.", exists=True),
+    ] = None,
+    leaks: Annotated[
+        list[Path] | None,
+        typer.Option(
+            help="A gitleaks or TruffleHog JSON report. Raw secrets in it stay in memory.",
+            exists=True,
+            dir_okay=False,
+        ),
+    ] = None,
+) -> None:
+    """Run Sense, apply a policy, and write what Reflex WOULD have done. Nothing is done.
+
+    Writes decisions.jsonl and shadow.md next to Sense's files. Exits 0: shadow measures, it
+    doesn't alert."""
+    from reflex_responder.shadow.engine import counts, decide
+    from reflex_responder.shadow.engine import save as save_decisions
+    from reflex_responder.shadow.policy import default_path
+
+    target = policy or default_path()
+    rules = _load_rules(target)
+    result, raised, quiet = _sense_core(
+        paths,
+        out=out,
+        window=window,
+        since=since,
+        baseline=baseline,
+        honey=honey,
+        leaks=leaks,
+        rules=rules,
+        policy_name=target.name,
+    )
+    decisions = decide(raised, rules, result.baseline, suppressed=quiet)
+    jsonl, md = save_decisions(decisions, out, policy_name=target.name)
+    typer.echo(f"Decisions: {md} and {jsonl.name}")
+    typer.echo("Shadow mode: nothing was done.")
+    n = counts(decisions)
+    typer.echo(
+        f"{len(decisions)} decision(s): " + ", ".join(f"{v} {k}" for k, v in n.items() if v)
+        if decisions
+        else "No decisions: no alert matched a policy."
+    )
+    for d in decisions:
+        typer.echo(
+            f"  [{d.outcome}] {d.action} on {short(d.credential)} at "
+            f"{d.fires_at.strftime('%Y-%m-%d %H:%M:%S')} UTC ({d.policy})"
+        )
+        if d.guard:
+            typer.echo(f"      {d.guard}")
 
 
 @app.command()
@@ -569,7 +688,14 @@ def corpus_score(
     total = Score()
     for folder in folders:
         try:
-            total = total.merge(score(folder, learn_days=learn_days, policy=rules))
+            total = total.merge(
+                score(
+                    folder,
+                    learn_days=learn_days,
+                    policy=rules,
+                    policy_name=policy.name if policy else None,
+                )
+            )
         except (FileNotFoundError, KeyError, ValueError) as exc:
             _fail(f"{folder} isn't a corpus folder: {exc}")
     fp = len(total.false_positives)
@@ -584,6 +710,13 @@ def corpus_score(
         f"{sum(a.as_expected for a in main)}/{len(main)}; new variants caught: "
         f"{sum(a.detected for a in variants)}/{len(variants)}."
     )
+    if total.policy is not None:
+        acted = sum(1 for a in main if a.contained_at)
+        typer.echo(
+            f"Shadow ({total.policy}): {len(total.wrong_containments)} wrong containment(s) on "
+            f"benign credentials; {acted}/{len(main)} v0.2-style attacks reach would_act. "
+            "Nothing was done."
+        )
     if out is not None:
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(markdown(total), encoding="utf-8", newline="\n")

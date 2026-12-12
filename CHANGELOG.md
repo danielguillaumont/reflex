@@ -23,6 +23,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   places for the burst and new-network detectors, but never silence decoys, known leaks or
   session theft. `reflex sense` and `reflex corpus score` take `--policy`. A default pack ships
   with Reflex.
+- v0.3 H3: `reflex shadow` runs Sense, applies a policy and writes `decisions.jsonl` and
+  `shadow.md` (`docs/shadow.md`). Nothing is done. Each decision records the action, the log
+  time it would fire and land after the ratify window, and the guard that stopped it. Guards
+  apply in order: suppressions, then the never-list, then caps; tier 2 actions always end as
+  "would ask". Each decision also records the blast radius learned from the baseline (days used,
+  services, last benign use, machine or person). `reflex corpus score --policy` adds wrong
+  containments and time to contain. The baseline now records the days each credential was
+  used.
 
 ## [0.2.0] - 2026-12-12
 

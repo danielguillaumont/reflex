@@ -1,7 +1,7 @@
 # Reflex policies
 
 A policy file says which alerts would lead to which containment action, and what guards the
-action. **In v0.3 nothing is carried out.** `reflex shadow` (H3) only records what Reflex would
+action. **In v0.3 nothing is carried out.** [`reflex shadow`](shadow.md) only records what Reflex would
 have done. Run `reflex policy check FILE` to validate a file; with no file, it checks the default
 pack shipped in `src/reflex_responder/shadow/default.yaml`.
 
@@ -49,7 +49,7 @@ Accepted.
 - **`suppress`**: silences one detector for a principal (glob) or a credential until a date, with
   a reason. `reflex sense --policy` and `reflex corpus score --policy` report how many signals
   were suppressed.
-- **`never`**, **`caps`** and **`ratify_window`** guard decisions in `reflex shadow` (H3), and
+- **`never`**, **`caps`** and **`ratify_window`** guard decisions in [`reflex shadow`](shadow.md), and
   later the real actions in v0.4.
 
 ## Actions
