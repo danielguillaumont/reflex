@@ -2,9 +2,8 @@
 
 > **Contain in seconds. Explain in minutes. Heal for good.**
 > Reflex is an open-source responder for stolen and leaked cloud credentials. This plan covers
-> **v0.1 Explain** in full detail. Later versions are outlined in section 12.
-
-Concept and market research: https://claude.ai/artifact/FfrgZZfPrmuHejpj4vyjmX
+> **v0.1 Explain** in full detail and **v0.2 Sense** in section 17. Later versions are outlined in
+> section 0.
 
 Planning baseline: 11 December 2026. This is a build specification, not evidence that any
 feature exists. Every cloud API, field name, permission and retention period marked
@@ -594,5 +593,85 @@ case-zero receives the case; adjudicator's ledger pattern is reused.
   https://learn.microsoft.com/en-us/entra/identity/monitoring-health/concept-service-principal-sign-ins
 - Microsoft: service principal sign-in table reference (credential key ID):
   https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-service-principal-table
-- Concept page with market research and the full v0.1 to v1.0 vision:
-  https://claude.ai/artifact/FfrgZZfPrmuHejpj4vyjmX
+
+---
+
+## 17. v0.2 Sense
+
+**One line:** Explain answers "what did this leaked key do?" once someone says it leaked. Sense
+notices on its own: it reads the same logs and raises **one clear alert, with its reasons**, when
+a credential starts acting like a stolen one.
+
+### 17.1 Goals
+
+1. **Read logs people already have.** `reflex sense <files…>` reads exported log files:
+   CloudTrail (`{"Records": […]}` as delivered to S3, `.json` or `.json.gz`, and the output of
+   `aws cloudtrail lookup-events`), the GitHub audit log (JSON export or JSONL stream), Entra
+   service principal sign-ins (Graph JSON), and Reflex's own `timeline.jsonl`. **(verify)** each
+   format's fields against vendor docs before coding.
+2. **Learn what normal looks like** per credential from the earlier part of the input (or a
+   saved baseline): networks, user agents, services, regions, call rate.
+3. **Detect** with five small, explainable detectors (17.3). Each returns signals that cite the
+   exact events behind them.
+4. **Alert once.** Signals for the same credential within an hour merge into one alert with a
+   severity, plain-language reasons, the evidence, and the `reflex explain` command to run next.
+5. **Proof.** Every attack fixture raises exactly the expected alert; a benign corpus raises
+   none. Measured, with denominators, in `docs/results-v0.2.md`.
+
+### 17.2 Non-goals for v0.2
+
+- **Still read-only, and no cloud calls at all.** Sense reads files only. A live, read-only poll
+  through the existing Source layer is v0.2.x.
+- No containment (v0.4), no streaming infrastructure (EventBridge, Kafka), no machine learning.
+- No Entra *user* session detections (AiTM, device-code phishing): that's jackal's job, and its
+  alerts can feed Reflex later.
+- No web UI.
+
+### 17.3 Detectors
+
+| ID | Detector | Fires when | Severity |
+|---|---|---|---|
+| `RFX-S-001` | **Honey touch** | Any event by a credential listed in `honey.yaml` (AWS key IDs, GitHub `hashed_token`s, Entra app IDs). Decoys have no legitimate use. | critical |
+| `RFX-S-002` | **Known leak used** | A credential in a secret-scanner report (gitleaks or TruffleHog JSON) is used after the finding's time. AWS key IDs are read directly; GitHub tokens are hashed in memory to `hashed_token`. Raw secrets never leave memory. | critical |
+| `RFX-S-003` | **Machine-speed burst from a new place** | At least 5 calls, each at most 5 s after the last, from one network, where the network or user agent was never seen for this credential. Reasons give calls per second, services touched and denied calls. | high |
+| `RFX-S-004` | **Session used from elsewhere** | An AWS temporary key (`ASIA…`) is used from a network other than the one its issuing `AssumeRole`/`GetSessionToken` call came from. | high |
+| `RFX-S-005` | **AI model spend** | A credential with no Bedrock history calls model-invocation APIs, or runs the model-access reconnaissance sequence seen in LLMjacking. **(verify)** event names. | high |
+
+Detectors are pure functions: events, baseline and config in; signals out. Each lives in its own
+module with its own tests and a page in `docs/detectors.md`.
+
+### 17.4 Shapes
+
+- `Event` gains an optional `principal` (ARN, app ID or GitHub login).
+- `Signal`: detector ID, credential, time, severity, reason (one sentence), evidence refs.
+- `Alert`: ID, credential and principal, first and last signal time, severity (the highest),
+  reasons, evidence, signals, and `next`: the exact `reflex explain …` command with
+  `--leaked-at` set to the first signal.
+- Output folder: `alerts.jsonl`, `alerts.md`, `baseline.json`. Exit code **5** when alerts were
+  raised, so scripts and schedulers can react.
+
+### 17.5 Milestones
+
+| # | Milestone | Build | Done when |
+|---|---|---|---|
+| **S1** | Intake and baseline | Parsers for the four formats, `principal` on `Event`, baseline builder, `reflex sense` printing events per credential; the three v0.1 bursts written out as log files | Each burst's log files parse into the same events Explain sees |
+| **S2** | First detectors | `RFX-S-001` honey, `RFX-S-002` known leak (scanner report intake), `RFX-S-003` burst; honey and leak fixtures | Each fixture raises its signal; scanner secrets appear in no output (test) |
+| **S3** | Session and AI spend | `RFX-S-004`, `RFX-S-005`; session-theft and LLMjacking fixtures; event names checked against docs | Each fixture raises its signal |
+| **S4** | Alerts and gate | Grouping into alerts, `alerts.md`, exit code 5, `explain` handoff, a benign corpus fixture (CI bots, people in several regions, a known deploy burst, nightly jobs), the v0.2 gate, `docs/detectors.md`, `docs/results-v0.2.md`, release notes draft | v0.2 gate passes in CI |
+
+### 17.6 v0.2 release gate (synthetic fixtures)
+
+| Gate | Target |
+|---|---|
+| **Detection** | Every attack fixture raises exactly one alert, for the right credential, with the expected detector IDs |
+| **False alerts** | 0 alerts on the benign corpus (v0.3 measures this on a larger corpus) |
+| **Time to detect** (log time) | Honey and leak: the first event. Burst: by its 5th call. Session and AI spend: the first offending call |
+| **Secret hygiene** | No scanner-report secret in any output, log or exception |
+| **No cloud calls** | `reflex sense` makes none (enforced in tests) |
+
+### 17.7 How to talk about v0.2
+
+"Explain tells you what a leaked key did. Sense notices it in the first place: it learns what
+each credential normally does from your existing logs, and raises one alert with plain reasons
+when it sees a decoy touched, a known-leaked key used, a machine-speed burst from somewhere new,
+a session used from elsewhere, or AI models running on your bill."

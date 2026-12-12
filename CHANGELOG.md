@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- v0.2 Sense plan (BUILD_PLAN section 17): file intake, five detectors, alerts, release gate.
+
 ### Fixed
 
 - Every API detail was checked against current AWS, Microsoft and GitHub docs
