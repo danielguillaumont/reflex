@@ -322,7 +322,9 @@ def test_cli_plan_needs_the_entra_key_id(tmp_path: Path) -> None:
         "--app-id", entra_burst.APP_ID, "--out", str(tmp_path),
     ], input=entra_burst.SECRET)  # fmt: skip
     assert result.exit_code == 2
-    assert "--key-id" in result.output
+    # CI renders the error in a coloured, wrapped box: compare the words alone.
+    words = re.sub(r"[^\w-]+", "", re.sub(r"\x1b\[[0-9;]*m", "", result.output))
+    assert "Entrasecretsneed--key-id" in words
 
 
 def test_principal_of() -> None:
