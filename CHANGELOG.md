@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- v0.4 React plan (BUILD_PLAN section 19): Tier 1 containment carried out behind a write
+  allowlist, scope, never-list, caps, a kill switch and a ratify queue, with undo for every
+  action. Built and tested offline against stubbed APIs until a lab exists.
+
 ## [0.3.0] - 2026-12-12
 
 ### Added
