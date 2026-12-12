@@ -1,0 +1,22 @@
+[
+  {
+    "Author": "Fake Dev",
+    "Commit": "000000000000000000000000000000000000000a",
+    "Date": "2026-12-11T10:02:00Z",
+    "Description": "Identified a pattern that may indicate AWS credentials.",
+    "Email": "fake@example.invalid",
+    "EndColumn": 38,
+    "EndLine": 3,
+    "Entropy": 3.5,
+    "File": "deploy/.env",
+    "Fingerprint": "000000000000000000000000000000000000000a:deploy/.env:aws-access-token:3",
+    "Match": "AWS_ACCESS_KEY_ID=AKIA000000001EXAMPLE",
+    "Message": "synthetic commit",
+    "RuleID": "aws-access-token",
+    "Secret": "AKIA000000001EXAMPLE",
+    "StartColumn": 19,
+    "StartLine": 3,
+    "SymlinkFile": "",
+    "Tags": []
+  }
+]

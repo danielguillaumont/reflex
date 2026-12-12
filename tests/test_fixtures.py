@@ -21,7 +21,7 @@ DRIFT = {**FIXTURES, "sense": sense_logs.write}
 def test_committed_fixture_matches_builder(name: str, tmp_path: Path) -> None:
     fresh = DRIFT[name](tmp_path / name)
     committed = ROOT / "fixtures" / name
-    for f in sorted(p.name for p in fresh.iterdir()):
+    for f in sorted(p.relative_to(fresh).as_posix() for p in fresh.rglob("*") if p.is_file()):
         assert (committed / f).read_text(encoding="utf-8") == (fresh / f).read_text(
             encoding="utf-8"
         ), f"fixtures/{name}/{f} drifted; run scripts/make_fixtures.py"
