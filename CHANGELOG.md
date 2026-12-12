@@ -33,6 +33,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - Corpus generator version 2 adds consumer labels. The log streams are byte-identical.
   - On held-out seeds 111 to 120, 579 of 579 consumers are found, with no extras
     ([docs/results-v0.5.md](docs/results-v0.5.md)).
+- v0.5 L3 short-lived migration: one recommendation per consumer in the playbook
+  ([docs/heal.md](docs/heal.md)).
+  - GitHub Actions using an AWS key gets an OIDC provider and role trust policy; using an Entra
+    secret, a federated identity credential.
+  - A server using an AWS key gets IAM Roles Anywhere (trust anchor, role, profile,
+    `aws_signing_helper`).
+  - Everything else gets "rotate on a schedule", with the reason.
+  - Every JSON document parses and uses only the documented keys (tests).
+  - A consumer seen from addresses used one after another is marked as a host that moved.
 
 ### Fixed
 

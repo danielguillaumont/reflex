@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from reflex_responder.heal.consumers import Consumer, group_key, is_reflex
 from reflex_responder.heal.inventory import InventoryResult
+from reflex_responder.heal.migrate import Migration, Recommendation, recommend
 from reflex_responder.heal.prove import DEAD_INVENTORY, Inventory, ProveDead, Retest, Verdict
 from reflex_responder.intake import CredentialKind, CredentialRef
 from reflex_responder.ledger import Ledger, canonical
@@ -58,6 +59,9 @@ class HealPlan(BaseModel):
     baseline_until: datetime | None = None
     consumers: list[Consumer] = Field(default_factory=list)
     steps: list[Step] = Field(default_factory=list)
+    migrations: list[Recommendation] = Field(
+        default_factory=list, description="Per consumer: the path off a long-lived secret (L3)"
+    )
 
     @property
     def open_steps(self) -> list[Step]:
@@ -133,7 +137,7 @@ def build(
             Step(
                 id="create",
                 title="Create the replacement secret",
-                # TODO(verify): `az ad app credential reset --append --display-name` flags.
+                # --append keeps the old secret: without it, az clears every credential.
                 command=f'az ad app credential reset --id {app} --append --display-name "rotated"',
                 check="The app lists another live secret, created after rotation started",
             )
@@ -142,9 +146,9 @@ def build(
         delete_check = "The old keyId is gone from the app's passwordCredentials"
         verify += f" --entra-tenant <tenant-id> --app-id {app} --key-id {credential_id}"
     else:
-        # TODO(verify): the GitHub settings pages for new classic and fine-grained tokens.
+        # GitHub documents the fine-grained page's URL; for classic tokens only the menu path.
         page = (
-            "https://github.com/settings/tokens/new"
+            "Settings > Developer settings > Personal access tokens > Tokens (classic)"
             if kind is CredentialKind.GITHUB_CLASSIC_PAT
             else "https://github.com/settings/personal-access-tokens/new"
         )
@@ -206,6 +210,9 @@ def build(
         baseline_until=baseline_until,
         consumers=consumers,
         steps=steps,
+        migrations=[
+            recommend(kind.value, c, principal=principal, app_id=app_id) for c in consumers
+        ],
     )
 
 
@@ -415,4 +422,37 @@ def render(plan: HealPlan) -> str:
         if s.evidence:
             out.append(f"   - Evidence: {s.evidence}")
         out.append("")
+    out += render_migrations(plan)
     return "\n".join(out)
+
+
+def render_migrations(plan: HealPlan) -> list[str]:
+    if not plan.migrations:
+        return []
+    names = {c.id: c.key for c in plan.consumers}
+    out = [
+        "## Off long-lived secrets",
+        "",
+        "For each consumer, the replacement that removes the long-lived secret. Do it instead of",
+        "the deploy step where it fits. Reflex creates none of it.",
+        "",
+    ]
+    for m in plan.migrations:
+        out += [
+            f"### {names.get(m.consumer, m.consumer)}: {m.migration.value}",
+            "",
+            m.why + ".",
+            "",
+        ]
+        for name, text in m.documents.items():
+            out += [f"`{name}`:", "", "```json", text.rstrip("\n"), "```", ""]
+        if m.commands:
+            out += ["```", *m.commands, "```", ""]
+        out += [f"- {note}" for note in m.notes]
+        out.append("")
+    if any(m.migration is Migration.ROTATE for m in plan.migrations):
+        out += [
+            "Rotating on a schedule is a recommendation for that consumer, never a default.",
+            "",
+        ]
+    return out
