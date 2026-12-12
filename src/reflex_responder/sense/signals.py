@@ -26,6 +26,9 @@ class Signal(BaseModel):
     reason: str = Field(description="One plain sentence a responder can act on")
     evidence: list[str] = Field(default_factory=list, description="raw_ref of each event")
     first_event: datetime
+    exposed_at: datetime | None = Field(
+        None, description="When the credential is known to have been exposed, if earlier"
+    )
     networks: list[str] = Field(default_factory=list)
 
 

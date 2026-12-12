@@ -1,0 +1,73 @@
+# Sense detectors
+
+`reflex sense` reads exported logs and makes no cloud calls. It learns what each credential
+normally does from the events before the window, which defaults to the last 24 hours before the
+newest event, or `--since`. It then runs these detectors over the window. Each detector is a
+pure function in `src/reflex_responder/sense/detectors.py`.
+
+| ID | Name | Fires when | Severity | Fires at |
+|---|---|---|---|---|
+| `RFX-S-001` | Decoy credential used | Any call by a credential in `--honey honey.yaml` | critical | the first call |
+| `RFX-S-002` | Leaked credential used | A credential in a `--leaks` report (gitleaks JSON or TruffleHog JSON lines) is used at or after the finding's commit time. Any use counts when the report has no date. | critical | the first use after the leak |
+| `RFX-S-003` | Machine-speed burst from a new place | At least 5 calls, each at most 5 s after the last, from one network, where the network or the user agent was never seen for this credential. A session's issuing network and its parent key's networks count as seen. | high | the 5th call |
+| `RFX-S-004` | Session used from elsewhere | An AWS temporary key (`ASIA…`) is used from an IP other than the one its issuing STS call came from | high | the first call from elsewhere |
+| `RFX-S-005` | AI model use by a credential that never used it | A credential with no Bedrock history invokes a model, turns model access on or prompt logging off, or makes 2 distinct look-around calls | high; critical if prompt logging is turned off | the first Bedrock call |
+| `RFX-S-006` | App signed in from a new network | An Entra app secret with at least 3 earlier sign-ins signs in from a network it never used | medium | the first sign-in from it |
+
+## Alerts
+
+Signals for the same credential become one alert when each is within an hour of the one before.
+An alert carries:
+
+- the highest severity of its signals;
+- every reason, as one sentence each;
+- the networks involved;
+- up to 50 evidence record IDs;
+- `next`, the `reflex explain` command to run. Its `--leaked-at` is the scanner's commit time
+  when known, and otherwise the first event behind the alert. Placeholders in `<>` stand for
+  things the logs don't say.
+
+Output goes to `--out` (default `sense/`):
+
+- `alerts.md` and `alerts.jsonl`
+- `signals.jsonl`
+- `baseline.json`, which can be passed back with `--baseline` next time
+
+The exit code is **5** when any alert was raised.
+
+## Inputs
+
+- **Logs:** CloudTrail (S3 delivery `{"Records": [...]}`, plain or `.json.gz`), `aws cloudtrail
+  lookup-events` output, Entra sign-ins in Graph's `{"value": [...]}` shape, GitHub audit-log
+  exports (a JSON array or JSON lines), and a Reflex `timeline.jsonl`. Duplicate deliveries are
+  dropped by record ID. Reflex's own calls are set aside and never learned.
+- **`honey.yaml`:**
+
+  ```yaml
+  aws_key_ids: [AKIA...]
+  github_hashed_tokens: [base64 SHA-256 of the token]
+  entra_app_ids: [00000000-...]
+  ```
+
+- **Leak reports:** a raw secret in a report stays in memory. Sense keeps the AWS key ID, or the
+  GitHub token's `hashed_token`, the same value the audit log records. Entra secrets can't be
+  tied to a sign-in, so they are counted as unmatchable.
+
+## What each detector can't see
+
+- **Burst and session theft** need IPs. CloudTrail writes a service name such as
+  `cloudformation.amazonaws.com` when an AWS service made the call, and those calls aren't
+  compared. GitHub's `actor_ip` is only present when IP disclosure is on for the org.
+- **Session theft** needs the issuing STS call in the same logs. A session whose issuing call
+  isn't there is only judged by the burst rule.
+- **AI spend:** these are data events, which a trail records only with a data-event selector.
+  Without one, their absence means Unknown, not "no use":
+  - Bedrock `StartAsyncInvoke` and bidirectional streams;
+  - every `bedrock-mantle` inference call (`CreateInference`).
+
+  Most models now turn on at first use, so the access-enablement events may never appear.
+- **New network for apps** needs 3 earlier sign-ins. A freshly rotated secret has no history
+  and isn't judged.
+- People's own sign-ins (Entra user sign-ins) are out of scope for v0.2.
+
+Event names and formats were checked on 2026-12-11; see [verification.md](verification.md).

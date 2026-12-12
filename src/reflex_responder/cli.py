@@ -6,7 +6,7 @@ Exit codes:
     2  usage error (from Click)
     3  refused: a secret was passed on the command line
     4  not built yet: the command arrives in a later milestone
-    5  sense raised signals: something needs a look
+    5  sense raised alerts: something needs a look
 """
 
 import sys
@@ -58,6 +58,8 @@ from reflex_responder.models import Case
 from reflex_responder.providers.base import Provider
 from reflex_responder.report import verdict, write_case
 from reflex_responder.sanitize import UnsafeFixture, sanitize_folder
+from reflex_responder.sense.alerts import group as group_alerts
+from reflex_responder.sense.alerts import save as save_alerts
 from reflex_responder.sense.baseline import Baseline
 from reflex_responder.sense.inputs import HoneyList, InputError, load_leaks
 from reflex_responder.sense.logs import LogFormatError
@@ -453,16 +455,22 @@ def sense(
             )
         )
     signals = detect(result, honey=decoys, leaks=found)
+    raised = group_alerts(signals)
     path = result.baseline.save(out)
+    save_signals(signals, out)
+    jsonl, md = save_alerts(raised, out)
     typer.echo(f"Baseline: {path}")
-    typer.echo(f"Signals: {save_signals(signals, out)}")
-    if not signals:
-        typer.echo("No signals.")
+    typer.echo(f"Alerts: {md} and {jsonl.name}")
+    if not raised:
+        typer.echo("No alerts.")
         return
     typer.echo("")
-    for s in signals:
-        typer.echo(f"[{s.severity}] {s.detector} {s.title}: {short(s.credential)}")
-        typer.echo(f"    {s.reason}")
+    for a in raised:
+        who = f" ({a.principal})" if a.principal else ""
+        typer.echo(f"[{a.severity}] {a.id} {short(a.credential)}{who}: {', '.join(a.detectors)}")
+        for reason in a.reasons:
+            typer.echo(f"    {reason}")
+        typer.echo(f"    Next: {a.next}")
     raise typer.Exit(EXIT_SIGNALS)
 
 
