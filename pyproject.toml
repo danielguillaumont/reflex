@@ -1,6 +1,6 @@
 [project]
 name = "reflex-responder"
-version = "0.1.0"
+version = "0.2.0"
 description = "Contain in seconds, explain in minutes: an open-source responder for leaked and stolen cloud credentials."
 readme = "README.md"
 license = "MIT"
