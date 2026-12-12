@@ -1,0 +1,64 @@
+# Containment actions a Reflex policy can name (BUILD_PLAN 18.4).
+#
+# v0.3 only records what it WOULD do: nothing here is ever called before v0.4, and no code
+# path that could make these calls exists yet. Every call below is unverified: v0.4 must check
+# each one against current vendor docs, add it to safety.py's allowlist and to
+# docs/permissions.md, and flip `verified` to true.
+#
+# tier 1: reversible; v0.4 may do it on its own, inside the ratify window and caps.
+# tier 2: irreversible; v0.4 only asks a human.
+actions:
+  - id: aws.deactivate_access_key
+    provider: aws
+    tier: 1
+    call: "iam:UpdateAccessKey with Status=Inactive"
+    undo: "iam:UpdateAccessKey with Status=Active"
+    permission: iam:UpdateAccessKey
+    breaks: "Everything that uses this access key, until it is reactivated."
+    applies_to: [access-key]
+    verified: false
+  - id: aws.deny_all_inline
+    provider: aws
+    tier: 1
+    call: "iam:PutUserPolicy with a policy that denies every action"
+    undo: "iam:DeleteUserPolicy for that policy"
+    permission: iam:PutUserPolicy
+    breaks: "Every credential of the IAM user, including console sign-in."
+    applies_to: [access-key]
+    verified: false
+  - id: aws.revoke_role_sessions
+    provider: aws
+    tier: 1
+    call: "iam:PutRolePolicy denying tokens issued before now (aws:TokenIssueTime)"
+    undo: "iam:DeleteRolePolicy for that policy"
+    permission: iam:PutRolePolicy
+    breaks: "Every live session of the role; new sessions still work."
+    applies_to: [session]
+    verified: false
+  - id: entra.disable_service_principal
+    provider: entra
+    tier: 1
+    call: "Graph PATCH /servicePrincipals/{id} with accountEnabled: false"
+    undo: "Graph PATCH /servicePrincipals/{id} with accountEnabled: true"
+    permission: Application.ReadWrite.All
+    breaks: "Every sign-in of the app in this tenant, whichever secret or certificate it uses."
+    applies_to: [app-secret]
+    verified: false
+  - id: entra.remove_client_secret
+    provider: entra
+    tier: 2
+    call: "Graph POST /applications/{id}/removePassword with the secret's keyId"
+    undo: "None: issue a new secret and deploy it."
+    permission: Application.ReadWrite.All
+    breaks: "Everything that uses this secret, for good."
+    applies_to: [app-secret]
+    verified: false
+  - id: github.revoke_token
+    provider: github
+    tier: 2
+    call: "Fine-grained token: the org grant revoke. Classic token: POST /credentials/revoke."
+    undo: "None: the owner creates a new token."
+    permission: "Org owner (grant revoke); none for /credentials/revoke"
+    breaks: "Everything that uses this token, for good."
+    applies_to: [token]
+    verified: false

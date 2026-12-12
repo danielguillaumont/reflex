@@ -15,6 +15,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   reports false alerts per 100 benign credential-days, recall and time to detect. The
   before-tuning table on held-out seeds is in `docs/results-v0.3.md`: 60/60 v0.2-style attacks
   caught, 4.43 false alerts per 100 credential-days (mostly CI keys on hosted runners).
+- v0.3 H2: Reflex policy files (`docs/policies.md`), shadow mode only. `reflex policy check`
+  explains every problem by line and key. Policies map detectors to actions from a new action
+  catalog (`catalogs/actions.yaml`): tier 1 is reversible, tier 2 asks a human, and no call is
+  made before v0.4. Guards: a never-list, caps, a ratify window, and suppressions that must
+  expire and give a reason. A policy's `networks` (CIDR, scoped to principals) count as known
+  places for the burst and new-network detectors, but never silence decoys, known leaks or
+  session theft. `reflex sense` and `reflex corpus score` take `--policy`. A default pack ships
+  with Reflex.
 
 ## [0.2.0] - 2026-12-12
 

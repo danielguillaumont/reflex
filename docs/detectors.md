@@ -35,6 +35,16 @@ Output goes to `--out` (default `sense/`):
 
 The exit code is **5** when any alert was raised.
 
+## Known networks and suppressions
+
+`reflex sense --policy reflex.yaml` reads two parts of a [policy file](policies.md):
+- **`networks`**: listed address ranges count as known places for `RFX-S-003` and `RFX-S-006`,
+  for the principals they name. A burst from a known range still fires if its user agent is
+  new.
+- **`suppress`**: silences one detector for a principal or credential until a date.
+
+Neither ever silences `RFX-S-001`, `RFX-S-002` or `RFX-S-004`.
+
 ## Inputs
 
 - **Logs:** CloudTrail (S3 delivery `{"Records": [...]}`, plain or `.json.gz`), `aws cloudtrail

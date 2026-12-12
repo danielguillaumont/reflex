@@ -1,0 +1,37 @@
+# Reflex's default policy pack (BUILD_PLAN 18.3). Copy it, then add your own networks, never-list
+# and suppressions. v0.3 runs it in shadow mode only: it records what Reflex would have done.
+version: 1
+mode: shadow
+ratify_window: 15m
+caps: {per_hour: 3, per_day: 10}
+never:
+  principals: []
+  credentials: []
+networks: []
+policies:
+  # Decoys and leaked keys have no business being used: switch the key off.
+  - name: aws-decoy-or-leaked-key
+    when: {detectors: [RFX-S-001, RFX-S-002], provider: aws}
+    do: aws.deactivate_access_key
+  - name: aws-machine-speed-key
+    when: {detectors: [RFX-S-003], provider: aws, min_severity: high}
+    do: aws.deactivate_access_key
+  - name: aws-llmjacking
+    when: {detectors: [RFX-S-005]}
+    do: aws.deactivate_access_key
+  # Sessions can't be switched off one by one: cut every session of the role issued so far.
+  - name: aws-stolen-or-bursting-session
+    when: {detectors: [RFX-S-003, RFX-S-004], provider: aws}
+    do: aws.revoke_role_sessions
+  - name: entra-decoy-app
+    when: {detectors: [RFX-S-001], provider: entra}
+    do: entra.disable_service_principal
+  # A new network for an app is only a medium signal: ask a human.
+  - name: entra-app-from-new-network
+    when: {detectors: [RFX-S-006]}
+    do: entra.remove_client_secret
+  # GitHub has no reversible action, so every GitHub policy asks a human.
+  - name: github-decoy-or-leaked-token
+    when: {detectors: [RFX-S-001, RFX-S-002, RFX-S-003], provider: github}
+    do: github.revoke_token
+suppress: []

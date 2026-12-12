@@ -27,6 +27,7 @@ from reflex_responder.sense.baseline import build
 from reflex_responder.sense.inputs import HoneyList, load_leaks
 from reflex_responder.sense.logs import load_all
 from reflex_responder.sense.run import SenseRun, dedupe, detect
+from reflex_responder.shadow.policy import Policy, split_suppressed
 from reflex_responder.timeline import is_responder
 
 LEARN_DAYS = 7
@@ -74,6 +75,7 @@ class Score:
     false_positives: list[FalsePositive] = field(default_factory=list)
     attacks: list[AttackResult] = field(default_factory=list)
     set_aside: int = 0
+    suppressed: int = 0
 
     @property
     def benign_days(self) -> int:
@@ -87,6 +89,7 @@ class Score:
             false_positives=self.false_positives + other.false_positives,
             attacks=self.attacks + other.attacks,
             set_aside=self.set_aside + other.set_aside,
+            suppressed=self.suppressed + other.suppressed,
         )
 
 
@@ -106,7 +109,7 @@ def _matches(alert: Alert, label: Label) -> bool:
     )
 
 
-def score(folder: Path, *, learn_days: int = LEARN_DAYS) -> Score:
+def score(folder: Path, *, learn_days: int = LEARN_DAYS, policy: Policy | None = None) -> Score:
     meta = json.loads((folder / META_FILE).read_text(encoding="utf-8"))
     seed = int(meta["seed"])
     start = datetime.fromisoformat(meta["start"])
@@ -145,7 +148,12 @@ def score(folder: Path, *, learn_days: int = LEARN_DAYS) -> Score:
             responder=[],
             issued=issued,
         )
-        for alert in group(detect(run, honey=honey, leaks=leaks)):
+        ranges = policy.known_networks() if policy else None
+        signals, quiet = split_suppressed(
+            detect(run, honey=honey, leaks=leaks, ranges=ranges), policy
+        )
+        out.suppressed += len(quiet)
+        for alert in group(signals):
             hit = [lb for lb in labels if _matches(alert, lb)]
             if hit:
                 found[hit[0].id].append(alert)
@@ -230,7 +238,8 @@ def markdown(s: Score, *, title: str = "Corpus score") -> str:
     lines += [
         "",
         "An alert with two detectors counts once in **All** and once in each detector's row. "
-        f"{s.set_aside} alert(s) on compromised credentials after their attack were set aside.",
+        f"{s.set_aside} alert(s) on compromised credentials after their attack were set aside. "
+        f"{s.suppressed} signal(s) were suppressed by policy.",
         "",
         "### By credential type",
         "",

@@ -12,6 +12,7 @@ from reflex_responder.sense import detectors
 from reflex_responder.sense.baseline import Baseline, build
 from reflex_responder.sense.inputs import HoneyList, LeakReport
 from reflex_responder.sense.logs import Issuance, LogFile, load_all
+from reflex_responder.sense.networks import KnownNetworks
 from reflex_responder.sense.signals import Signal
 from reflex_responder.timeline import is_responder
 
@@ -99,13 +100,18 @@ SIGNALS_FILE = "signals.jsonl"
 
 
 def detect(
-    result: SenseRun, *, honey: HoneyList | None = None, leaks: LeakReport | None = None
+    result: SenseRun,
+    *,
+    honey: HoneyList | None = None,
+    leaks: LeakReport | None = None,
+    ranges: KnownNetworks | None = None,
 ) -> list[Signal]:
-    """Run every detector over the window. Signals come back in log-time order."""
-    signals = detectors.new_place_burst(result.window, result.baseline, result.issued)
+    """Run every detector over the window. Signals come back in log-time order. ``ranges``
+    (a policy's known networks) count as known places for the burst and new-network rules."""
+    signals = detectors.new_place_burst(result.window, result.baseline, result.issued, ranges)
     signals += detectors.session_elsewhere(result.window, result.issued)
     signals += detectors.ai_spend(result.window, result.baseline)
-    signals += detectors.workload_new_network(result.window, result.baseline)
+    signals += detectors.workload_new_network(result.window, result.baseline, ranges)
     if honey is not None:
         signals += detectors.honey_touch(result.window, honey)
     if leaks is not None:

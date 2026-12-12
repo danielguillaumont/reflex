@@ -65,6 +65,8 @@ from reflex_responder.sense.inputs import HoneyList, InputError, load_leaks
 from reflex_responder.sense.logs import LogFormatError
 from reflex_responder.sense.run import detect, save_signals, short
 from reflex_responder.sense.run import run as sense_run
+from reflex_responder.shadow.policy import load as load_policy
+from reflex_responder.shadow.policy import split_suppressed
 from reflex_responder.sources.aws import RESPONDER_ROLE, AwsSource
 from reflex_responder.sources.base import ResponseStore
 from reflex_responder.sources.http import HttpSource
@@ -410,6 +412,14 @@ def sense(
             dir_okay=False,
         ),
     ] = None,
+    policy: Annotated[
+        Path | None,
+        typer.Option(
+            help="A Reflex policy file: its networks count as known, its suppressions apply.",
+            exists=True,
+            dir_okay=False,
+        ),
+    ] = None,
 ) -> None:
     """Read exported logs, learn what each credential normally does, and flag what isn't.
 
@@ -423,6 +433,7 @@ def sense(
         saved = Baseline.load(baseline) if baseline else None
         decoys = HoneyList.load(honey) if honey else None
         found = load_leaks(leaks) if leaks else None
+        rules = load_policy(policy) if policy else None
         result = sense_run(paths, window=span, since=start, baseline=saved)
     except (LogFormatError, InputError, ValueError) as exc:
         _fail(str(exc))
@@ -454,7 +465,12 @@ def sense(
                 else ""
             )
         )
-    signals = detect(result, honey=decoys, leaks=found)
+    ranges = rules.known_networks() if rules else None
+    signals, quiet = split_suppressed(
+        detect(result, honey=decoys, leaks=found, ranges=ranges), rules
+    )
+    if quiet:
+        typer.echo(f"{len(quiet)} signal(s) suppressed by {policy.name if policy else 'policy'}.")
     raised = group_alerts(signals)
     path = result.baseline.save(out)
     save_signals(signals, out)
@@ -534,14 +550,26 @@ def corpus_score(
         Path | None, typer.Option(help="Write the full table and every false positive here.")
     ] = None,
     learn_days: Annotated[int, typer.Option(help="Days learned before the first scored day.")] = 7,
+    policy: Annotated[
+        Path | None,
+        typer.Option(
+            help="Score with this policy's networks and suppressions.",
+            exists=True,
+            dir_okay=False,
+        ),
+    ] = None,
 ) -> None:
     """Replay each corpus one day at a time and count right and wrong alerts."""
     from reflex_responder.corpus.score import Score, markdown, rate, score
 
+    try:
+        rules = load_policy(policy) if policy else None
+    except ValueError as exc:
+        _fail(str(exc))
     total = Score()
     for folder in folders:
         try:
-            total = total.merge(score(folder, learn_days=learn_days))
+            total = total.merge(score(folder, learn_days=learn_days, policy=rules))
         except (FileNotFoundError, KeyError, ValueError) as exc:
             _fail(f"{folder} isn't a corpus folder: {exc}")
     fp = len(total.false_positives)
@@ -560,3 +588,41 @@ def corpus_score(
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(markdown(total), encoding="utf-8", newline="\n")
         typer.echo(f"Table: {out}")
+
+
+policy_app = typer.Typer(help="Reflex policy files (v0.3: shadow mode only).", no_args_is_help=True)
+app.add_typer(policy_app, name="policy")
+
+
+@policy_app.command("check")
+def policy_check(
+    path: Annotated[
+        Path | None,
+        typer.Argument(
+            help="The policy file. Leave out to check Reflex's default pack.",
+            exists=True,
+            dir_okay=False,
+        ),
+    ] = None,
+) -> None:
+    """Validate a policy file and explain every problem by line and key."""
+    from reflex_responder.shadow.policy import default_path
+
+    target = path or default_path()
+    try:
+        p = load_policy(target)
+    except ValueError as exc:
+        _fail(str(exc))
+    cidrs = sum(len(n.cidrs) for n in p.networks)
+    window = int(p.ratify_window.total_seconds() // 60)
+    never = len(p.never.principals) + len(p.never.credentials)
+    typer.echo(
+        f"OK: {target.name}: {len(p.policies)} policies, {len(p.networks)} known network(s) "
+        f"({cidrs} CIDR), {never} never-list entries, {len(p.suppress)} suppression(s)."
+    )
+    typer.echo(
+        f"Mode {p.mode}; ratify window {window} min; caps {p.caps.per_hour} per hour, "
+        f"{p.caps.per_day} per day."
+    )
+    for s in p.suppress:
+        typer.echo(f"  Suppression of {s.detector} expires {s.until.isoformat()}: {s.reason}")
