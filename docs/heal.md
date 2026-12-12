@@ -95,6 +95,29 @@ placeholders. Repositories created after 2026-07-15, or opted in, use immutable 
 credential with a wrong subject is accepted, and only fails at sign-in, so run the workflow
 once before deleting the old secret.
 
+## Revocation debt
+
+```bash
+uv run reflex debt --state .reflex --cases cases --heal heal --max-age 90d
+```
+
+`reflex debt` writes `debt.md` and `debt.html`: everything left open, oldest first.
+
+| Item | Comes from | Closed by |
+|---|---|---|
+| ALIVE | `prove-dead.json` | A later DEAD |
+| Contained, not proven dead | v0.4 `actions.json` | `heal verify` grading it DEAD, or a playbook for it |
+| Left inactive | `prove-dead.json` DEAD with inventory Inactive | The playbook's delete step |
+| Containment policy left | v0.4's `AWSRevokeOlderSessions` or `ReflexDenyAll` | `reflex undo` |
+| Playbook open | `heal.json` | Every step done |
+| Child not cleaned up | v0.1 `case.json` children | Explain seeing it gone ("unknown" stays open) |
+| Past the maximum age | v0.1 `case.json` identity | Deletion, or DEAD |
+| Short-lived path available | `heal.json` migrations | The playbook closing |
+
+It reads files only and makes no cloud call: run `reflex heal status` first for fresh
+inventory. Any folder it wasn't given is listed under "Not read": a gap is never a clean bill.
+Exit 0 when nothing is open, 5 when debt remains, 7 when an old credential still works.
+
 ## Verdicts
 
 | Verdict | Meaning | Exit |
