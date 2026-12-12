@@ -14,8 +14,12 @@
 | `inputs/honey.yaml` | Three decoy keys: one is tried by an attacker, two stay untouched |
 | `inputs/leaks.gitleaks.json` | gitleaks findings for the two leak attacks (fake secrets) |
 | `labels.jsonl` | Ground truth for each attack: credential, time span, leak time, event IDs, expected detectors |
-| `credentials.json` | Every credential and its type |
+| `credentials.json` | Every credential, its type, and its `consumers` (generator version 2): what must get a replacement before it can go |
 | `corpus.json` | Seed, dates, counts and generator version |
+
+Generator version 2 (v0.5 L2) only adds the `consumers` labels. The log streams and attack
+labels are byte-identical to version 1 (a test pins their hash), so v0.3's results still hold.
+Short-lived sessions and decoys have no consumers.
 
 ## Credential types (generator version 1, frozen in H1)
 

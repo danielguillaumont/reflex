@@ -1018,8 +1018,186 @@ def undo(
 
 # -- v0.5 Heal ----------------------------------------------------------------------------------
 
-heal_app = typer.Typer(help="Heal: prove the old credential dead (v0.5).", no_args_is_help=True)
+heal_app = typer.Typer(
+    help="Heal: rotation playbooks and proof the old credential is dead (v0.5).",
+    no_args_is_help=True,
+)
 app.add_typer(heal_app, name="heal")
+
+
+def _heal_folder(out: Path, fingerprint: str) -> Path:
+    return out / fingerprint.replace(":", "-")
+
+
+def _credential_id(ref: CredentialRef, key_id: str | None) -> str:
+    """What the logs call the credential."""
+    if ref.kind is CredentialKind.AWS_ACCESS_KEY and ref.key_id:
+        return ref.key_id
+    if ref.kind is CredentialKind.ENTRA_CLIENT_SECRET:
+        if not key_id:
+            raise typer.BadParameter(
+                "Entra secrets need --key-id: the secret's keyId, as the sign-in logs name it."
+            )
+        return key_id
+    if ref.hashed_token:
+        return ref.hashed_token
+    _fail(f"{ref.label} isn't supported by heal.")
+
+
+@heal_app.command("plan")
+def heal_plan(
+    logs: Annotated[
+        list[Path], typer.Argument(help="Exported logs from before the incident.", exists=True)
+    ],
+    stdin: Annotated[
+        bool, typer.Option("--stdin", help="Read the old credential from stdin.")
+    ] = False,
+    from_file: Annotated[
+        Path | None, typer.Option(help="Read the old credential from a file.", exists=True)
+    ] = None,
+    aws_key_id: Annotated[str | None, typer.Option(help="The old AWS key ID.")] = None,
+    app_id: Annotated[str | None, typer.Option(help="The Entra app's application ID.")] = None,
+    key_id: Annotated[str | None, typer.Option(help="The Entra secret's keyId.")] = None,
+    until: Annotated[
+        str | None,
+        typer.Option(help="Where the baseline ends: the incident's start (ISO time)."),
+    ] = None,
+    started: Annotated[
+        str | None, typer.Option(help="When rotation started (ISO time). Default: now.")
+    ] = None,
+    policy: Annotated[
+        Path | None, typer.Option(help="A policy file whose networks name addresses.", exists=True)
+    ] = None,
+    out: Annotated[Path, typer.Option(help="Where heal results go.")] = Path("heal"),
+) -> None:
+    """Write the rotation playbook: consumers from the logs, then ordered steps with the
+    command a human runs and the read-only check that shows each is done."""
+    from reflex_responder.heal import consumers as cons
+    from reflex_responder.heal import playbook
+    from reflex_responder.sense.logs import load_all
+
+    ref = read_input(stdin=stdin, from_file=from_file, aws_key_id=aws_key_id, app_id=app_id).ref
+    cred = _credential_id(ref, key_id)
+    cut = _parse_time(until)
+    events = [e for f in load_all(logs) for e in f.events]
+    networks = _load_rules(policy).known_networks() if policy else None
+    if cut is None:
+        typer.echo(
+            "Warning: no --until, so the incident itself is in the baseline. An attacker's use "
+            "would be listed as a consumer.",
+            err=True,
+        )
+    found = cons.find(events, cred, until=cut, networks=networks)
+    plan = playbook.build(
+        ref, cred, principal=cons.principal_of(events, cred), consumers=found,
+        started_at=_parse_time(started) or datetime.now(UTC), baseline_until=cut,
+        app_id=app_id,
+    )  # fmt: skip
+    folder = _heal_folder(out, ref.fingerprint)
+    path = playbook.save(plan, folder)
+    Ledger(folder / "ledger.jsonl").append(
+        "heal:plan", service="heal", params={"credential": ref.fingerprint},
+        response={"consumers": [c.id for c in found], "steps": [s.id for s in plan.steps]},
+        mode="plan", now=plan.started_at,
+    )  # fmt: skip
+    typer.echo(f"{ref.label} {ref.display}: {len(found)} consumer(s), {len(plan.steps)} steps")
+    for c in found:
+        typer.echo(f"  {c.label} ({c.grade.value}, {c.events} events)")
+    typer.echo(f"Playbook: {path}")
+
+
+def _status_inventory(
+    plan: Any, *, aws_profile: str | None, entra_tenant: str | None, ledger: Ledger, now: datetime
+) -> Any:
+    """Read the provider's inventory for a playbook, read-only. None when it can't be read."""
+    from reflex_responder.heal import inventory as inv
+
+    case_id = f"heal-{plan.fingerprint[7:15]}"
+    if plan.kind == CredentialKind.AWS_ACCESS_KEY.value:
+        hub = AwsSource(case_id=case_id, ledger=ledger, profile=aws_profile)
+        user = (
+            plan.principal.rsplit("/", 1)[-1]
+            if plan.principal and ":user/" in plan.principal
+            else None
+        )
+        return inv.aws(hub, plan.credential_id, user)
+    if plan.kind == CredentialKind.ENTRA_CLIENT_SECRET.value and entra_tenant and plan.app_id:
+        graph = HttpSource(
+            "entra", case_id, ledger=ledger, account=entra_tenant,
+            token=azure_tokens(entra_tenant),
+        )  # fmt: skip
+        return inv.entra(graph, plan.app_id, now, key_id=plan.credential_id)
+    return None
+
+
+@heal_app.command("status")
+def heal_status(
+    logs: Annotated[
+        list[Path] | None,
+        typer.Argument(help="Exported logs from since rotation started.", exists=True),
+    ] = None,
+    out: Annotated[Path, typer.Option(help="The heal folder.")] = Path("heal"),
+    state: Annotated[
+        Path | None, typer.Option(help="v0.4's state folder, to link containment actions.")
+    ] = None,
+    offline: Annotated[
+        bool, typer.Option("--offline", help="Don't read the provider's inventory.")
+    ] = False,
+    aws_profile: Annotated[str | None, typer.Option(help="AWS profile for Reflex itself.")] = None,
+    entra_tenant: Annotated[str | None, typer.Option(help="Entra tenant ID.")] = None,
+) -> None:
+    """Re-check every open step of every playbook, read-only. Exit 0 when all are done, 5 when
+    steps remain, 7 when an old credential was proven ALIVE."""
+    from reflex_responder.heal import playbook
+    from reflex_responder.heal.prove import ProveDead, Verdict
+    from reflex_responder.heal.verify import RESULT_FILE
+    from reflex_responder.react.state import State
+    from reflex_responder.sense.logs import load_all
+
+    folders = sorted(p.parent for p in out.glob(f"*/{playbook.HEAL_FILE}"))
+    if not folders:
+        _fail(f"No playbooks under {out}. Run reflex heal plan first.")
+    now = datetime.now(UTC)
+    events = [e for f in load_all(logs) for e in f.events] if logs else None
+    actions = list(State(state).actions.values()) if state else None
+    remaining = 0
+    alive = False
+    for folder in folders:
+        plan = playbook.load(folder)
+        ledger = Ledger(folder / "ledger.jsonl")
+        proven_path = folder / RESULT_FILE
+        proven = (
+            ProveDead.model_validate_json(proven_path.read_text("utf-8"))
+            if proven_path.exists()
+            else None
+        )
+        alive = alive or (proven is not None and proven.verdict is Verdict.ALIVE)
+        found = None
+        if not offline:
+            found = _status_inventory(
+                plan, aws_profile=aws_profile, entra_tenant=entra_tenant, ledger=ledger, now=now
+            )
+        applied = (
+            [a.id for a in actions if a.credential == plan.credential_id and a.status == "applied"]
+            if actions is not None
+            else None
+        )
+        seen = playbook.Observations(
+            now=now, inventory=found, events=events, react_applied=applied, proven=proven
+        )
+        playbook.check(plan, seen, ledger)
+        playbook.save(plan, folder)
+        left = plan.open_steps
+        remaining += len(left)
+        done = len(plan.steps) - len(left)
+        typer.echo(f"{plan.credential} ({plan.kind}): {done} of {len(plan.steps)} steps done")
+        for s in left:
+            typer.echo(f"  open: {s.title}" + (f" ({s.evidence})" if s.evidence else ""))
+    if alive:
+        typer.echo("An old credential still works: see prove-dead.json.")
+        raise typer.Exit(EXIT_ALIVE)
+    if remaining:
+        raise typer.Exit(EXIT_SIGNALS)
 
 
 @heal_app.command("verify")
@@ -1069,7 +1247,7 @@ def heal_verify(
     ref, secret = intake.ref, intake.secret
     now = datetime.now(UTC)
     when = _parse_time(cutover)
-    folder = out / ref.fingerprint.replace(":", "-")
+    folder = _heal_folder(out, ref.fingerprint)
     ledger = Ledger(folder / "ledger.jsonl")
     case_id = f"heal-{ref.fingerprint[7:15]}"
     with redaction([secret] if secret else []):

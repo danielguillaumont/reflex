@@ -24,6 +24,9 @@ class InventoryResult:
     source: str
     code: str | None = None
     note: str = ""
+    # The owner's other usable credentials: (ID, created). The playbook's "create the
+    # replacement" check looks here. IDs only: never a secret.
+    others: tuple[tuple[str, datetime | None], ...] = ()
 
 
 class AwsCalls(Protocol):
@@ -60,12 +63,17 @@ def aws(hub: AwsCalls, key_id: str, user: str | None = None) -> InventoryResult:
         state = Inventory.GONE if exc.code == "NoSuchEntity" else Inventory.UNKNOWN
         note = f"user {user} no longer exists" if state is Inventory.GONE else ""
         return InventoryResult(state, "iam:ListAccessKeys", exc.code, note)
+    others = tuple(
+        (str(k["AccessKeyId"]), _time(k.get("CreateDate")))
+        for k in keys
+        if k.get("AccessKeyId") != key_id and k.get("Status") == "Active"
+    )
     meta = next((k for k in keys if k.get("AccessKeyId") == key_id), None)
+    source = "iam:ListAccessKeys"
     if meta is None:
-        return InventoryResult(Inventory.GONE, "iam:ListAccessKeys", note=f"not listed for {user}")
-    if meta.get("Status") == "Active":
-        return InventoryResult(Inventory.ACTIVE, "iam:ListAccessKeys", note=f"user {user}")
-    return InventoryResult(Inventory.INACTIVE, "iam:ListAccessKeys", note=f"user {user}")
+        return InventoryResult(Inventory.GONE, source, note=f"not listed for {user}", others=others)
+    state = Inventory.ACTIVE if meta.get("Status") == "Active" else Inventory.INACTIVE
+    return InventoryResult(state, source, note=f"user {user}", others=others)
 
 
 def entra(
@@ -84,16 +92,24 @@ def entra(
         state = Inventory.GONE if exc.code in GRAPH_NOT_FOUND else Inventory.UNKNOWN
         note = "the application no longer exists" if state is Inventory.GONE else ""
         return InventoryResult(state, source, exc.code, note)
+    every = app.get("passwordCredentials") or []
     creds = [
         c
-        for c in app.get("passwordCredentials") or []
+        for c in every
         if (key_id and c.get("keyId") == key_id) or (not key_id and hint and c.get("hint") == hint)
     ]
+    others = tuple(
+        (str(c.get("keyId")), _time(c.get("startDateTime")))
+        for c in every
+        if c not in creds and not _ended(c.get("endDateTime"), now)
+    )
     if not creds:
-        return InventoryResult(Inventory.GONE, source, note="the secret is no longer listed")
+        return InventoryResult(
+            Inventory.GONE, source, note="the secret is no longer listed", others=others
+        )
     live = [c for c in creds if not _ended(c.get("endDateTime"), now)]
     if not live:
-        return InventoryResult(Inventory.EXPIRED, source, note="past its end date")
+        return InventoryResult(Inventory.EXPIRED, source, note="past its end date", others=others)
     note = ""
     if len(creds) > 1:
         note = f"{len(creds)} secrets share the hint {hint!r}; any live one counts as live"
@@ -102,19 +118,30 @@ def entra(
             f"{GRAPH}/servicePrincipals(appId='{app_id}')", {"$select": "id,accountEnabled"}
         ).json()
     except CallError as exc:
-        return InventoryResult(Inventory.ACTIVE, source, exc.code, note or "app state unread")
+        return InventoryResult(
+            Inventory.ACTIVE, source, exc.code, note or "app state unread", others=others
+        )
     if sp.get("accountEnabled") is False:
-        return InventoryResult(Inventory.INACTIVE, "graph:servicePrincipals", note="disabled")
-    return InventoryResult(Inventory.ACTIVE, source, note=note)
+        return InventoryResult(
+            Inventory.INACTIVE, "graph:servicePrincipals", note="disabled", others=others
+        )
+    return InventoryResult(Inventory.ACTIVE, source, note=note, others=others)
+
+
+def _time(value: Any) -> datetime | None:
+    if isinstance(value, datetime):
+        return value
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
 
 
 def _ended(end: Any, now: datetime) -> bool:
-    if not end:
-        return False
-    try:
-        return datetime.fromisoformat(str(end).replace("Z", "+00:00")) <= now
-    except ValueError:
-        return False
+    ended = _time(end)
+    return ended is not None and ended <= now
 
 
 def github(kind: str) -> InventoryResult:

@@ -22,6 +22,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - The retests are STS `GetCallerIdentity`, Entra's client-credentials token endpoint (on a
     new probe-only allowlist; a token it returns is dropped unread) and GitHub `GET /user`.
   - Each retest is recorded in a hash-chained ledger as an outcome and a code only.
+- v0.5 L2 rotation playbook: `reflex heal plan` and `reflex heal status`
+  ([docs/heal.md](docs/heal.md)).
+  - Consumers come from the logs before the incident, grouped by agent family (Entra: by
+    resource), with networks named from the policy.
+  - The playbook orders contain, create, deploy to each consumer, watch, delete and prove dead.
+    Each step has a printed command and a read-only check.
+  - `status` marks a step done only from evidence: inventory, logs, v0.4's state and the
+    prove-dead result. Every check goes to a hash-chained ledger.
+  - Corpus generator version 2 adds consumer labels. The log streams are byte-identical.
+  - On held-out seeds 111 to 120, 579 of 579 consumers are found, with no extras
+    ([docs/results-v0.5.md](docs/results-v0.5.md)).
 
 ### Fixed
 

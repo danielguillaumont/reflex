@@ -1102,6 +1102,14 @@ live rows say "not measured" until a lab exists.
   Explain).
 - **GitHub tokens:** repositories and the actor from the audit log. Git events are absent from
   audit log search, so clones and pushes are always a gap (as in Explain).
+- *Built (L2):* AWS and GitHub consumers are grouped by agent family alone, with their
+  networks listed, rather than one consumer per (network, family) pair: a person moving
+  between office, home and VPN is one consumer to update, not three. Several unnamed
+  addresses make it Possible. Entra consumers are grouped by resource. Consumers come from
+  events before `--until`; without it Reflex warns that an attacker would be listed. Entra
+  needs `--key-id`, since sign-ins name the secret by keyId. GitHub has no contain step
+  (revoking is the delete), and its create and delete checks come from the audit log and the
+  retest.
 - **The corpus:** it gets a consumer label for each credential, so consumer-finding can be
   measured. The generated log streams stay byte-identical, so v0.3 results still hold. Bump
   `GENERATOR_VERSION`.
