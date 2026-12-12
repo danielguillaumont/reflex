@@ -76,3 +76,38 @@ def github() -> GitHubCatalog:
         fine_grained=_entries(raw["fine_grained"]),
         children={k.lower(): v for k, v in raw["children"].items()},
     )
+
+
+@dataclass(frozen=True)
+class ContainmentAction:
+    """A move v0.4 could make (BUILD_PLAN 18.4). v0.3 only names these in decisions."""
+
+    id: str
+    provider: str  # aws, entra or github
+    tier: int  # 1: reversible, may be automatic; 2: irreversible, a human decides
+    call: str  # TODO(verify): every call, before v0.4 makes it
+    undo: str
+    permission: str
+    breaks: str
+    applies_to: tuple[str, ...]
+    verified: bool
+
+
+@cache
+def containment_actions() -> dict[str, ContainmentAction]:
+    raw = yaml.safe_load(files(__package__).joinpath("actions.yaml").read_text("utf-8"))
+    out = {}
+    for a in raw["actions"]:
+        action = ContainmentAction(
+            id=a["id"],
+            provider=a["provider"],
+            tier=int(a["tier"]),
+            call=a["call"],
+            undo=a["undo"],
+            permission=a["permission"],
+            breaks=a["breaks"],
+            applies_to=tuple(a["applies_to"]),
+            verified=bool(a["verified"]),
+        )
+        out[action.id] = action
+    return out

@@ -11,6 +11,7 @@ from reflex_responder.models import Event, Result, Severity
 from reflex_responder.sense.baseline import Baseline, service
 from reflex_responder.sense.inputs import HoneyList, LeakReport
 from reflex_responder.sense.logs import Issuance
+from reflex_responder.sense.networks import KnownNetworks
 from reflex_responder.sense.signals import Signal, evidence, networks, when
 
 HONEY = "RFX-S-001"
@@ -143,18 +144,23 @@ def known_networks(cred: str, baseline: Baseline, issued: dict[str, Issuance]) -
 
 
 def new_place_burst(
-    events: list[Event], baseline: Baseline, issued: dict[str, Issuance] | None = None
+    events: list[Event],
+    baseline: Baseline,
+    issued: dict[str, Issuance] | None = None,
+    ranges: KnownNetworks | None = None,
 ) -> list[Signal]:
     issued = issued or {}
+    ranges = ranges or KnownNetworks()
     out = []
     for cred, evs in by_credential(events).items():
         known = baseline.get(cred)
         nets = known_networks(cred, baseline, issued)
         fresh_session = known is None and cred in issued
+        principal = _principal(evs) or (known.principal if known else None)
         for g in bursts(evs):
             ip = g[0].ip
             agents = {e.user_agent for e in g if e.user_agent}
-            new_net = ip is not None and ip not in nets
+            new_net = ip is not None and ip not in nets and not ranges.covers(ip, principal)
             new_agents = (
                 []  # a session issued in these logs has no agent history to compare against
                 if fresh_session
@@ -338,17 +344,25 @@ def ai_spend(events: list[Event], baseline: Baseline) -> list[Signal]:
 # -- RFX-S-006 Workload identity signs in from a new network -----------------------------------
 
 
-def workload_new_network(events: list[Event], baseline: Baseline) -> list[Signal]:
+def workload_new_network(
+    events: list[Event], baseline: Baseline, ranges: KnownNetworks | None = None
+) -> list[Signal]:
     """Apps (Entra service principals) sign in from fixed infrastructure, so a sign-in from a
     network an established secret never used is worth a look, even at human speed. People and
     AWS keys roam too much for this rule; it's for workload identities only."""
+    ranges = ranges or KnownNetworks()
     out = []
     for cred, evs in by_credential(events).items():
         known = baseline.get(cred)
         if known is None or known.events < WORKLOAD_MIN_HISTORY:
             continue
         new = [
-            e for e in evs if e.source == "entra:signIns" and e.ip and not known.knows_network(e.ip)
+            e
+            for e in evs
+            if e.source == "entra:signIns"
+            and e.ip
+            and not known.knows_network(e.ip)
+            and not ranges.covers(e.ip, e.principal or known.principal)
         ]
         if not new:
             continue
