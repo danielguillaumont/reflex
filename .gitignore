@@ -34,4 +34,4 @@ Thumbs.db
 lab/runs/
 
 # Generated corpora (reflex corpus generate): large, and they hold fake tokens.
-corpus/
+/corpus/
