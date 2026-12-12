@@ -9,9 +9,10 @@ hot stove before your brain feels the pain. Reflex gives your cloud the same ref
 token or app secret is abused, it makes a safe, reversible move straight away, then hands a
 human the full story.
 
-> **Status: v0.1 (Explain) is feature-complete on synthetic fixtures.** The live labs haven't
-> been run yet, so every live number in [docs/results-v0.1.md](docs/results-v0.1.md) says
-> "not measured yet". The plan is in [BUILD_PLAN.md](BUILD_PLAN.md).
+> **Status: v0.1.0 (Explain) is released, tested on synthetic fixtures only.** The live labs
+> are planned for v0.1.1, so every live number in [docs/results-v0.1.md](docs/results-v0.1.md)
+> says "not measured yet" ([why](docs/adr/0003-ship-v0.1-on-synthetic-fixtures.md)). The plan
+> is in [BUILD_PLAN.md](BUILD_PLAN.md).
 
 ## Why
 

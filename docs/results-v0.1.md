@@ -3,6 +3,9 @@
 Every number has its denominator and says what it was measured on. **Synthetic** means a
 fixture built in code from documented response shapes; **live** means the lab in `lab/`.
 
+v0.1.0 shipped on the synthetic column. The live column is planned for v0.1.1
+([ADR-0003](adr/0003-ship-v0.1-on-synthetic-fixtures.md)).
+
 ## AWS
 
 | Gate (BUILD_PLAN 13) | Target | Synthetic: `fixtures/burst-aws` | Live lab |

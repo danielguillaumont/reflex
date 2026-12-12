@@ -542,7 +542,9 @@ and a clean stop point. If the build stops after M5, it's still a finished portf
 
 ## 13. v0.1 release gate
 
-Every number is measured, with its denominator, and published in `docs/results-v0.1.md`:
+Every number is measured, with its denominator, and published in `docs/results-v0.1.md`.
+v0.1.0 shipped with this gate met on synthetic fixtures; the live rows move to v0.1.1
+(`docs/adr/0003-ship-v0.1-on-synthetic-fixtures.md`).
 
 | Gate | Target |
 |---|---|

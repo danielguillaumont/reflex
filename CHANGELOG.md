@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-11
+
+Released with the release gate met on synthetic fixtures only; live lab numbers are planned
+for 0.1.1 (ADR-0003). Lab Terraform now has a provider lock file.
+
 ### Added
 
 - M8: `reflex doctor` checks each provider before an incident: identity, log sources and

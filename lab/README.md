@@ -3,7 +3,8 @@
 A small, disposable lab that plays an AI-speed credential attack against an account you own,
 writes down exactly what it did (`ground_truth.jsonl`), and lets you score Reflex against it.
 
-> **Status:** written, not yet applied. No lab has been run, so there are no live numbers yet.
+> **Status:** written and `terraform validate`-clean, not yet applied. No lab has been run, so
+> there are no live numbers yet; that's planned for v0.1.1.
 > `docs/results-v0.1.md` says which numbers are measured and on what.
 
 ## AWS (`lab/aws`, `lab/emulate/burst_aws.py`)
