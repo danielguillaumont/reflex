@@ -3,9 +3,13 @@ the alert is left unresolved, and the action is refused rather than guessed."""
 
 from __future__ import annotations
 
+import re
+
 from reflex_responder.react.state import Target
 from reflex_responder.shadow.engine import Decision
 from reflex_responder.shadow.policy import provider_of
+
+GUID = re.compile(r"^[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$")
 
 
 def _arn_parts(arn: str | None) -> tuple[str, str, str] | None:
@@ -23,10 +27,10 @@ def resolve(decision: Decision, entra_tenant: str | None = None) -> tuple[Target
     provider = provider_of(decision.source)
     if provider == "entra":
         target = Target(provider="entra", where=entra_tenant, app_id=decision.principal)
-        if not decision.principal:
-            return target, "the alert names no app ID"
+        if not decision.principal or not GUID.match(decision.principal):
+            return target, "the alert names no app ID (a GUID)"
         if not entra_tenant:
-            return target, "no Entra tenant: pass --entra-tenant, or scope exactly one tenant"
+            return target, "no Entra tenant: pass --entra-tenant with the tenant the logs came from"
         return target, None
     if provider != "aws":
         return Target(provider=provider, where=None), f"Reflex can't act on {provider}"

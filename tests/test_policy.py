@@ -118,7 +118,7 @@ def test_action_catalog() -> None:
         assert a.applies_to
         assert set(a.applies_to) <= {"access-key", "session", "app-secret", "token"}
         # v0.4 verifies a call (and builds its executor) before it can be made
-        assert a.verified is (a.tier == 1 and a.provider == "aws")
+        assert a.verified is (a.tier == 1)
         assert a.undo
     assert not [a for a in actions.values() if a.provider == "github" and a.tier == 1]
 

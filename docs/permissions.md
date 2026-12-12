@@ -164,7 +164,14 @@ than its own two (`safety.py`, tested).
 | `Application.ReadWrite.All` | Graph application | `entra.disable_service_principal` and its undo: `PATCH /v1.0/servicePrincipals/{id}` setting only `accountEnabled` |
 
 Microsoft lists `Application.ReadWrite.OwnedBy` as the least-privileged permission, but it
-only covers apps the caller owns, and the apps Reflex contains aren't its own. Reflex refuses
+only covers apps the caller owns, and the apps Reflex contains aren't its own.
+
+Reflex signs in with `DefaultAzureCredential`. When it carries out or undoes an action, give it
+the containment app, never the read-only one: for example `AZURE_CLIENT_ID`,
+`AZURE_TENANT_ID` and `AZURE_CLIENT_CERTIFICATE_PATH` in the environment of the scheduled
+`reflex react --apply-due --execute` job. Give the tenant the logs came from with
+`--entra-tenant` when queueing. Reflex never guesses it from the policy's scope, because an
+app ID is the same in every tenant the app is used in. Reflex refuses
 any other Graph write, and any PATCH body other than `{"accountEnabled": true|false}`.
 
 Tier 2 actions (`entra.remove_client_secret`, `github.revoke_token`) need no permission:

@@ -39,12 +39,12 @@ actions:
   - id: entra.disable_service_principal
     provider: entra
     tier: 1
-    call: "Graph PATCH /servicePrincipals/{id} with accountEnabled: false"
-    undo: "Graph PATCH /servicePrincipals/{id} with accountEnabled: true"
+    call: "Graph PATCH /v1.0/servicePrincipals(appId='{appId}') with accountEnabled: false, expecting 204"
+    undo: "the same call with accountEnabled: true"
     permission: Application.ReadWrite.All
     breaks: "Every sign-in of the app in this tenant, whichever secret or certificate it uses."
     applies_to: [app-secret]
-    verified: false
+    verified: true
   - id: entra.remove_client_secret
     provider: entra
     tier: 2

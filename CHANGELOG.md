@@ -33,6 +33,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     policy that was replaced.
   - Every IAM call goes to the ledger. Tested on stubbed IAM only.
   - The catalog marks the three actions verified.
+- v0.4 R3 Entra action:
+  - `entra.disable_service_principal` sets the app's service principal to
+    `accountEnabled: false` with Graph `PATCH /v1.0/servicePrincipals(appId='…')`; undo sets
+    it back. It follows the same read, apply, verify and undo steps as the AWS actions.
+  - Every request goes through one guarded client: GETs pass the read-only check, and the
+    PATCH passes the containment check.
+  - The tenant comes only from `--entra-tenant`, never from the policy's scope.
+  - Tested on httpx.MockTransport only.
 
 ### Changed
 

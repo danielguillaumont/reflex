@@ -954,6 +954,9 @@ never:
   target, Tier 2: status `refused`), or for now (dry run, kill switch, caps: the action stays
   `pending`).
 - `reflex actions --stop` and `--resume` work the kill switch.
+- An Entra action's tenant comes only from `--entra-tenant`, never from the scope. An app ID is
+  the same in every tenant, so a guess could switch off the app where nothing happened.
+  TODO: read `resourceTenantId` from the sign-in records instead.
 
 ### 19.5 API calls (checked against vendor docs on 2026-12-12)
 
