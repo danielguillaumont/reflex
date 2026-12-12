@@ -24,8 +24,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     refused for good.
   - No executor exists yet, so nothing can be carried out.
 
+- v0.4 R2 AWS actions:
+  - `aws.deactivate_access_key`, `aws.deny_all_inline` and `aws.revoke_role_sessions` are
+    carried out under the `ReflexContain` role.
+  - Each reads the target's state first. Already contained means `noop`.
+  - Each makes exactly the call in BUILD_PLAN 19.5, then reads the state again to verify it.
+  - Undo restores the recorded before-state, including an older `AWSRevokeOlderSessions`
+    policy that was replaced.
+  - Every IAM call goes to the ledger. Tested on stubbed IAM only.
+  - The catalog marks the three actions verified.
+
 ### Changed
 
+- The react commands now follow BUILD_PLAN 19.4:
+  - `reflex react [LOGS] --apply-due --execute`;
+  - top-level `reflex veto`, `reflex approve` and `reflex undo`;
+  - `reflex actions [--ledger] [--stop|--resume]`.
+- `reflex policy check` lists what a react policy can carry out, and where.
 - The read-only allowlist guard now also runs in botocore's `before-parameter-build` hook,
   before a request is built.
 

@@ -761,27 +761,71 @@ def policy_check(
     )
     for s in p.suppress:
         typer.echo(f"  Suppression of {s.detector} expires {s.until.isoformat()}: {s.reason}")
+    if p.acts and p.scope is not None:
+        from reflex_responder.catalogs import containment_actions
+
+        places = {
+            "aws": ", ".join(p.scope.aws_accounts) or "nowhere",
+            "entra": ", ".join(p.scope.entra_tenants) or "nowhere",
+        }
+        typer.echo("This policy carries out, after the ratify window and with --execute:")
+        for rule in p.policies:
+            action = containment_actions()[rule.do]
+            if action.tier == 1:
+                where = places.get(action.provider, "nowhere")
+                typer.echo(f"  {rule.name}: {rule.do} in {action.provider} {where}")
+            else:
+                typer.echo(f"  {rule.name}: {rule.do} is Tier 2, so a human is asked instead")
 
 
 # -- v0.4 React ---------------------------------------------------------------------------------
 
 DEFAULT_STATE = Path(".reflex")
 StateOpt = Annotated[Path, typer.Option("--state", help="The react state folder.")]
+ExecuteOpt = Annotated[
+    bool, typer.Option("--execute", help="Make the change. Without it, every run is a dry run.")
+]
+AwsProfileOpt = Annotated[
+    str | None,
+    typer.Option(help="AWS profile that may assume ReflexContain in the target accounts."),
+]
+
+
+def _usage(message: str) -> NoReturn:
+    raise typer.BadParameter(message)
+
+
+def _state(folder: Path) -> Any:
+    from reflex_responder.react.state import State
+
+    try:
+        return State(folder)
+    except ValueError as exc:
+        _fail(str(exc))
+
+
+def _show(a: Any) -> str:
+    return f"{a.id} {a.action} on {a.target.describe()}"
 
 
 @app.command()
 def react(
     paths: Annotated[
-        list[Path],
+        list[Path] | None,
         typer.Argument(
             help="Exported log files, as for `reflex sense`.", exists=True, dir_okay=False
         ),
-    ],
+    ] = None,
     policy: Annotated[
         Path,
         typer.Option(help="A Reflex policy file with mode: react.", exists=True, dir_okay=False),
-    ],
+    ] = Path("reflex.yaml"),
     state: StateOpt = DEFAULT_STATE,
+    apply_due: Annotated[
+        bool, typer.Option("--apply-due", help="Carry out every due action that passes the guards.")
+    ] = False,
+    execute: ExecuteOpt = False,
+    aws_profile: AwsProfileOpt = None,
     entra_tenant: Annotated[
         str | None, typer.Option(help="The Entra tenant the logs came from, for Entra actions.")
     ] = None,
@@ -809,180 +853,152 @@ def react(
         ),
     ] = None,
 ) -> None:
-    """Run Sense and the policy, and QUEUE each would_act decision. Nothing is carried out here.
+    """Run Sense and the policy on LOGS and queue each would_act decision; with --apply-due,
+    carry out what is due. Nothing changes anywhere without --execute.
 
-    Each action is due after the ratify window. `reflex actions veto` stops it, `reflex actions
-    approve` makes it due now, and `reflex actions apply --execute` carries out what is due."""
+    Each action is due once the ratify window has passed, on the clock. `reflex veto` stops it;
+    `reflex approve` makes it due now. Run `reflex react --apply-due --execute` on a schedule."""
+    from reflex_responder.react.executors import available
+    from reflex_responder.react.queue import apply_due as run_due
     from reflex_responder.react.queue import enqueue
-    from reflex_responder.react.state import State
     from reflex_responder.shadow.engine import decide
 
+    if not paths and not apply_due:
+        _usage("give log files to queue actions from, --apply-due, or both")
     rules = _load_rules(policy)
     if not rules.acts:
         _fail(f"{policy.name} is in {rules.mode} mode; use `reflex shadow`, or set mode: react")
-    result, raised, quiet = _sense_core(
-        paths,
-        out=out,
-        window=window,
-        since=since,
-        baseline=baseline,
-        honey=honey,
-        leaks=leaks,
-        rules=rules,
-        policy_name=policy.name,
-    )
-    decisions = decide(raised, rules, result.baseline, suppressed=quiet)
-    try:
-        st = State(state)
-    except ValueError as exc:
-        _fail(str(exc))
-    added = enqueue(decisions, rules, st, now=datetime.now(UTC), entra_tenant=entra_tenant)
-    st.save()
-    typer.echo(f"Queued {len(added)} new action(s) in {state}. Nothing was carried out.")
-    for a in added:
-        why = f"  [unresolved: {a.unresolved}]" if a.unresolved else ""
-        typer.echo(
-            f"  {a.id} {a.action} on {a.target.describe()}, due "
-            f"{a.due_at.strftime('%Y-%m-%d %H:%M:%S')} UTC{why}"
-        )
-    for d in decisions:
-        if d.outcome == "would_ask":
-            typer.echo(f"  Needs a human: {d.action} on {short(d.credential)} ({d.policy})")
-
-
-actions_app = typer.Typer(
-    help="The react queue: list, apply, veto, approve, undo.", no_args_is_help=True
-)
-app.add_typer(actions_app, name="actions")
-
-
-def _state(folder: Path) -> Any:
-    from reflex_responder.react.state import State
-
-    try:
-        return State(folder)
-    except ValueError as exc:
-        _fail(str(exc))
-
-
-@actions_app.command("list")
-def actions_list(state: StateOpt = DEFAULT_STATE) -> None:
-    """Every action in the state folder and its status."""
     st = _state(state)
-    stop = st.stopped()
-    if stop:
-        typer.echo(f"Kill switch: {stop}.")
-    if not st.actions:
-        typer.echo(f"No actions in {state}.")
-    for a in sorted(st.actions.values(), key=lambda x: (x.queued_at, x.id)):
-        typer.echo(
-            f"{a.id} [{a.status}] {a.action} on {a.target.describe()} "
-            f"(due {a.due_at.strftime('%Y-%m-%d %H:%M:%S')} UTC)"
+    if paths:
+        result, raised, quiet = _sense_core(
+            paths,
+            out=out,
+            window=window,
+            since=since,
+            baseline=baseline,
+            honey=honey,
+            leaks=leaks,
+            rules=rules,
+            policy_name=policy.name,
         )
-        if a.notes:
-            last = a.notes[-1]
-            typer.echo(f"    last: {last.event}{': ' + last.note if last.note else ''}")
-
-
-@actions_app.command("apply")
-def actions_apply(
-    policy: Annotated[Path, typer.Option(help="The react policy.", exists=True, dir_okay=False)],
-    state: StateOpt = DEFAULT_STATE,
-    execute: Annotated[
-        bool, typer.Option("--execute", help="Carry out due actions. Without it: a dry run.")
-    ] = False,
-) -> None:
-    """Carry out every due action that passes the guards. Run it on a schedule."""
-    from reflex_responder.react.executors import available
-    from reflex_responder.react.queue import apply_due
-
-    rules = _load_rules(policy)
-    st = _state(state)
-    results = apply_due(rules, st, available(), execute=execute, now=datetime.now(UTC))
+        decisions = decide(raised, rules, result.baseline, suppressed=quiet)
+        added = enqueue(decisions, rules, st, now=datetime.now(UTC), entra_tenant=entra_tenant)
+        st.save()
+        typer.echo(f"Queued {len(added)} new action(s) in {state}.")
+        for a in added:
+            why = f"  [unresolved: {a.unresolved}]" if a.unresolved else ""
+            typer.echo(f"  {_show(a)}, due {a.due_at.strftime('%Y-%m-%d %H:%M:%S')} UTC{why}")
+        for d in decisions:
+            if d.outcome == "would_ask":
+                typer.echo(f"  Needs a human: {d.action} on {short(d.credential)} ({d.policy})")
+    if not apply_due:
+        typer.echo("Nothing was carried out.")
+        return
+    ex = available(st, aws_profile=aws_profile)
+    results = run_due(rules, st, ex, execute=execute, now=datetime.now(UTC))
     st.save()
     if not results:
         typer.echo("Nothing is due.")
     bad = False
     for a, what in results:
-        typer.echo(f"{a.id} {a.action} on {a.target.describe()}: [{a.status}] {what}")
-        bad = bad or a.status in ("refused", "failed")
+        typer.echo(f"{_show(a)}: [{a.status}] {what}")
+        held = a.status == "pending" and not what.startswith("dry run")
+        bad = bad or held or a.status in ("refused", "failed")
     if bad:
         raise typer.Exit(EXIT_ACTION)
 
 
-@actions_app.command("veto")
-def actions_veto(
-    ident: Annotated[str, typer.Argument(help="The action ID (RFX-X-…).")],
-    reason: Annotated[str, typer.Option(help="Why, for the record.")],
+@app.command()
+def actions(
     state: StateOpt = DEFAULT_STATE,
+    ledger: Annotated[bool, typer.Option("--ledger", help="Also show the ledger.")] = False,
+    stop: Annotated[bool, typer.Option("--stop", help="Turn the kill switch on.")] = False,
+    resume: Annotated[bool, typer.Option("--resume", help="Turn the kill switch off.")] = False,
 ) -> None:
-    """Cancel a pending action. It will never be carried out."""
-    from reflex_responder.react.queue import veto
+    """List every queued action and its status. --stop and --resume work the kill switch."""
+    from reflex_responder.ledger import verify
+    from reflex_responder.react.state import LEDGER_FILE, STOP_FILE
+
+    if stop and resume:
+        _usage("--stop and --resume can't be used together")
+    if stop:
+        state.mkdir(parents=True, exist_ok=True)
+        (state / STOP_FILE).write_text(f"stopped {datetime.now(UTC).isoformat()}\n", "utf-8")
+        typer.echo(f"Kill switch on: {state / STOP_FILE}. Nothing will be carried out.")
+    if resume:
+        (state / STOP_FILE).unlink(missing_ok=True)
+        typer.echo("Kill switch off.")
+    st = _state(state)
+    halted = st.stopped()
+    if halted:
+        typer.echo(f"Kill switch: {halted}.")
+    if not st.actions:
+        typer.echo(f"No actions in {state}.")
+    for a in sorted(st.actions.values(), key=lambda x: (x.queued_at, x.id)):
+        typer.echo(f"{_show(a)} [{a.status}] (due {a.due_at.strftime('%Y-%m-%d %H:%M:%S')} UTC)")
+        if a.notes:
+            last = a.notes[-1]
+            typer.echo(f"    last: {last.event}{': ' + last.note if last.note else ''}")
+    if ledger and (state / LEDGER_FILE).exists():
+        check = verify(state / LEDGER_FILE)
+        typer.echo(f"Ledger: {check.count} entries, chain {'intact' if check.ok else 'BROKEN'}.")
+        for line in (state / LEDGER_FILE).read_text("utf-8").splitlines():
+            typer.echo(f"  {line}")
+
+
+def _one(verb: str, ident: str, state: Path, reason: str) -> None:
+    from reflex_responder.react import queue
 
     st = _state(state)
     try:
-        veto(st, ident, now=datetime.now(UTC), reason=reason)
+        getattr(queue, verb)(st, ident, now=datetime.now(UTC), reason=reason)
     except (KeyError, ValueError) as exc:
         _fail(str(exc).strip("'\""))
     st.save()
+
+
+IdArg = Annotated[str, typer.Argument(help="The action ID (RFX-X-…).")]
+ReasonOpt = Annotated[str, typer.Option(help="Why, for the record.")]
+
+
+@app.command()
+def veto(ident: IdArg, reason: ReasonOpt, state: StateOpt = DEFAULT_STATE) -> None:
+    """Cancel a pending action. It will never be carried out."""
+    _one("veto", ident, state, reason)
     typer.echo(f"Vetoed {ident}.")
 
 
-@actions_app.command("approve")
-def actions_approve(
-    ident: Annotated[str, typer.Argument(help="The action ID (RFX-X-…).")],
-    reason: Annotated[str, typer.Option(help="Why, for the record.")],
-    state: StateOpt = DEFAULT_STATE,
-) -> None:
+@app.command()
+def approve(ident: IdArg, reason: ReasonOpt, state: StateOpt = DEFAULT_STATE) -> None:
     """Make a pending action due now, skipping the rest of the ratify window."""
-    from reflex_responder.react.queue import approve
-
-    st = _state(state)
-    try:
-        approve(st, ident, now=datetime.now(UTC), reason=reason)
-    except (KeyError, ValueError) as exc:
-        _fail(str(exc).strip("'\""))
-    st.save()
-    typer.echo(f"Approved {ident}: due now. Run `reflex actions apply --execute`.")
+    _one("approve", ident, state, reason)
+    typer.echo(f"Approved {ident}: due now. Run `reflex react --apply-due --execute`.")
 
 
-@actions_app.command("undo")
-def actions_undo(
-    ident: Annotated[str, typer.Argument(help="The action ID (RFX-X-…).")],
+@app.command()
+def undo(
+    ident: IdArg,
     state: StateOpt = DEFAULT_STATE,
-    execute: Annotated[
-        bool, typer.Option("--execute", help="Undo it. Without it: a dry run.")
-    ] = False,
+    execute: ExecuteOpt = False,
+    aws_profile: AwsProfileOpt = None,
 ) -> None:
-    """Restore what an applied action changed, and check that it took."""
+    """Restore what an applied action changed, and check that it took. The kill switch doesn't
+    block undo: undo only restores."""
     from reflex_responder.react.executors import available
-    from reflex_responder.react.queue import undo
+    from reflex_responder.react.queue import undo as run_undo
 
     st = _state(state)
     try:
-        what = undo(st, ident, available(), execute=execute, now=datetime.now(UTC))
+        what = run_undo(
+            st,
+            ident,
+            available(st, aws_profile=aws_profile),
+            execute=execute,
+            now=datetime.now(UTC),
+        )
     except (KeyError, ValueError) as exc:
         _fail(str(exc).strip("'\""))
     st.save()
     typer.echo(f"{ident}: {what}")
     if what.startswith("undo failed"):
         raise typer.Exit(EXIT_ACTION)
-
-
-@actions_app.command("stop")
-def actions_stop(state: StateOpt = DEFAULT_STATE) -> None:
-    """Turn the kill switch on: nothing is carried out until `reflex actions resume`."""
-    from reflex_responder.react.state import STOP_FILE
-
-    state.mkdir(parents=True, exist_ok=True)
-    (state / STOP_FILE).write_text(f"stopped {datetime.now(UTC).isoformat()}\n", encoding="utf-8")
-    typer.echo(f"Kill switch on: {state / STOP_FILE}. Nothing will be carried out.")
-
-
-@actions_app.command("resume")
-def actions_resume(state: StateOpt = DEFAULT_STATE) -> None:
-    """Turn the kill switch off."""
-    from reflex_responder.react.state import STOP_FILE
-
-    (state / STOP_FILE).unlink(missing_ok=True)
-    typer.echo("Kill switch off.")

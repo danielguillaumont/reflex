@@ -25,7 +25,7 @@ class Executor(Protocol):
     def undo(self, action: PendingAction) -> None:
         """Restore ``action.before``. Raises on failure."""
 
-    def contained(self, state: dict[str, Any]) -> bool:
+    def contained(self, action: PendingAction, state: dict[str, Any]) -> bool:
         """Whether ``state`` already has the action's effect (so applying is a no-op)."""
 
 
@@ -105,7 +105,7 @@ def apply_due(
 def _carry_out(a: PendingAction, ex: Executor, state: State, now: datetime) -> str:
     try:
         a.before = ex.read(a)
-        if ex.contained(a.before):
+        if ex.contained(a, a.before):
             a.status, a.after = "noop", a.before
             a.log(now, "noop", "already in effect; nothing was changed")
             state.record("noop", a, now)
@@ -118,7 +118,7 @@ def _carry_out(a: PendingAction, ex: Executor, state: State, now: datetime) -> s
         a.log(now, "failed", reason)
         state.record("fail", a, now, reason=reason)
         return f"failed: {reason}"
-    if not ex.contained(a.after):
+    if not ex.contained(a, a.after):
         a.status = "failed"
         a.log(now, "failed", "the change didn't show when read back")
         state.record("fail", a, now, reason="not verified")
