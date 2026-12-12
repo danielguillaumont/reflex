@@ -6,9 +6,12 @@ changing code.
 
 ## Rules that never bend
 
-- **Read-only until v0.4.** No code path may change anything in AWS, Entra, Azure or GitHub.
-  Every cloud call goes through the allowlists in `safety.py` (from M3). Adding an operation
-  means adding it to the allowlist and to `docs/permissions.md`, with a test.
+- **Read-only, except reversible containment (ADR-0004).** No code path may change anything in
+  AWS, Entra, Azure or GitHub, except the Tier 1 containment actions and their undo calls in
+  `src/reflex_responder/react/`. Those run only through the containment allowlist, and only
+  with `mode: react`, a matching `scope` and `--execute`. Every cloud call goes through the
+  allowlists in `safety.py`. Adding an operation means adding it to an allowlist and to
+  `docs/permissions.md`, with a test. Tests and CI never touch a real account.
 - **Secrets never persist.** A leaked secret enters only by stdin or a file, lives in memory
   only, and never appears in a file, log line, exception message, test snapshot or commit.
   Store only derived values: kind, SHA-256 fingerprint, first 4 and last 4 characters.

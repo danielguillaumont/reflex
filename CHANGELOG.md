@@ -10,6 +10,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - v0.4 React plan (BUILD_PLAN section 19): Tier 1 containment carried out behind a write
   allowlist, scope, never-list, caps, a kill switch and a ratify queue, with undo for every
   action. Built and tested offline against stubbed APIs until a lab exists.
+- v0.4 R1 write rails (ADR-0004):
+  - Policies accept `mode: react`, which needs a `scope` (AWS accounts, Entra tenants) and a
+    never-list that covers Reflex's own roles.
+  - A separate containment allowlist in `safety.py` holds the Tier 1 writes and their undo
+    calls, and nothing else. AWS inline policy writes are limited to Reflex's own policy
+    names. The one Graph PATCH may set only `accountEnabled`.
+  - `reflex react` queues each `would_act` decision without carrying it out. `reflex actions`
+    lists the queue, and has `apply`, `veto`, `approve`, `undo`, `stop` and `resume`.
+  - Every guard runs again when an action is carried out: kill switch, `--execute`, mode,
+    target, tier, scope, never-list, caps.
+  - The queue is recorded in a hash-chained ledger. Exit code 6 means an action failed or was
+    refused for good.
+  - No executor exists yet, so nothing can be carried out.
+
+### Changed
+
+- The read-only allowlist guard now also runs in botocore's `before-parameter-build` hook,
+  before a request is built.
 
 ## [0.3.0] - 2026-12-12
 
