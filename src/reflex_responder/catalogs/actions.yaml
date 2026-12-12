@@ -54,6 +54,8 @@ actions:
     breaks: "Everything that uses this secret, for good."
     applies_to: [app-secret]
     verified: false
+    # Checked against the Azure CLI reference (az ad app credential) on 2026-12-12.
+    human: "az ad app credential delete --id {principal} --key-id {credential}"
   - id: github.revoke_token
     provider: github
     tier: 2
@@ -63,3 +65,9 @@ actions:
     breaks: "Everything that uses this token, for good."
     applies_to: [token]
     verified: false
+    # Checked against GitHub's REST docs (Revoke a list of credentials) on 2026-12-12: send it
+    # unauthenticated (an authenticated call gets 403); 202 means accepted. It can't be undone.
+    human: >-
+      curl -X POST https://api.github.com/credentials/revoke
+      -H "Accept: application/vnd.github+json"
+      -d '{"credentials": ["<the leaked token>"]}'

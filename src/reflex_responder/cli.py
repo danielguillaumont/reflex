@@ -888,9 +888,14 @@ def react(
         for a in added:
             why = f"  [unresolved: {a.unresolved}]" if a.unresolved else ""
             typer.echo(f"  {_show(a)}, due {a.due_at.strftime('%Y-%m-%d %H:%M:%S')} UTC{why}")
+        from reflex_responder.catalogs import containment_actions
+
         for d in decisions:
             if d.outcome == "would_ask":
                 typer.echo(f"  Needs a human: {d.action} on {short(d.credential)} ({d.policy})")
+                command = containment_actions()[d.action].command(d.credential, d.principal)
+                if command:
+                    typer.echo(f"    {command}")
     if not apply_due:
         typer.echo("Nothing was carried out.")
         return
