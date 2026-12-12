@@ -69,7 +69,7 @@ def _examples() -> list[tuple[str, str | None]]:
     return found
 
 
-@pytest.mark.parametrize("n", range(15))
+@pytest.mark.parametrize("n", range(19))
 def test_every_example_in_the_policy_docs(n: int, tmp_path: Path) -> None:
     examples = _examples()
     if n >= len(examples):
@@ -85,7 +85,7 @@ def test_every_example_in_the_policy_docs(n: int, tmp_path: Path) -> None:
 
 
 def test_every_docs_example_is_covered() -> None:
-    assert len(_examples()) == 15
+    assert len(_examples()) == 19
 
 
 def test_bad_yaml_names_the_line(tmp_path: Path) -> None:

@@ -73,7 +73,7 @@ actions are irreversible, so Reflex only asks a human.
 
 Each example below is checked by the tests, so this list stays true.
 
-### Anything but shadow mode
+### A mode that doesn't exist
 
 ```yaml
 version: 1
@@ -81,7 +81,60 @@ mode: enforce
 policies: []
 ```
 
-Refused with: `line 2: mode: v0.3 runs policies in shadow mode only`
+Refused with: `line 2: mode: mode must be shadow (record what Reflex would do) or react (do it)`
+
+### React without a scope
+
+```yaml
+version: 1
+mode: react
+never:
+  principals: ["arn:aws:iam::*:role/Reflex*"]
+```
+
+Refused with: `mode react needs a scope: list the aws_accounts and entra_tenants Reflex may act in`
+
+### React that could contain Reflex itself
+
+```yaml
+version: 1
+mode: react
+scope:
+  aws_accounts: ["111111111111"]
+```
+
+Refused with: `never.principals must cover Reflex's own role arn:aws:iam::111111111111:role/ReflexReadOnly`
+
+### An account ID that YAML turned into a number
+
+```yaml
+version: 1
+mode: react
+scope:
+  aws_accounts: [12345]
+never:
+  principals: ["arn:aws:iam::*:role/Reflex*"]
+```
+
+Refused with: `isn't a 12-digit AWS account ID`
+
+### A react policy Reflex accepts
+
+```yaml
+version: 1
+mode: react
+scope:
+  aws_accounts: ["111111111111"]
+  entra_tenants: ["00000000-0000-4000-8000-000000000001"]
+never:
+  principals: ["arn:aws:iam::*:role/Reflex*", "*break-glass*"]
+policies:
+  - name: aws-decoy-or-leaked-key
+    when: {detectors: [RFX-S-001, RFX-S-002], provider: aws}
+    do: aws.deactivate_access_key
+```
+
+Accepted.
 
 ### An unknown key
 

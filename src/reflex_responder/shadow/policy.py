@@ -4,6 +4,7 @@ action, and the guards around it. v0.3 accepts only ``mode: shadow``."""
 from __future__ import annotations
 
 import ipaddress
+import re
 from datetime import UTC, date, datetime, timedelta
 from fnmatch import fnmatchcase
 from pathlib import Path
@@ -240,11 +241,53 @@ class Suppression(BaseModel):
         return not self.principal or fnmatchcase(signal.principal or "", self.principal)
 
 
+MODES = ("shadow", "react")
+# Reflex's own AWS roles (docs/permissions.md). A react policy must never contain them.
+OWN_ROLES = ("ReflexReadOnly", "ReflexContain")
+AWS_ACCOUNT = re.compile(r"^\d{12}$")
+TENANT_ID = re.compile(r"^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$")
+
+
+class Scope(BaseModel):
+    """Where a react policy may act. Reflex refuses to act anywhere else."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    aws_accounts: list[str] = Field(default_factory=list)
+    entra_tenants: list[str] = Field(default_factory=list)
+
+    @field_validator("aws_accounts", mode="before")
+    @classmethod
+    def _accounts(cls, values: Any) -> Any:
+        for v in values if isinstance(values, list) else []:
+            if not isinstance(v, str) or not AWS_ACCOUNT.match(v):
+                raise ValueError(f"{v!r} isn't a 12-digit AWS account ID; quote it in YAML")
+        return values
+
+    @field_validator("entra_tenants")
+    @classmethod
+    def _tenants(cls, values: list[str]) -> list[str]:
+        for v in values:
+            if not TENANT_ID.match(v):
+                raise ValueError(f"{v!r} isn't an Entra tenant ID (a GUID)")
+        return [v.lower() for v in values]
+
+    def covers(self, provider: str, where: str | None) -> bool:
+        if where is None:
+            return False
+        if provider == "aws":
+            return where in self.aws_accounts
+        if provider == "entra":
+            return where.lower() in self.entra_tenants
+        return False
+
+
 class Policy(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     version: int
     mode: str
+    scope: Scope | None = None
     ratify_window: timedelta = timedelta(minutes=15)
     caps: Caps = Field(default_factory=Caps)
     never: Never = Field(default_factory=Never)
@@ -262,10 +305,8 @@ class Policy(BaseModel):
     @field_validator("mode")
     @classmethod
     def _mode(cls, value: str) -> str:
-        if value != "shadow":
-            raise ValueError(
-                "v0.3 runs policies in shadow mode only: Reflex doesn't act until v0.4"
-            )
+        if value not in MODES:
+            raise ValueError("mode must be shadow (record what Reflex would do) or react (do it)")
         return value
 
     @field_validator("ratify_window", mode="before")
@@ -277,6 +318,29 @@ class Policy(BaseModel):
         if window > MAX_RATIFY:
             raise ValueError("can't be longer than 24h")
         return window
+
+    @model_validator(mode="after")
+    def _react_needs_rails(self) -> Policy:
+        if self.mode != "react":
+            return self
+        if self.scope is None or not (self.scope.aws_accounts or self.scope.entra_tenants):
+            raise ValueError(
+                "mode react needs a scope: list the aws_accounts and entra_tenants Reflex may "
+                "act in"
+            )
+        for account in self.scope.aws_accounts:
+            for role in OWN_ROLES:
+                arn = f"arn:aws:iam::{account}:role/{role}"
+                if not self.never.matches("", arn):
+                    raise ValueError(
+                        f"mode react: never.principals must cover Reflex's own role {arn}, "
+                        "for example with 'arn:aws:iam::*:role/Reflex*'"
+                    )
+        return self
+
+    @property
+    def acts(self) -> bool:
+        return self.mode == "react"
 
     @model_validator(mode="after")
     def _unique(self) -> Policy:

@@ -1,6 +1,7 @@
 # Responder permissions
 
-Reflex runs with its own least-privilege identity. Everything here is read-only. The
+Reflex runs with its own least-privilege identity. Everything below is read-only, except the
+separate containment identity in [Containment (v0.4)](#containment-v04). The
 allowlists in `src/reflex_responder/safety.py` mirror these lists exactly; CI tests fail if a
 write operation is ever allowed.
 
@@ -104,3 +105,67 @@ timeline.
 **Limits:** without Enterprise Cloud there's no audit log API, so Trace is **Unknown** and the
 report says so; `--probe` still gives Identify and Reach. Audit log search never returns Git
 events (clone, fetch, push), so those always show as a gap.
+
+## Containment (v0.4)
+
+v0.4 React carries out Tier 1 containment actions. They run under a **separate** identity,
+never under `ReflexReadOnly`, and only from `reflex actions apply --execute` or
+`reflex actions undo --execute` (BUILD_PLAN 19). v0.4 has **not been run against a real
+account**: the calls below are checked against vendor docs and tested against stubbed APIs only.
+
+### AWS: the `ReflexContain` role
+
+Create it only in the accounts listed in the policy's `scope.aws_accounts`. The explicit deny
+keeps Reflex off its own roles, whatever the policy file says.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReflexContain",
+      "Effect": "Allow",
+      "Action": [
+        "iam:UpdateAccessKey",
+        "iam:PutUserPolicy",
+        "iam:DeleteUserPolicy",
+        "iam:PutRolePolicy",
+        "iam:DeleteRolePolicy",
+        "iam:ListAccessKeys",
+        "iam:GetUserPolicy",
+        "iam:GetRolePolicy"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "NeverReflexItself",
+      "Effect": "Deny",
+      "Action": "iam:*",
+      "Resource": "arn:aws:iam::*:role/Reflex*"
+    }
+  ]
+}
+```
+
+| Operation | Action, or why |
+|---|---|
+| `iam:UpdateAccessKey` | `aws.deactivate_access_key` (`Status=Inactive`) and its undo (`Status=Active`) |
+| `iam:PutUserPolicy`, `iam:DeleteUserPolicy` | `aws.deny_all_inline` and its undo; only the inline policy `ReflexDenyAll` |
+| `iam:PutRolePolicy`, `iam:DeleteRolePolicy` | `aws.revoke_role_sessions` and its undo; only the inline policy `AWSRevokeOlderSessions` |
+| `iam:ListAccessKeys`, `iam:GetUserPolicy`, `iam:GetRolePolicy` | Record each action's before and after state |
+
+Reflex refuses, before anything is sent, any other write, and any inline policy name other
+than its own two (`safety.py`, tested).
+
+### Entra ID: a separate containment app
+
+| Permission | Type | Action |
+|---|---|---|
+| `Application.ReadWrite.All` | Graph application | `entra.disable_service_principal` and its undo: `PATCH /v1.0/servicePrincipals/{id}` setting only `accountEnabled` |
+
+Microsoft lists `Application.ReadWrite.OwnedBy` as the least-privileged permission, but it
+only covers apps the caller owns, and the apps Reflex contains aren't its own. Reflex refuses
+any other Graph write, and any PATCH body other than `{"accountEnabled": true|false}`.
+
+Tier 2 actions (`entra.remove_client_secret`, `github.revoke_token`) need no permission:
+Reflex never carries them out, and prints the command for a human instead.
