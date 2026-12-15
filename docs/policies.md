@@ -11,6 +11,7 @@ pack shipped in `src/reflex_responder/shadow/default.yaml`.
 version: 1                        # required; only 1 exists
 mode: shadow                      # required; v0.3 refuses anything else
 ratify_window: 15m                # v0.4: time a human has to veto; 0m to 24h, default 15m
+follow_children: true             # v2.0: also act on what the credential made (lineage)
 caps: {per_hour: 3, per_day: 10}  # the most actions Reflex may want in an hour and a day
 never:                            # never contained automatically, whatever fires
   principals: ["arn:aws:iam::111111111111:role/break-glass*"]   # glob patterns
@@ -49,6 +50,16 @@ Accepted.
 - **`suppress`**: silences one detector for a principal (glob) or a credential until a date, with
   a reason. `reflex sense --policy` and `reflex corpus score --policy` report how many signals
   were suppressed.
+- **`follow_children`** (v2.0, lineage): when Reflex would act on a credential, or ask a human
+  to, it also decides on what that credential made from an hour before the alert onwards:
+  - an access key it created is deactivated;
+  - a role session it started has its role's sessions revoked;
+  - a secret added to an Entra app (read from the directory audit log) disables the app's
+    service principal, because removing one secret would leave the other;
+  - a deploy key or webhook a GitHub token created is an ask (Tier 2).
+
+  Children of children are followed too, and every child passes the never-list and the caps.
+  Default `false`; the default pack and the example react policy turn it on.
 - **`never`**, **`caps`** and **`ratify_window`** guard decisions in [`reflex shadow`](shadow.md), and
   later the real actions in v0.4.
 
@@ -65,6 +76,8 @@ check each one against vendor docs before it makes it.
 | `entra.disable_service_principal` | entra | 1 | app secrets (the whole app) | enable it again |
 | `entra.remove_client_secret` | entra | 2 | app secrets | none |
 | `github.revoke_token` | github | 2 | tokens | none |
+| `github.remove_deploy_key` | github | 2 | a deploy key a token made (lineage) | none |
+| `github.remove_webhook` | github | 2 | a webhook a token made (lineage) | none |
 
 Tier 1 actions are reversible, so v0.4 may take them on its own inside the guards. Tier 2
 actions are irreversible, so Reflex only asks a human.

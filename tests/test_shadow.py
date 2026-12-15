@@ -23,7 +23,7 @@ from reflex_responder.shadow.engine import (
     decide,
 )
 from reflex_responder.shadow.policy import Policy, default_path, load
-from tests import github_burst, sense_logs
+from tests import aws_burst, github_burst, sense_logs
 from tests.test_sense_gate import SCENARIOS, SENSE, Scenario, _options
 
 TODAY = date(2026, 12, 12)
@@ -71,7 +71,7 @@ def _shadow(tmp_path: Path, s: Scenario, *extra: str) -> tuple[list[Decision], l
 def test_each_attack_yields_its_expected_decision(s: Scenario, tmp_path: Path) -> None:
     decisions, alerts, output = _shadow(tmp_path, s)
     [alert] = alerts
-    [d] = decisions
+    [d] = [x for x in decisions if x.parent is None]
     action, outcome = EXPECTED[s.name]
     assert (d.action, d.outcome) == (action, outcome)
     assert d.credential == s.credential
@@ -386,3 +386,16 @@ def test_an_attack_on_a_key_already_switched_off_shows_the_earlier_decision(
     assert early.outcomes == ["earlier would_act"]
     assert early.contained_at is None
     assert early.label.credential in [w.decision.credential for w in s.wrong_containments]
+
+
+def test_lineage_follows_what_the_leaked_key_made(tmp_path: Path) -> None:
+    """aws-burst: the leaked key creates a second key and starts a role session during the
+    burst. Lineage (v2.0) decides on both, through the same guards."""
+    s = next(x for x in SCENARIOS if x.name == "aws-burst")
+    decisions, _, _ = _shadow(tmp_path, s)
+    children = {(d.credential, d.action, d.outcome) for d in decisions if d.parent}
+    assert children == {
+        (aws_burst.CHILD_KEY, "aws.deactivate_access_key", "would_act"),
+        (aws_burst.SESSION_KEY, "aws.revoke_role_sessions", "would_act"),
+    }
+    assert all(d.parent == s.credential for d in decisions if d.parent)

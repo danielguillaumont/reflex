@@ -9,6 +9,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - BUILD_PLAN section 22: the v2.0 plan, Ahead of the Leak, and `docs/landscape.md`, the
   research behind it.
+- Lineage containment (v2.0 A1): with `follow_children: true`, acting on a credential also acts
+  on what it made during the incident. New access keys are deactivated, role sessions revoked,
+  an Entra app that added a secret has its service principal disabled, and GitHub deploy keys
+  and webhooks are asks (`github.remove_deploy_key`, `github.remove_webhook`). Sense reads Entra
+  directory audits for credentials added to apps. The default pack and the example react policy
+  turn lineage on. The race gains `react-v2`; v1.0's contenders race v1.0's policy, frozen.
 
 ## [1.0.0] - 2026-12-14
 

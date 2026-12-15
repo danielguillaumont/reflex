@@ -30,7 +30,7 @@ that already holds one):
 
 | Option | Default | What it is |
 |---|---|---|
-| `--contender` | `react-15m` | `unopposed`, `shadow`, `react-15m`, `react-5m`, `react-oncall` or `react-principal` |
+| `--contender` | `react-15m` | `unopposed`, `shadow`, `react-15m`, `react-5m`, `react-oncall`, `react-principal` or `react-v2` |
 | `--log-delay` | `5m` | Mean delivery delay for every log source |
 | `--propagation` | `30s` | How long containment takes to take effect |
 | `--poll` | `1m` | How often Reflex reads new logs |
@@ -69,6 +69,7 @@ account `111111111111`. Every key ID is fake and labelled.
 | `react-5m` | The same, with a 5 minute window |
 | `react-oncall` | The same, plus a person who answers each alert after `--oncall` (30 minutes): they approve what is queued and carry out what Reflex only asks for |
 | `react-principal` | The same rules, switching off the whole principal: `aws.deny_all_inline` for the user, `entra.disable_service_principal` for the app |
+| `react-v2` | The example policy as v2.0 ships it: v1.0's rules plus lineage, so what the leaked credential made is contained too |
 
 ## Run the benchmark
 

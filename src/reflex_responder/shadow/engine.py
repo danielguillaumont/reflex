@@ -78,6 +78,9 @@ class Decision(BaseModel):
         None, description="would_act only: fires_at plus the ratify window"
     )
     guard: str | None = Field(None, description="Which guard stopped it, and why")
+    parent: str | None = Field(
+        None, description="Lineage (v2.0): the credential that made this one, when followed"
+    )
     blast_radius: BlastRadius
 
 

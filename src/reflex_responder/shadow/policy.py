@@ -289,6 +289,8 @@ class Policy(BaseModel):
     mode: str
     scope: Scope | None = None
     ratify_window: timedelta = timedelta(minutes=15)
+    # Lineage (v2.0): acting on a credential also acts on what it made during the incident.
+    follow_children: bool = False
     caps: Caps = Field(default_factory=Caps)
     never: Never = Field(default_factory=Never)
     networks: list[Network] = Field(default_factory=list)

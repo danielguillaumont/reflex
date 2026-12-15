@@ -15,7 +15,7 @@ from reflex_responder import cli
 from reflex_responder.models import Event, Result
 from reflex_responder.race import bench
 from reflex_responder.race.attack import SPEEDS
-from reflex_responder.race.engine import CONTENDERS, policy_for
+from reflex_responder.race.engine import policy_for
 from reflex_responder.race.scenarios import PROFILES
 from reflex_responder.sense import detectors
 from reflex_responder.sense.baseline import Baseline, build, role_of
@@ -58,7 +58,7 @@ def test_every_race_is_published(published: dict[str, Any]) -> None:
     assert (
         len(cells)
         == len(rows)
-        == len(bench.HELD_OUT) * len(PROFILES) * len(SPEEDS) * len(CONTENDERS)
+        == len(bench.HELD_OUT) * len(PROFILES) * len(SPEEDS) * len(bench.BENCH_CONTENDERS)
     )
     assert all(r["winner"] in ("reflex", "attacker") for r in rows)
     assert all(r["reasons"] for r in rows if r["winner"] == "attacker")
@@ -184,7 +184,7 @@ def test_cli_race_bench_small(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     )
     assert result.exit_code == 0, result.output
     data = json.loads((tmp_path / "results.json").read_text(encoding="utf-8"))
-    assert len(data["matrix"]) == len(PROFILES) * len(SPEEDS) * len(CONTENDERS)
+    assert len(data["matrix"]) == len(PROFILES) * len(SPEEDS) * len(bench.BENCH_CONTENDERS)
     assert (tmp_path / "results.md").read_text(encoding="utf-8").startswith("# Results")
 
 

@@ -394,6 +394,17 @@ def _load_rules(path: Path) -> Policy:
         _fail(str(exc))
 
 
+def _with_children(decisions: list[Any], rules: Any, result: Any) -> list[Any]:
+    """Lineage (v2.0): with ``follow_children``, add decisions for what each credential Reflex
+    would act on made during the incident."""
+    if not rules.follow_children:
+        return decisions
+    from reflex_responder.shadow.lineage import follow
+
+    made = [m for f in result.files for m in f.made]
+    return decisions + follow(decisions, made, rules, result.baseline)
+
+
 def _sense_core(
     paths: list[Path],
     *,
@@ -599,7 +610,9 @@ def shadow(
         rules=rules,
         policy_name=target.name,
     )
-    decisions = decide(raised, rules, result.baseline, suppressed=quiet)
+    decisions = _with_children(
+        decide(raised, rules, result.baseline, suppressed=quiet), rules, result
+    )
     jsonl, md = save_decisions(decisions, out, policy_name=target.name)
     typer.echo(f"Decisions: {md} and {jsonl.name}")
     typer.echo("Shadow mode: nothing was done.")
@@ -888,7 +901,9 @@ def react(
             rules=rules,
             policy_name=policy.name,
         )
-        decisions = decide(raised, rules, result.baseline, suppressed=quiet)
+        decisions = _with_children(
+            decide(raised, rules, result.baseline, suppressed=quiet), rules, result
+        )
         added = enqueue(decisions, rules, st, now=datetime.now(UTC), entra_tenant=entra_tenant)
         st.save()
         typer.echo(f"Queued {len(added)} new action(s) in {state}.")

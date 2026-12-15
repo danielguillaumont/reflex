@@ -45,6 +45,7 @@ class Logs:
     cloudtrail: list[dict[str, Any]] = field(default_factory=list)
     signins: list[dict[str, Any]] = field(default_factory=list)
     audit: list[dict[str, Any]] = field(default_factory=list)
+    directory: list[dict[str, Any]] = field(default_factory=list)  # Entra directory audits
 
     def _id(self) -> str:
         self.n += 1
@@ -107,7 +108,16 @@ class Logs:
         return f"signin:{sid}"
 
     def github(
-        self, t: datetime, hashed_token: str, actor: str, action: str, ip: str, ua: str, repo: str
+        self,
+        t: datetime,
+        hashed_token: str,
+        actor: str,
+        action: str,
+        ip: str,
+        ua: str,
+        repo: str,
+        *,
+        extra: dict[str, Any] | None = None,
     ) -> str:
         did = self._id()
         self.audit.append(
@@ -121,6 +131,43 @@ class Logs:
                 "hashed_token": hashed_token,
                 "org": "reflex-lab",
                 "repo": repo,
+                **(extra or {}),
             }
         )
         return f"audit:{did}"
+
+    def entra_credential_added(
+        self, t: datetime, app_id: str, app_name: str, key_id: str, ip: str
+    ) -> str:
+        """An app adds a client secret to itself: one Graph directoryAudit record. Field names
+        follow the Graph directoryAudit resource; TODO(verify) the KeyDescription format."""
+        aid = self._id()
+        self.directory.append(
+            {
+                "id": aid,
+                "category": "ApplicationManagement",
+                "activityDateTime": ct_time(t),
+                "activityDisplayName": (
+                    "Update application \u2013 Certificates and secrets management "
+                ),
+                "operationType": "Update",
+                "result": "success",
+                "initiatedBy": {"app": {"appId": app_id, "displayName": app_name, "ipAddress": ip}},
+                "targetResources": [
+                    {
+                        "id": aid,
+                        "displayName": app_name,
+                        "type": "Application",
+                        "modifiedProperties": [
+                            {
+                                "displayName": "KeyDescription",
+                                "oldValue": "[]",
+                                "newValue": f'["[KeyIdentifier={key_id},KeyType=Password,'
+                                'KeyUsage=Verify,DisplayName=]"]',
+                            }
+                        ],
+                    }
+                ],
+            }
+        )
+        return f"directory:{aid}"

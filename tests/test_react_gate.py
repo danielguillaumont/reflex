@@ -234,7 +234,7 @@ def test_gate_example_policy_has_the_default_packs_rules() -> None:
     test_shadow_gate.py) is for the default pack. The example react policy only adds mode, scope
     and the never-list, so the same decisions follow."""
     example, default = _example(), load(default_path(), today=TODAY)
-    for key in ("policies", "networks", "suppress", "caps", "ratify_window"):
+    for key in ("policies", "networks", "suppress", "caps", "ratify_window", "follow_children"):
         assert getattr(example, key) == getattr(default, key), key
     assert example.never.credentials == default.never.credentials == []
 

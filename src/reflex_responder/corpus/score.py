@@ -33,6 +33,7 @@ from reflex_responder.sense.inputs import HoneyList, load_leaks
 from reflex_responder.sense.logs import load_all
 from reflex_responder.sense.run import SenseRun, dedupe, detect
 from reflex_responder.shadow.engine import OUTCOMES, Decision, Ledger, decide
+from reflex_responder.shadow.lineage import follow
 from reflex_responder.shadow.policy import Policy, split_suppressed
 from reflex_responder.timeline import is_responder
 
@@ -167,6 +168,8 @@ def score(
         e.responder = is_responder(e)
     times = [e.time for e in events]
     issued = {i.child: i for f in files for i in f.issued}
+    made = [m for f in files for m in f.made]
+    acted: list[Decision] = []
     attack_refs = {ref for lb in labels for ref in lb.events}
     attacked_from = {
         lb.credential: compromised_at(lb).replace(hour=0, minute=0, second=0) for lb in labels
@@ -222,7 +225,11 @@ def score(
             )
         if policy is None:
             continue
-        for dec in decide(raised, policy, run.baseline, suppressed=silenced, ledger=ledger):
+        decided = decide(raised, policy, run.baseline, suppressed=silenced, ledger=ledger)
+        acted += decided
+        if policy.follow_children:
+            decided += follow(acted, made, policy, run.baseline, ledger=ledger)
+        for dec in decided:
             verdict, label = verdicts[dec.alert]
             out.decisions.append(
                 ScoredDecision(
