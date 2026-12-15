@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - BUILD_PLAN section 21: the v1.0 plan, The Race.
+- `reflex race run` (v1.0 T1): one simulated race. An emulated attacker acts against an in-memory
+  world; its log records reach Reflex after a delivery delay; Reflex polls them with its real
+  pipeline (Sense, the example react policy, Shadow's decisions, React's queue and executors).
+  Writes `race.json`. Same seed, same bytes. The race package imports nothing that can reach a
+  network, and its in-memory IAM and Graph (`react/simulated.py`) check every call against the
+  containment allowlist. See `docs/race.md`.
 
 ### Changed
 

@@ -1334,10 +1334,14 @@ contained.
 
 | # | Milestone | Build | Done when |
 |---|---|---|---|
-| **T1** | Race engine | `race/` package: clock, world, delivery, the Reflex loop over the real pipeline, the recorder; `reflex race run` with a minimal attacker; `race.json` | Same seed, same bytes. A minimal burst is detected and contained, and every containment call passes the allowlist. The race package can't reach a network (AST test: no boto3, httpx, socket or urllib imports). |
+| **T1** | Race engine | `race/` package: clock, world, delivery, the Reflex loop over the real pipeline, the recorder; `reflex race run` with a minimal attacker; `race.json` | Same seed, same bytes. A minimal burst is detected and contained, and every containment call passes the allowlist. The race package can't reach a network (AST test: no boto3, socket or urllib imports; httpx only as React's guarded client on an in-memory transport). |
 | **T2** | Attackers | The four plans at two speeds; adapting; stages; ground truth | Unopposed, every plan reaches `objective`. Against each contender the outcome is recorded with its reason. Every record the attacker writes uses documentation addresses and the fake account. |
 | **T3** | Benchmark | `reflex race bench`; seeds 111 to 120; sensitivity sweeps; benign cost; `docs/results-v1.0.md` | The results table lists every race with its denominators, including the losses. Benign cost is reported. A small fixed matrix runs in CI and matches its pinned hash. |
 | **T4** | Replay, write-up and gate | `race.html`; `docs/race.md`; README; release notes | The v1.0 gate passes in CI. |
+
+T1 note: the race's in-memory IAM and Graph live in `react/simulated.py`, not `race/`. Only React
+and `safety.py` may touch the containment allowlist (ADR-0004), and these clients check every
+call against it, as a live client's guard does.
 
 ### 21.7 v1.0 release gate
 
