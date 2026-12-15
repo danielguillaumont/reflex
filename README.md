@@ -9,13 +9,16 @@ hot stove before your brain feels the pain. Reflex gives your cloud the same ref
 token or app secret is abused, it makes a safe, reversible move straight away, then hands a
 human the full story.
 
-> **Status: v2.0.0 (Ahead of the Leak) is released. It has never been run against a real
-> account.** v0.4 can switch off a leaked credential on its own and undo it; v0.5 walks the owner
-> through replacing it and proves the old one is dead; v1.0 races Reflex against an emulated
-> attacker in a simulation; v2.0 acts on a provider's leak report, contains what the attacker
-> made and catches slow attackers. All of it has been tested only against stubbed and fake APIs
+> **Status: v3.0.0 (Contested) is released. It has never been run against a real account.**
+> v0.4 can switch off a leaked credential on its own and undo it; v0.5 walks the owner through
+> replacing it and proves the old one is dead; v1.0 races Reflex against an emulated attacker in
+> a simulation; v2.0 acts on a provider's leak report, contains what the attacker made and
+> catches slow attackers; v3.0 holds up against an attacker who has read Reflex's source. All of
+> it has been tested only against stubbed and fake APIs
 > ([v0.4 results](docs/results-v0.4.md), [v0.5 results](docs/results-v0.5.md),
-> [v1.0 results](docs/results-v1.0.md), [v2.0 results](docs/results-v2.0.md)).
+> [v1.0 results](docs/results-v1.0.md), [v2.0 results](docs/results-v2.0.md),
+> [v3.0 results](docs/results-v3.0.md)). Releases from v3.0.0 are signed by the build that made
+> them ([verify](docs/verify-release.md)).
 > Without `mode: react` and `--execute`, Reflex stays read-only. The live labs haven't been run, so every live number in
 > the results docs says "not measured yet"
 > ([why](docs/adr/0003-ship-v0.1-on-synthetic-fixtures.md)). The plan is in
@@ -237,6 +240,37 @@ In the race, nothing the attacker held still worked at the end in 60 of 80 priva
 still never beat an attacker who arrived within 45 seconds of a push. See
 [docs/results-v2.0.md](docs/results-v2.0.md).
 
+## What v3.0 adds
+
+**Contested:** Reflex is public, so an attacker can read it. v3.0 races six who have: they copy
+Reflex's user agent, frame production users, flood it with decoys, stop the trail, use the key
+quietly for days first, or leave a way back in and wait.
+
+```bash
+uv run reflex sense logs/*.json --trail-bucket my-trail-bucket
+uv run reflex logs verify cloudtrail-export/
+uv run reflex mcp out/
+uv run reflex race bench --release 3.0 --fixtures fixtures/sense/benign --out race-bench-v3
+```
+
+- **Self-defence:** a call is Reflex's own only with its user agent *and* its identity
+  (`RFX-S-009` flags the rest); a quarantine policy attached by anyone but AWS waits; caps keep
+  room for critical alerts.
+- **Blind spots:** an alert when someone turns off the trail, GuardDuty, Config, model
+  invocation logging or GitHub secret scanning (`RFX-S-010`); a source going quiet is a gap;
+  `reflex logs verify` checks CloudTrail digest files.
+- **Footholds:** access that outlives the stolen key is flagged (`RFX-S-011`) and asked about
+  until `reflex done`.
+- **AI-era credentials:** OpenAI, Google and Hugging Face keys at intake, one key used from many
+  new networks at once (`RFX-S-012`), and a read-only MCP server for AI assistants.
+- **Baseline maturity:** a network first seen lately with a tool the key never used isn't
+  trusted yet.
+
+Against v2.0.0's behaviour, the hiders went from 0 of 40 races alerted to 40 of 40, the framer
+from 40 wrong actions to 0, and the flooder's real key from never contained to contained in 20
+of 20, at the cost of decoy keys left for a human. Benign cost is unchanged. See
+[docs/results-v3.0.md](docs/results-v3.0.md).
+
 ## Roadmap
 
 | Version | Theme | What it adds |
@@ -248,6 +282,7 @@ still never beat an attacker who arrived within 45 seconds of a push. See
 | v0.5 | Heal | Rotation, proof the old credential is dead, move to short-lived credentials |
 | v1.0 | The Race | Public benchmark: emulated agentic attacker against Reflex |
 | v2.0 | Ahead of the Leak | Act on the leak report, contain what the attacker made, catch slow attacks, shrink credentials |
+| v3.0 | Contested | Hold up against an attacker who has read Reflex: self-defence, blind spots, footholds, AI-era keys, signed releases |
 
 ## Development
 
