@@ -11,6 +11,7 @@ Exit codes:
     7  heal verify: the old credential still works
 """
 
+import json
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -518,10 +519,18 @@ def sense(
             dir_okay=False,
         ),
     ] = None,
+    fmt: Annotated[
+        str,
+        typer.Option(
+            "--format", help="reflex, or ocsf to also write alerts as OCSF Detection Findings."
+        ),
+    ] = "reflex",
 ) -> None:
     """Read exported logs, learn what each credential normally does, and flag what isn't.
 
     Exits 5 when a detector fired."""
+    if fmt not in ("reflex", "ocsf"):
+        raise typer.BadParameter("--format: reflex or ocsf.")
     rules = _load_rules(policy) if policy else None
     _, raised, _ = _sense_core(
         paths,
@@ -534,6 +543,15 @@ def sense(
         rules=rules,
         policy_name=policy.name if policy else None,
     )
+    if fmt == "ocsf":
+        from reflex_responder.sense import interop
+
+        now = datetime.now(UTC)
+        findings = out / "alerts.ocsf.jsonl"
+        with findings.open("w", encoding="utf-8", newline="\n") as fh:
+            for a in raised:
+                fh.write(json.dumps(interop.ocsf(a, now=now)) + "\n")
+        typer.echo(f"OCSF: {findings} ({len(raised)} Detection Finding(s))")
     if not raised:
         typer.echo("No alerts.")
         return
@@ -1349,6 +1367,32 @@ def debt_cmd(
         raise typer.Exit(EXIT_SIGNALS)
 
 
+export_app = typer.Typer(help="Reflex's detections for other tools (v2.0).", no_args_is_help=True)
+app.add_typer(export_app, name="export")
+
+
+@export_app.command("sigma")
+def export_sigma(
+    out: Annotated[Path, typer.Option(help="Where the .yml rules go.")] = Path("sigma"),
+    honey: Annotated[
+        Path | None,
+        typer.Option(help="honey.yaml: also write a rule for the AWS decoy keys.", exists=True),
+    ] = None,
+) -> None:
+    """Sigma rules for the detections a single log record shows, and the ones it can't."""
+    from reflex_responder.sense import interop
+
+    rules = interop.sigma_rules(HoneyList.load(honey) if honey else None)
+    out.mkdir(parents=True, exist_ok=True)
+    for name, rule in rules.items():
+        (out / name).write_text(interop.sigma_yaml(rule), encoding="utf-8", newline="\n")
+        typer.echo(f"  {name}: {rule['title']}")
+    typer.echo(f"{len(rules)} Sigma rule(s) in {out}.")
+    typer.echo("Not expressible as one-record rules (they need history, rates or joins):")
+    for detector, why in interop.CANT.items():
+        typer.echo(f"  {detector}: {why}")
+
+
 @app.command("shrink")
 def shrink_cmd(
     paths: Annotated[
@@ -1372,8 +1416,6 @@ def shrink_cmd(
 ) -> None:
     """Least privilege from logs (v2.0): for each AWS identity, what it used and the IAM policy
     allowing exactly that. Read-only: Reflex prints the policies and a human applies them."""
-    import json
-
     from reflex_responder import shrink
     from reflex_responder.models import Grant
     from reflex_responder.sense.logs import load_all

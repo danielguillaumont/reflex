@@ -32,6 +32,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Reflex prints the policies and a human applies them. With `--case`, it lists what Reach found
   granted and unused. The race gains `react-v2-shrunk`, where the leaked key's user was shrunk
   before the leak: on held-out seeds no AWS attacker reached its objective (`docs/shrink.md`).
+- Interop (v2.0 A5): `reflex sense --format ocsf` also writes each alert as an OCSF Detection
+  Finding (`alerts.ocsf.jsonl`), and `reflex export sigma` writes Sigma rules for the detections
+  one log record shows: AWS's quarantine policy, an Entra app adding a credential, a GitHub deploy
+  key or webhook, and decoy keys. It lists the detectors Sigma can't express, with the reason
+  (`docs/interop.md`).
 
 ## [1.0.0] - 2026-12-14
 
