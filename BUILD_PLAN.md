@@ -1560,11 +1560,11 @@ See `docs/landscape-v3.md` for links. In short:
    - Caps: pending actions are tried in order of severity, then age. `caps.reserve` (default
      a third) of each cap is kept for critical alerts. Hitting a cap is written to the ledger
      and shown in `reflex status`.
-   - Ledger: `reflex ledger head` prints the head hash; `reflex ledger verify --expect HASH`
-     fails unless the chain still contains that line. Kept outside `.reflex/`, it catches a
-     rewrite.
+   - Ledger: `reflex verify` prints the head hash; `reflex verify --expect HASH` fails unless
+     the chain still contains that line. Kept outside `.reflex/`, it catches a rewrite.
    - Baseline maturity: networks and agents first seen in the last `maturity` (default 3 days)
-     of the baseline are learned but not trusted to make an event familiar.
+     of the baseline are learned but not trusted to make an event familiar. Moved to C5 when
+     building C1: it changes every baseline, so it lands with the race that measures it.
    - Untrusted text: every Markdown page renders log-derived text through one function that
      strips control characters, neutralises Markdown and HTML, and caps the length.
 2. **Blind spots (a gap is never silence).**

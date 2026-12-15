@@ -89,7 +89,9 @@ SCENARIOS = [
         "github-leak",
         [sense_logs.GITHUB_FILE],
         GITHUB_HASH,
-        [d.LEAK],
+        # v3.0: the fixture's one call with Reflex's user agent came from the leaked token, not
+        # from one of Reflex's identities, so RFX-S-009 joins the alert (high, one call).
+        [d.LEAK, d.POSING],
         _first(GITHUB_HASH, lambda e: e.time >= github_burst.LEAK),
         github_leaks=True,
     ),

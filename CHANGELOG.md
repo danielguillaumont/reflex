@@ -9,6 +9,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - BUILD_PLAN section 23: the v3.0 plan, Contested, and `docs/landscape-v3.md`, the research
   and the red team of v2.0.0 behind it.
+- Self-defence (v3.0 C1), from a red team of v2.0.0:
+  - **Fixed (security):** a log event with Reflex's user agent was set aside unread, so an
+    attacker who copied Reflex's public user agent hid from every Sense detector. A call is now
+    Reflex's own only with its user agent *and* one of its identities (`ReflexReadOnly`,
+    `ReflexContain`, or `reflex sense --responder`). `RFX-S-009`, "posing as Reflex", flags the
+    rest. The example policy contains on it.
+  - **Fixed (security):** AWS's quarantine policy attached by anyone but AWS counted as AWS's
+    exposure report and was acted on at once. It is now `RFX-S-007` at high, which waits.
+  - `caps.order: severity` and `caps.reserve_critical`, so decoy alerts can't use up the caps.
+  - `reflex verify --expect HEAD` catches a ledger rewritten from the start.
+  - Log text in Markdown pages (alerts, playbooks, reports) is rendered inert.
+  - v1.0's and v2.0's race contenders keep their release's policy, detectors and trust, so their
+    published results replay unchanged (`race/policy-v2.yaml`).
 
 ## [2.0.0] - 2026-12-14
 

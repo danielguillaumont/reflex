@@ -84,7 +84,26 @@ class VerifyResult:
     reason: str | None = None
 
 
-def verify(path: Path) -> VerifyResult:
+def verify(path: Path, expect: str | None = None) -> VerifyResult:
+    """Check the chain. With ``expect`` (v3.0), also check that a line with that hash is still
+    in it: a head written down outside the folder catches someone who rewrote the whole chain,
+    which an unkeyed chain alone cannot."""
+    result = _chain(path)
+    if not result.ok or expect is None:
+        return result
+    if expect not in _hashes(path):
+        return VerifyResult(
+            False, result.count, result.head, None, "the expected hash is no longer in the chain"
+        )
+    return result
+
+
+def _hashes(path: Path) -> set[str]:
+    with path.open(encoding="utf-8") as fh:
+        return {json.loads(raw)["hash"] for raw in fh if raw.strip()}
+
+
+def _chain(path: Path) -> VerifyResult:
     prev = GENESIS
     count = 0
     with path.open(encoding="utf-8") as fh:

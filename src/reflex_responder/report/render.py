@@ -12,6 +12,7 @@ from reflex_responder.findings import service_of
 from reflex_responder.ledger import Ledger
 from reflex_responder.ledger import canonical as _canonical
 from reflex_responder.models import Case, Event, Grade, Phase, Result
+from reflex_responder.text import md_text
 
 _ENV = Environment(
     loader=PackageLoader("reflex_responder", "report/templates"),
@@ -35,8 +36,8 @@ _ENV.filters["ts"] = _ts
 
 
 def _md_cell(value: object) -> str:
-    text = "" if value is None else str(value)
-    return text.replace("|", "\\|").replace("\n", " ")
+    """A Markdown table cell. Values come from logs, so they are made inert (v3.0)."""
+    return md_text(value, limit=300)
 
 
 _ENV.filters["md"] = _md_cell

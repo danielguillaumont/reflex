@@ -199,7 +199,10 @@ def test_cli_sense(tmp_path: Path) -> None:
     assert result.exit_code == EXIT_SIGNALS, result.output  # the Burst is flagged (S2)
     assert "cloudtrail, 51 events" in result.output
     assert "1 new network(s)" in result.output
-    assert "Set aside 1 of Reflex's own calls." in result.output
+    # v3.0: the one call with Reflex's user agent came from the leaked GitHub token, not from
+    # one of Reflex's identities, so it isn't set aside: it is flagged.
+    assert "Set aside" not in result.output
+    assert "RFX-S-009" in result.output
     assert (tmp_path / "baseline.json").exists()
 
 

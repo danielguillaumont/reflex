@@ -15,7 +15,9 @@ scope:
 ratify_window: 15m
 # Lineage (v2.0): acting on a credential also acts on what it made during the incident.
 follow_children: true
-caps: {per_hour: 3, per_day: 10}
+# v3.0: critical alerts go first, and one action an hour (and a day) is kept for them, so
+# decoy alerts can't use up the caps before the real one.
+caps: {per_hour: 3, per_day: 10, order: severity, reserve_critical: 1}
 never:
   principals: ["arn:aws:iam::*:role/Reflex*", "*break-glass*"]
   credentials: []
@@ -24,9 +26,18 @@ policies:
   # v2.0 leak watch: a provider reported the key exposed in public. Act at once: attackers find
   # public keys within minutes (docs/landscape.md), and the action is reversible.
   - name: aws-key-reported-exposed
-    when: {detectors: [RFX-S-007], provider: aws}
+    # v3.0: only the provider's own report is critical. A quarantine policy attached by anyone
+    # else is high, and waits for the normal window (docs/landscape-v3.md, framing).
+    when: {detectors: [RFX-S-007], provider: aws, min_severity: critical}
     do: aws.deactivate_access_key
     ratify_window: 0m
+  # v3.0: calls hiding behind Reflex's user agent from an identity that isn't Reflex's.
+  - name: aws-posing-as-reflex
+    when: {detectors: [RFX-S-009], provider: aws, min_severity: critical}
+    do: aws.deactivate_access_key
+  - name: aws-session-posing-as-reflex
+    when: {detectors: [RFX-S-009], provider: aws, min_severity: critical}
+    do: aws.revoke_role_sessions
   # v2.0 slow burn: a key sweeping the account from a network it never used, at any pace.
   - name: aws-recon-sweep
     when: {detectors: [RFX-S-008], provider: aws, min_severity: high}
@@ -50,6 +61,6 @@ policies:
     when: {detectors: [RFX-S-006]}
     do: entra.remove_client_secret
   - name: github-decoy-or-leaked-token
-    when: {detectors: [RFX-S-001, RFX-S-002, RFX-S-003, RFX-S-007, RFX-S-008], provider: github}
+    when: {detectors: [RFX-S-001, RFX-S-002, RFX-S-003, RFX-S-007, RFX-S-008, RFX-S-009], provider: github}
     do: github.revoke_token
 suppress: []

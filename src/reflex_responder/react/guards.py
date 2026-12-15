@@ -58,8 +58,9 @@ def check(
     ]
     hour = sum(1 for t in applied if now - HOUR < t <= now)
     day = sum(1 for t in applied if now - DAY < t <= now)
-    if hour >= policy.caps.per_hour:
+    per_hour, per_day = policy.caps.limits(action.severity == "critical")
+    if hour >= per_hour:
         return Refusal(f"cap reached: {hour} action(s) in the last hour", final=False)
-    if day >= policy.caps.per_day:
+    if day >= per_day:
         return Refusal(f"cap reached: {day} action(s) in the last day", final=False)
     return None

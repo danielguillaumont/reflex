@@ -1,0 +1,56 @@
+# v2.0's example react policy, frozen so the v2.0 contenders race as they did (BUILD_PLAN 23).
+# An example react policy: Reflex's default pack (shadow/default.yaml), switched to react.
+#
+# Copy it, then change the scope to your own accounts and tenants. The rules are the default
+# pack's, unchanged (tested), so the v0.3 shadow results apply to it: 0 wrong containments on
+# held-out synthetic data (docs/results-v0.3.md).
+#
+# Tier 1 actions are carried out after the ratify window, only by
+# `reflex react --apply-due --execute`. Tier 2 actions are never carried out: Reflex prints the
+# command for a human.
+version: 1
+mode: react
+scope:
+  aws_accounts: ["111111111111"]
+  entra_tenants: ["00000000-0000-4000-8000-0000000000a0"]
+ratify_window: 15m
+# Lineage (v2.0): acting on a credential also acts on what it made during the incident.
+follow_children: true
+caps: {per_hour: 3, per_day: 10}
+never:
+  principals: ["arn:aws:iam::*:role/Reflex*", "*break-glass*"]
+  credentials: []
+networks: []
+policies:
+  # v2.0 leak watch: a provider reported the key exposed in public. Act at once: attackers find
+  # public keys within minutes (docs/landscape.md), and the action is reversible.
+  - name: aws-key-reported-exposed
+    when: {detectors: [RFX-S-007], provider: aws}
+    do: aws.deactivate_access_key
+    ratify_window: 0m
+  # v2.0 slow burn: a key sweeping the account from a network it never used, at any pace.
+  - name: aws-recon-sweep
+    when: {detectors: [RFX-S-008], provider: aws, min_severity: high}
+    do: aws.deactivate_access_key
+  - name: aws-decoy-or-leaked-key
+    when: {detectors: [RFX-S-001, RFX-S-002], provider: aws}
+    do: aws.deactivate_access_key
+  - name: aws-machine-speed-key
+    when: {detectors: [RFX-S-003], provider: aws, min_severity: high}
+    do: aws.deactivate_access_key
+  - name: aws-llmjacking
+    when: {detectors: [RFX-S-005], min_severity: high}
+    do: aws.deactivate_access_key
+  - name: aws-stolen-or-bursting-session
+    when: {detectors: [RFX-S-003, RFX-S-004], provider: aws}
+    do: aws.revoke_role_sessions
+  - name: entra-decoy-app
+    when: {detectors: [RFX-S-001], provider: entra}
+    do: entra.disable_service_principal
+  - name: entra-app-from-new-network
+    when: {detectors: [RFX-S-006]}
+    do: entra.remove_client_secret
+  - name: github-decoy-or-leaked-token
+    when: {detectors: [RFX-S-001, RFX-S-002, RFX-S-003, RFX-S-007, RFX-S-008], provider: github}
+    do: github.revoke_token
+suppress: []

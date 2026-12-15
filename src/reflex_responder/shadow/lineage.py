@@ -126,9 +126,10 @@ def follow(
             else:
                 hour = sum(1 for x in ledger.acted if t - HOUR < x <= t)
                 day = sum(1 for x in ledger.acted if t - DAY < x <= t)
-                if hour >= policy.caps.per_hour:
+                per_hour, per_day = policy.caps.limits(parent.severity == "critical")
+                if hour >= per_hour:
                     outcome, guard = "capped", f"Cap reached: {hour} action(s) in the hour before."
-                elif day >= policy.caps.per_day:
+                elif day >= per_day:
                     outcome, guard = "capped", f"Cap reached: {day} action(s) in the day before."
                 else:
                     outcome = "would_act"
@@ -139,6 +140,7 @@ def follow(
                 id=_id(parent.id, child.credential, do),
                 policy=f"{parent.policy} (made by {parent.credential})",
                 alert=parent.alert,
+                severity=parent.severity,
                 credential=child.credential,
                 principal=principal,
                 source=CHILD_SOURCE[child.kind],

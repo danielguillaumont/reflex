@@ -74,6 +74,7 @@ from reflex_responder.shadow.policy import load as load_policy
 from reflex_responder.sources.aws import RESPONDER_ROLE, AwsSource
 from reflex_responder.sources.base import ResponseStore
 from reflex_responder.sources.http import HttpSource
+from reflex_responder.timeline import Responders
 
 EXIT_ERROR = 1
 EXIT_REFUSED = 3
@@ -417,6 +418,7 @@ def _sense_core(
     leaks: list[Path] | None,
     rules: Policy | None,
     policy_name: str | None,
+    responder: list[str] | None = None,
 ) -> tuple[SenseRun, list[Alert], list[Alert]]:
     """Run Sense as ``reflex sense`` does and save its files. Returns the run, the alerts, and
     alerts built from the signals the policy suppressed."""
@@ -429,7 +431,8 @@ def _sense_core(
         saved = Baseline.load(baseline) if baseline else None
         decoys = HoneyList.load(honey) if honey else None
         found = load_leaks(leaks) if leaks else None
-        result = sense_run(paths, window=span, since=start, baseline=saved)
+        own = Responders.of(responder or [])
+        result = sense_run(paths, window=span, since=start, baseline=saved, own=own)
     except (LogFormatError, InputError, ValueError) as exc:
         _fail(str(exc))
     for f in result.files:
@@ -462,7 +465,7 @@ def _sense_core(
         )
     ranges = rules.known_networks() if rules else None
     signals, quiet = split_suppressed(
-        detect(result, honey=decoys, leaks=found, ranges=ranges), rules
+        detect(result, honey=decoys, leaks=found, ranges=ranges, own=own), rules
     )
     if quiet:
         typer.echo(f"{len(quiet)} signal(s) suppressed by {policy_name or 'policy'}.")
@@ -525,6 +528,15 @@ def sense(
             "--format", help="reflex, or ocsf to also write alerts as OCSF Detection Findings."
         ),
     ] = "reflex",
+    responder: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--responder",
+            help="One of Reflex's own identities (an ARN, GitHub login or Entra app ID), beside "
+            "the ReflexReadOnly and ReflexContain roles. Repeat for more. Calls with Reflex's "
+            "user agent from anyone else raise RFX-S-009.",
+        ),
+    ] = None,
 ) -> None:
     """Read exported logs, learn what each credential normally does, and flag what isn't.
 
@@ -542,6 +554,7 @@ def sense(
         leaks=leaks,
         rules=rules,
         policy_name=policy.name if policy else None,
+        responder=responder,
     )
     if fmt == "ocsf":
         from reflex_responder.sense import interop
@@ -653,9 +666,20 @@ def shadow(
 
 @app.command()
 def verify(
-    case: Annotated[str, typer.Argument(help="Case folder, or a case ID under ./cases")],
+    case: Annotated[
+        str,
+        typer.Argument(help="Case folder, a case ID under ./cases, or a React state folder"),
+    ],
+    expect: Annotated[
+        str | None,
+        typer.Option(
+            help="A head hash written down earlier, outside the folder. Fails unless the chain "
+            "still contains it, which catches a ledger rewritten from the start."
+        ),
+    ] = None,
 ) -> None:
-    """Check a case folder's hash-chained ledger."""
+    """Check a hash-chained ledger. Write down the head it prints somewhere else (a ticket, a
+    chat message), and check against it later with --expect."""
     from reflex_responder.ledger import verify as verify_ledger
 
     try:
@@ -665,11 +689,12 @@ def verify(
     path = folder / LEDGER_FILE
     if not path.exists():
         _fail(f"{path} doesn't exist.")
-    result = verify_ledger(path)
+    result = verify_ledger(path, expect)
     if result.ok:
         typer.echo(f"OK: {result.count} entries, head {result.head}")
         return
-    typer.echo(f"BROKEN at line {result.first_bad_line}: {result.reason}", err=True)
+    where = f" at line {result.first_bad_line}" if result.first_bad_line else ""
+    typer.echo(f"BROKEN{where}: {result.reason}", err=True)
     raise typer.Exit(code=EXIT_ERROR)
 
 

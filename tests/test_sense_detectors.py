@@ -87,6 +87,9 @@ def test_fixtures_raise_exactly_the_expected_signals(tmp_path: Path) -> None:
         (d.SESSION, sense_logs.CI_SESSION),
         (d.AI_SPEND, sense_logs.AI_KEY),
         (d.WORKLOAD, entra_burst.KEY_ID),
+        # v3.0: the GitHub fixture's one call with Reflex's user agent was made with the leaked
+        # token, not by one of Reflex's identities, so it is flagged (high: a single call).
+        (d.POSING, github_hashed_token(github_burst.TOKEN)),
     ]
     assert "27 calls in 23 s from 203.0.113.66" in result.output
     assert "19 denied" in result.output

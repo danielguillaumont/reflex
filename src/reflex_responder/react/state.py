@@ -53,6 +53,7 @@ class PendingAction(BaseModel):
     id: str = Field(description="RFX-X- and 10 hex characters, from the decision")
     decision: str
     alert: str
+    severity: str | None = Field(None, description="The alert's severity (v3.0)")
     policy: str
     action: str
     tier: int

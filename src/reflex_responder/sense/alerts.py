@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from reflex_responder.models import Severity
 from reflex_responder.sense.signals import MAX_EVIDENCE, Signal, when
+from reflex_responder.text import md_text
 
 ALERTS_FILE = "alerts.jsonl"
 ALERTS_MD = "alerts.md"
@@ -133,7 +134,7 @@ def markdown(alerts: list[Alert]) -> str:
     ]
     for a in alerts:
         lines.append(
-            f"| {a.id} | {a.severity} | `{a.credential}` | {a.principal or '-'} | "
+            f"| {a.id} | {a.severity} | `{a.credential}` | {md_text(a.principal or '-')} | "
             f"{when(a.first_signal)} | {', '.join(a.detectors)} |"
         )
     for a in alerts:
@@ -141,12 +142,13 @@ def markdown(alerts: list[Alert]) -> str:
             "",
             f"## {a.id}: {a.severity}, `{a.credential}`",
             "",
-            f"- **Who:** {a.principal or 'unknown'} ({a.source})",
+            f"- **Who:** {md_text(a.principal or 'unknown')} ({a.source})",
             f"- **Activity from:** {when(a.first_event)}; "
             f"signals {when(a.first_signal)} to {when(a.last_signal)}",
             f"- **Networks:** {', '.join(a.networks) or 'unknown'}",
             "",
-            *[f"- {r}" for r in a.reasons],
+            # Reasons quote log text (user agents) the attacker chose: render it inert (v3.0).
+            *[f"- {md_text(r, limit=1000)}" for r in a.reasons],
             "",
             "Next:",
             "",

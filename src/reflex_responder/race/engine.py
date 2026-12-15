@@ -28,7 +28,7 @@ from reflex_responder.react.state import State
 from reflex_responder.sense.alerts import Alert
 from reflex_responder.sense.alerts import group as group_alerts
 from reflex_responder.sense.baseline import Baseline, build
-from reflex_responder.sense.detectors import UP_TO_V1
+from reflex_responder.sense.detectors import UP_TO_V1, UP_TO_V2
 from reflex_responder.sense.logs import Exposure, Issuance, Made, from_records
 from reflex_responder.sense.run import SenseRun, detect
 from reflex_responder.shadow.engine import Decision, Ledger, decide
@@ -43,9 +43,13 @@ HISTORY = timedelta(days=14)
 WINDOW = timedelta(hours=24)  # Sense examines the last day; the weeks before are its baseline
 EXAMPLE = Path(__file__).resolve().parents[1] / "react" / "example.yaml"
 V1_POLICY = Path(__file__).resolve().parent / "policy-v1.yaml"
+V2_POLICY = Path(__file__).resolve().parent / "policy-v2.yaml"
 V1_CONTENDERS = ("unopposed", "shadow", "react-15m", "react-5m", "react-oncall", "react-principal")
 # react-v2: the example policy as v2.0 ships it (lineage on).
-CONTENDERS = (*V1_CONTENDERS, "react-v2", "react-v2-shrunk")
+V2_CONTENDERS = ("react-v2", "react-v2-shrunk")
+CONTENDERS = (*V1_CONTENDERS, *V2_CONTENDERS)
+# Contenders that race an earlier release as it shipped: its policy, detectors and trust.
+LEGACY = frozenset((*V1_CONTENDERS, *V2_CONTENDERS))
 ROUTES = ("private", "public")
 # v1.0's contenders race v1.0's Reflex: its policy and its detectors, so published races replay.
 # react-principal: the same rules, switching off the whole principal instead of one credential,
@@ -135,7 +139,7 @@ class Settings:
 def policy_for(contender: str, *, today: date) -> Policy:
     """The contender's policy: v1.0's example policy for the v1.0 contenders, with their ratify
     window or actions; the example policy as shipped for ``react-v2``."""
-    rules = load(EXAMPLE if contender.startswith("react-v2") else V1_POLICY, today=today)
+    rules = load(V2_POLICY if contender.startswith("react-v2") else V1_POLICY, today=today)
     if contender == "react-5m":
         rules = rules.model_copy(update={"ratify_window": timedelta(minutes=5)})
     if contender == "react-principal":
@@ -363,7 +367,8 @@ class Race:
                 continue
             f = from_records(p.source, [p.record])
             for e in f.events:
-                e.responder = is_responder(e)
+                # Earlier contenders trusted Reflex's user agent alone, as v2.0 did (v3.0 fix).
+                e.responder = is_responder(e, trust_mark=self.s.contender in LEGACY)
             self.events += f.events
             self.issued.update({i.child: i for i in f.issued})
             self.made += f.made
@@ -398,6 +403,8 @@ class Race:
         found = detect(run, ranges=self.ranges)
         if self.s.contender in V1_CONTENDERS:
             found = [s for s in found if s.detector in UP_TO_V1]
+        elif self.s.contender in LEGACY:
+            found = [s for s in found if s.detector in UP_TO_V2]
         signals, quiet = split_suppressed(found, self.rules)
         raised = group_alerts(signals)
         for alert in raised:

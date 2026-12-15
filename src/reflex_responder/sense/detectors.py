@@ -13,6 +13,8 @@ from reflex_responder.sense.inputs import HoneyList, LeakReport
 from reflex_responder.sense.logs import Exposure, Issuance
 from reflex_responder.sense.networks import KnownNetworks
 from reflex_responder.sense.signals import Signal, evidence, networks, when
+from reflex_responder.timeline import DEFAULT as DEFAULT_OWN
+from reflex_responder.timeline import Responders, posing
 
 HONEY = "RFX-S-001"
 LEAK = "RFX-S-002"
@@ -22,8 +24,10 @@ AI_SPEND = "RFX-S-005"
 WORKLOAD = "RFX-S-006"
 EXPOSED = "RFX-S-007"
 SWEEP = "RFX-S-008"
+POSING = "RFX-S-009"
 # The detectors v0.2 to v1.0 shipped. Published v0.3 and v1.0 results replay with these.
 UP_TO_V1 = frozenset({HONEY, LEAK, BURST, SESSION, AI_SPEND, WORKLOAD})
+UP_TO_V2 = UP_TO_V1 | {EXPOSED, SWEEP}
 
 # A workload identity needs this many earlier sign-ins before a new network means anything.
 WORKLOAD_MIN_HISTORY = 3
@@ -259,7 +263,9 @@ def reported_exposed(
         if not creds and (user := _user_key(x.principal)) is not None:
             creds = keys_of.get(user, set())
         for cred in creds:
-            if cred in first:
+            if cred in first and x.confirmed and not first[cred][0].confirmed:
+                first[cred] = (x, [x.by, *first[cred][1]])  # the provider's own report leads
+            elif cred in first:
                 first[cred][1].append(x.by)
             else:
                 first[cred] = (x, [x.by])
@@ -270,6 +276,12 @@ def reported_exposed(
         also = f"; also {', '.join(sorted(set(by[1:]) - {by[0]}))}" if len(set(by)) > 1 else ""
         if x.credential is None:
             also += "; the report names the user, not the key, so every key of the user is covered"
+        doubt = (
+            ""
+            if x.confirmed
+            else " The report didn't come from the provider: check who made it before acting, "
+            "because anyone allowed to attach the policy can make one."
+        )
         out.append(
             Signal(
                 detector=EXPOSED,
@@ -278,10 +290,10 @@ def reported_exposed(
                 principal=principal_of.get(cred) or x.principal,
                 source="cloudtrail" if aws else "github:audit-log",
                 time=x.at,
-                severity=Severity.CRITICAL,
+                severity=Severity.CRITICAL if x.confirmed else Severity.HIGH,
                 reason=(
-                    f"{by[0]} reported this credential exposed{where} at {when(x.at)}{also}. "
-                    "Nothing has to use it first: switch it off now."
+                    f"{by[0]} reported this credential exposed{where} at {when(x.at)}{also}."
+                    + (" Nothing has to use it first: switch it off now." if x.confirmed else doubt)
                 ),
                 evidence=[],
                 first_event=x.at,
@@ -613,6 +625,45 @@ def workload_new_network(
                 evidence=evidence(new),
                 first_event=first.time,
                 networks=nets,
+            )
+        )
+    return out
+
+
+# -- RFX-S-009 Posing as Reflex (v3.0) ---------------------------------------------------------
+
+
+def posing_as_reflex(window: list[Event], own: Responders = DEFAULT_OWN) -> list[Signal]:
+    """Calls carrying Reflex's user agent from an identity that isn't Reflex's. Until v3.0 Reflex
+    set such calls aside unread; its user agent is public, so an attacker could hide behind it.
+    One call is high (Reflex's own ``heal verify --probe`` retest with the old secret looks like
+    this, and its ledger says so); more than one is critical."""
+    out = []
+    for cred, evs in by_credential([e for e in window if posing(e, own)]).items():
+        who = evs[0].principal or "an unknown identity"
+        n = len(evs)
+        out.append(
+            Signal(
+                detector=POSING,
+                title="Posing as Reflex",
+                credential=cred,
+                principal=evs[0].principal,
+                source=evs[0].source,
+                time=evs[0].time,
+                severity=Severity.CRITICAL if n > 1 else Severity.HIGH,
+                reason=(
+                    f"{n} call(s) carry Reflex's user agent but come from {who}, not from one of "
+                    "Reflex's identities (ReflexReadOnly, ReflexContain or --responder). "
+                    + (
+                        "If `reflex heal verify --probe` ran then, this is its retest: its ledger "
+                        "shows it."
+                        if n == 1
+                        else "Reflex makes one retest at most: this is someone hiding behind it."
+                    )
+                ),
+                evidence=evidence(evs),
+                first_event=evs[0].time,
+                networks=networks(evs),
             )
         )
     return out
