@@ -419,6 +419,7 @@ def _sense_core(
     rules: Policy | None,
     policy_name: str | None,
     responder: list[str] | None = None,
+    trail_buckets: list[str] | None = None,
 ) -> tuple[SenseRun, list[Alert], list[Alert]]:
     """Run Sense as ``reflex sense`` does and save its files. Returns the run, the alerts, and
     alerts built from the signals the policy suppressed."""
@@ -432,12 +433,21 @@ def _sense_core(
         decoys = HoneyList.load(honey) if honey else None
         found = load_leaks(leaks) if leaks else None
         own = Responders.of(responder or [])
-        result = sense_run(paths, window=span, since=start, baseline=saved, own=own)
+        result = sense_run(
+            paths,
+            window=span,
+            since=start,
+            baseline=saved,
+            own=own,
+            trail_buckets=trail_buckets or [],
+        )
     except (LogFormatError, InputError, ValueError) as exc:
         _fail(str(exc))
     for f in result.files:
         typer.echo(f"Read {f.path.name}: {f.format}, {len(f.events)} events, {f.skipped} skipped")
     typer.echo(f"Learning from before {result.since.isoformat()}; examining from then on.")
+    for q in result.quiet:
+        typer.echo(f"Gap: {q.text}")
     rows = result.summary()
     if not rows:
         typer.echo("No credential activity in the window.")
@@ -537,6 +547,14 @@ def sense(
             "user agent from anyone else raise RFX-S-009.",
         ),
     ] = None,
+    trail_bucket: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--trail-bucket",
+            help="A bucket your CloudTrail trails write to. Changes to its policy or lifecycle "
+            "raise RFX-S-010. Buckets named in CreateTrail or UpdateTrail records count too.",
+        ),
+    ] = None,
 ) -> None:
     """Read exported logs, learn what each credential normally does, and flag what isn't.
 
@@ -555,6 +573,7 @@ def sense(
         rules=rules,
         policy_name=policy.name if policy else None,
         responder=responder,
+        trail_buckets=trail_bucket,
     )
     if fmt == "ocsf":
         from reflex_responder.sense import interop
@@ -696,6 +715,36 @@ def verify(
     where = f" at line {result.first_bad_line}" if result.first_bad_line else ""
     typer.echo(f"BROKEN{where}: {result.reason}", err=True)
     raise typer.Exit(code=EXIT_ERROR)
+
+
+logs_app = typer.Typer(help="Exported logs themselves (v3.0).", no_args_is_help=True)
+app.add_typer(logs_app, name="logs")
+
+
+@logs_app.command("verify")
+def logs_verify(
+    folder: Annotated[
+        Path,
+        typer.Argument(
+            help="An export of a trail's bucket: AWSLogs/... with its CloudTrail-Digest files.",
+            exists=True,
+            file_okay=False,
+        ),
+    ],
+) -> None:
+    """Check CloudTrail log files against their digest files: altered or missing files and a
+    broken digest chain show up. Reads files only. Exits 5 when anything doesn't check out."""
+    from reflex_responder.sense.integrity import verify as verify_logs
+
+    result = verify_logs(folder)
+    for line in result.lines():
+        typer.echo(line)
+    if result.digests == 0:
+        typer.echo("No digest files found: nothing could be verified (a gap, not a pass).")
+        raise typer.Exit(code=EXIT_SIGNALS)
+    if not result.clean:
+        raise typer.Exit(code=EXIT_SIGNALS)
+    typer.echo("OK: every log file matches its digest, and the digest chain is whole.")
 
 
 corpus_app = typer.Typer(

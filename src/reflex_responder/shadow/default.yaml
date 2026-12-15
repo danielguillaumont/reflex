@@ -26,6 +26,16 @@ policies:
   - name: aws-session-posing-as-reflex
     when: {detectors: [RFX-S-009], provider: aws, min_severity: critical}
     do: aws.revoke_role_sessions
+  # v3.0: logging or detection turned off by a credential that never administered it. Blinding
+  # comes first in an attack, and everything after it is unseen: act at once (reversible).
+  - name: aws-defences-impaired
+    when: {detectors: [RFX-S-010], provider: aws, min_severity: critical}
+    do: aws.deactivate_access_key
+    ratify_window: 0m
+  - name: aws-session-defences-impaired
+    when: {detectors: [RFX-S-010], provider: aws, min_severity: critical}
+    do: aws.revoke_role_sessions
+    ratify_window: 0m
   # v2.0 slow burn: a key sweeping the account from a network it never used, at any pace.
   - name: aws-recon-sweep
     when: {detectors: [RFX-S-008], provider: aws, min_severity: high}
@@ -53,6 +63,6 @@ policies:
     do: entra.remove_client_secret
   # GitHub has no reversible action, so every GitHub policy asks a human.
   - name: github-decoy-or-leaked-token
-    when: {detectors: [RFX-S-001, RFX-S-002, RFX-S-003, RFX-S-007, RFX-S-008, RFX-S-009], provider: github}
+    when: {detectors: [RFX-S-001, RFX-S-002, RFX-S-003, RFX-S-007, RFX-S-008, RFX-S-009, RFX-S-010], provider: github}
     do: github.revoke_token
 suppress: []

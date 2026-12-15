@@ -108,6 +108,98 @@ class LogFile:
     issued: list[Issuance] = field(default_factory=list)
     made: list[Made] = field(default_factory=list)
     exposures: list[Exposure] = field(default_factory=list)
+    impairments: list[Impairment] = field(default_factory=list)  # v3.0
+    trail_buckets: set[str] = field(default_factory=set)  # v3.0: buckets trails write to
+
+
+@dataclass(frozen=True)
+class Impairment:
+    """A call that turns a defence off or down (v3.0, ``RFX-S-010``). ``bucket`` is set for a
+    bucket change, which only counts when the bucket is one a trail writes to."""
+
+    action: str
+    what: str
+    at: datetime
+    credential: str
+    principal: str | None
+    ok: bool
+    raw_ref: str | None
+    ip: str | None
+    bucket: str | None = None
+
+
+# What each call does to a defence. Event names are CloudTrail's, checked against the services'
+# API references; the S3, Event Data Store and GuardDuty filter names are marked to verify.
+IMPAIRS = {
+    "cloudtrail:StopLogging": "stopped a trail",
+    "cloudtrail:DeleteTrail": "deleted a trail",
+    "cloudtrail:UpdateTrail": "changed where or what a trail logs",
+    "cloudtrail:PutEventSelectors": "changed which events a trail records",
+    # TODO(verify): CloudTrail Lake event names for stopping or deleting an event data store.
+    "cloudtrail:StopEventDataStoreIngestion": "stopped a CloudTrail Lake event data store",
+    "cloudtrail:DeleteEventDataStore": "deleted a CloudTrail Lake event data store",
+    "guardduty:DeleteDetector": "deleted GuardDuty",
+    "guardduty:CreateIPSet": "added a GuardDuty trusted IP list",
+    "guardduty:UpdateIPSet": "changed a GuardDuty trusted IP list",
+    "guardduty:DisassociateFromAdministratorAccount": "left the GuardDuty administrator",
+    "guardduty:DisassociateFromMasterAccount": "left the GuardDuty administrator",
+    "config:StopConfigurationRecorder": "stopped AWS Config",
+    "config:DeleteConfigurationRecorder": "deleted AWS Config's recorder",
+    "config:DeleteDeliveryChannel": "deleted AWS Config's delivery channel",
+    "bedrock:DeleteModelInvocationLoggingConfiguration": "turned off model invocation logging",
+    "ec2:DeleteFlowLogs": "deleted VPC flow logs",
+    "securityhub:DisableSecurityHub": "turned off Security Hub",
+}
+# Only when the request turns the detector off, or makes a filter archive findings.
+# TODO(verify): requestParameters field names for UpdateDetector (enable) and CreateFilter (action).
+IMPAIRS_IF = {
+    "guardduty:UpdateDetector": ("enable", False, "turned GuardDuty off"),
+    "guardduty:CreateFilter": ("action", "ARCHIVE", "added a GuardDuty filter archiving findings"),
+    "guardduty:UpdateFilter": ("action", "ARCHIVE", "made a GuardDuty filter archive findings"),
+}
+# A change to a trail's bucket can stop delivery or delete the logs.
+# TODO(verify): CloudTrail's event name for PutBucketLifecycleConfiguration (PutBucketLifecycle).
+BUCKET_IMPAIRS = {
+    "s3:PutBucketLifecycle": "set a lifecycle rule on a trail's bucket",
+    "s3:PutBucketLifecycleConfiguration": "set a lifecycle rule on a trail's bucket",
+    "s3:PutBucketPolicy": "changed the policy of a trail's bucket",
+    "s3:DeleteBucketPolicy": "deleted the policy of a trail's bucket",
+    "s3:DeleteBucket": "deleted a trail's bucket",
+}
+
+
+def impairment(r: dict[str, Any], event: Event) -> Impairment | None:
+    req = r.get("requestParameters") or {}
+    what = IMPAIRS.get(event.action)
+    if event.action in IMPAIRS_IF:
+        key, value, text = IMPAIRS_IF[event.action]
+        what = text if req.get(key) == value else None
+    bucket = None
+    if event.action in BUCKET_IMPAIRS:
+        what, bucket = BUCKET_IMPAIRS[event.action], str(req.get("bucketName") or "")
+    if what is None or event.credential_id is None:
+        return None
+    return Impairment(
+        event.action,
+        what,
+        event.time,
+        event.credential_id,
+        event.principal,
+        event.result.value == "success",
+        event.raw_ref,
+        event.ip,
+        bucket or None,
+    )
+
+
+def trail_bucket(r: dict[str, Any]) -> str | None:
+    """The bucket a trail is created or updated to write to."""
+    if r.get("eventSource") != "cloudtrail.amazonaws.com":
+        return None
+    if r.get("eventName") not in ("CreateTrail", "UpdateTrail"):
+        return None
+    name = (r.get("requestParameters") or {}).get("s3BucketName")
+    return str(name) if name else None
 
 
 def read_bytes(path: Path) -> str:
@@ -195,10 +287,14 @@ def _records(path: Path, fmt: str, records: list[Any]) -> LogFile:
         ):
             out.made.append(child)
         event = to_sense_event(kind, r)
+        if kind == "cloudtrail" and (bucket := trail_bucket(r)) is not None:
+            out.trail_buckets.add(bucket)
         if event is None:
             out.skipped += 1
         else:
             out.events.append(event)
+            if kind == "cloudtrail" and (hit := impairment(r, event)) is not None:
+                out.impairments.append(hit)
     if fmt == "records":
         out.format = "+".join(sorted(kinds)) or "empty"
     return out

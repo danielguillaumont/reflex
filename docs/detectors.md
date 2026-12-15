@@ -78,6 +78,11 @@ Neither ever silences `RFX-S-001`, `RFX-S-002` or `RFX-S-004`.
   `hashed_token`, the same value the audit log records. Entra secrets can't be tied to a
   sign-in, so they are counted as unmatchable.
 
+| `RFX-S-010` | Defences impaired (v3.0) | A credential stops, deletes or edits a CloudTrail trail or its event selectors; deletes GuardDuty, turns it off, gives it a trusted IP list or a filter that archives findings; stops AWS Config; turns off Bedrock model invocation logging; deletes VPC flow logs; turns off Security Hub; or changes the policy or lifecycle of a bucket a trail writes to (named in `CreateTrail`/`UpdateTrail` records or with `--trail-bucket`). In GitHub: secret scanning, push protection or audit log streaming turned off. | critical when it succeeded and the credential never administered those services; high for a denied attempt or a credential that did | the first call |
+
+Sense also reports a **quiet source**: a log source whose records stop more than 2 hours before
+the others'. It is a gap (Unknown), printed with the run, never an alert and never "no activity".
+
 ## What each detector can't see
 
 - **Burst and session theft** need IPs. CloudTrail writes a service name such as
@@ -94,6 +99,9 @@ Neither ever silences `RFX-S-001`, `RFX-S-002` or `RFX-S-004`.
 - **New network for apps** needs 3 earlier sign-ins. A freshly rotated secret has no history
   and isn't judged.
 - People's own sign-ins (Entra user sign-ins) are out of scope for v0.2.
+- **Defences impaired** reads CloudTrail and the GitHub audit log. Removing Entra diagnostic
+  settings is in the Azure Activity Log, which Sense doesn't read. A trail stopped by someone
+  whose own records are in that trail is still seen: CloudTrail logs the `StopLogging` call.
 - **Posing as Reflex** knows Reflex's GitHub and Entra identities only when they are given
   with `--responder`. `reflex explain` still sets such calls aside for the person reading it,
   and notes any that didn't come from one of Reflex's identities.

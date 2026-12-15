@@ -22,6 +22,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - Log text in Markdown pages (alerts, playbooks, reports) is rendered inert.
   - v1.0's and v2.0's race contenders keep their release's policy, detectors and trust, so their
     published results replay unchanged (`race/policy-v2.yaml`).
+- Blind spots (v3.0 C2):
+  - `RFX-S-010`, defences impaired: a trail stopped, deleted or turned down, GuardDuty or
+    AWS Config turned off or given a trusted IP list, model invocation logging off, flow logs
+    deleted, a trail's bucket given a new policy or lifecycle (`--trail-bucket`), or GitHub
+    secret scanning and audit log streaming turned off. The example policy contains at once.
+  - A log source that stops while the others go on is reported as a gap.
+  - `reflex logs verify`: an export checked against its CloudTrail digest files. Missing and
+    altered log files and a broken digest chain are reported; signatures are not checked.
 
 ## [2.0.0] - 2026-12-14
 

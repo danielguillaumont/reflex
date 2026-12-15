@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from reflex_responder.models import Event, Result, Severity
 from reflex_responder.sense.baseline import Baseline, CredentialBaseline, explores, service
 from reflex_responder.sense.inputs import HoneyList, LeakReport
-from reflex_responder.sense.logs import Exposure, Issuance
+from reflex_responder.sense.logs import Exposure, Impairment, Issuance
 from reflex_responder.sense.networks import KnownNetworks
 from reflex_responder.sense.signals import Signal, evidence, networks, when
 from reflex_responder.timeline import DEFAULT as DEFAULT_OWN
@@ -25,6 +25,7 @@ WORKLOAD = "RFX-S-006"
 EXPOSED = "RFX-S-007"
 SWEEP = "RFX-S-008"
 POSING = "RFX-S-009"
+IMPAIRED = "RFX-S-010"
 # The detectors v0.2 to v1.0 shipped. Published v0.3 and v1.0 results replay with these.
 UP_TO_V1 = frozenset({HONEY, LEAK, BURST, SESSION, AI_SPEND, WORKLOAD})
 UP_TO_V2 = UP_TO_V1 | {EXPOSED, SWEEP}
@@ -660,6 +661,109 @@ def posing_as_reflex(window: list[Event], own: Responders = DEFAULT_OWN) -> list
                         if n == 1
                         else "Reflex makes one retest at most: this is someone hiding behind it."
                     )
+                ),
+                evidence=evidence(evs),
+                first_event=evs[0].time,
+                networks=networks(evs),
+            )
+        )
+    return out
+
+
+# -- RFX-S-010 Defences impaired (v3.0) --------------------------------------------------------
+
+# Services whose earlier use by the same credential makes a change look like administration.
+ADMIN_SERVICES = frozenset({"cloudtrail", "guardduty", "config", "securityhub"})
+# GitHub audit log actions that turn a defence off.
+# TODO(verify): action names in GitHub's audit log event reference.
+GITHUB_IMPAIRS = {
+    "secret_scanning.disable": "turned secret scanning off",
+    "secret_scanning_push_protection.disable": "turned push protection off",
+    "repository_secret_scanning.disable": "turned secret scanning off for a repository",
+    "repository_secret_scanning_push_protection.disable": "turned push protection off for a repo",
+    "audit_log_streaming.destroy": "deleted an audit log stream",
+    "audit_log_streaming.update": "changed an audit log stream",
+}
+
+
+def defences_impaired(
+    impairments: list[Impairment],
+    baseline: Baseline,
+    trail_buckets: set[str],
+    *,
+    since: datetime | None = None,
+) -> list[Signal]:
+    """A credential turns logging or detection off or down: stops or edits a trail, deletes
+    GuardDuty or gives it a trusted IP list, stops AWS Config, turns off model invocation
+    logging, or changes a trail's bucket so delivery stops or the logs expire. Attackers do
+    this first so the rest goes unseen (docs/landscape-v3.md). Whatever follows is a gap."""
+    hits = [
+        x
+        for x in impairments
+        if (since is None or x.at >= since) and (x.bucket is None or x.bucket in trail_buckets)
+    ]
+    by_cred: dict[str, list[Impairment]] = defaultdict(list)
+    for x in sorted(hits, key=lambda x: (x.at, x.raw_ref or "")):
+        by_cred[x.credential].append(x)
+    out = []
+    for cred, xs in by_cred.items():
+        known = baseline.get(cred)
+        done = [x for x in xs if x.ok]
+        admin = known is not None and {x.action.split(":", 1)[0] for x in xs} <= (
+            set(known.services) & ADMIN_SERVICES
+        )
+        severity = Severity.CRITICAL if done and not admin else Severity.HIGH
+        what = sorted({x.what for x in done}) or sorted({f"tried to {x.what} (denied)" for x in xs})
+        habit = (
+            " The credential administered these services before, so it may be routine: confirm "
+            "with its owner."
+            if admin
+            else ""
+        )
+        out.append(
+            Signal(
+                detector=IMPAIRED,
+                title="Defences impaired",
+                credential=cred,
+                principal=xs[0].principal,
+                source="cloudtrail",
+                time=xs[0].at,
+                severity=severity,
+                reason=(
+                    f"{xs[0].principal or cred} {'; '.join(what)} ({len(xs)} call(s) from "
+                    f"{when(xs[0].at)}). From here on, missing logs or findings are a gap, not "
+                    f"quiet.{habit}"
+                ),
+                evidence=[x.raw_ref for x in xs if x.raw_ref][:MAX_EVIDENCE_IMPAIR],
+                first_event=xs[0].at,
+                networks=sorted({x.ip for x in xs if x.ip}),
+            )
+        )
+    return out
+
+
+MAX_EVIDENCE_IMPAIR = 20
+
+
+def github_defences_impaired(window: list[Event]) -> list[Signal]:
+    """The GitHub side of ``RFX-S-010``: secret scanning, push protection or audit log streaming
+    turned off with a token."""
+    out = []
+    hits = [e for e in window if e.action.split(":", 1)[-1] in GITHUB_IMPAIRS]
+    for cred, evs in by_credential(hits).items():
+        what = sorted({GITHUB_IMPAIRS[e.action.split(":", 1)[-1]] for e in evs})
+        out.append(
+            Signal(
+                detector=IMPAIRED,
+                title="Defences impaired",
+                credential=cred,
+                principal=evs[0].principal,
+                source=evs[0].source,
+                time=evs[0].time,
+                severity=Severity.CRITICAL,
+                reason=(
+                    f"{evs[0].principal or 'The token'} {'; '.join(what)} at {when(evs[0].time)}. "
+                    "Leaked secrets pushed from now on may not be reported."
                 ),
                 evidence=evidence(evs),
                 first_event=evs[0].time,
