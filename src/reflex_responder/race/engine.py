@@ -14,6 +14,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from reflex_responder import shrink
 from reflex_responder.corpus.records import Logs
 from reflex_responder.models import Event
 from reflex_responder.race.attack import SPEEDS, STAGES, Attacker
@@ -44,7 +45,7 @@ EXAMPLE = Path(__file__).resolve().parents[1] / "react" / "example.yaml"
 V1_POLICY = Path(__file__).resolve().parent / "policy-v1.yaml"
 V1_CONTENDERS = ("unopposed", "shadow", "react-15m", "react-5m", "react-oncall", "react-principal")
 # react-v2: the example policy as v2.0 ships it (lineage on).
-CONTENDERS = (*V1_CONTENDERS, "react-v2")
+CONTENDERS = (*V1_CONTENDERS, "react-v2", "react-v2-shrunk")
 # v1.0's contenders race v1.0's Reflex: its policy and its detectors, so published races replay.
 # react-principal: the same rules, switching off the whole principal instead of one credential,
 # with actions v0.4 already has (both Tier 1, both undone by reflex react undo).
@@ -220,6 +221,13 @@ class Race:
                     self._schedule(source, r)
             self.counts[source] = len(records)
         events = from_records("history", old).events if old else []
+        if self.s.contender.endswith("-shrunk"):
+            # Shrink applied before the leak, from everything the key did until then.
+            ct = [r for r in self.logs.cloudtrail if self._time("cloudtrail", r) < self.t0]
+            used = shrink.usage(from_records("shrink", ct).events) if ct else {}
+            self.world.shrunk = {
+                arn.rsplit("/", 1)[-1]: u for arn, u in used.items() if ":user/" in arn
+            }
         return build(events, until=self.since)
 
     @staticmethod
@@ -440,6 +448,16 @@ class Race:
             "objective_calls": sum(a.stage == "objective" for a in ok),
             "ok_after_alert": sum(alert is not None and a.t >= alert for a in ok),
             "seconds_exposed": int(exposed.total_seconds()),
+            **(
+                {
+                    "denied_by_shrink": sum(a.shrunk for a in self.attacker.attempts),
+                    "objective_denied_by_shrink": sum(
+                        a.shrunk and a.stage == "objective" for a in self.attacker.attempts
+                    ),
+                }
+                if self.s.contender.endswith("-shrunk")
+                else {}
+            ),
         }
 
     def _kind(self, credential: str) -> str:

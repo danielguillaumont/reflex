@@ -45,3 +45,28 @@ In the race, human-paced `aws-smash` and `github-pat` now alert against `react-v
 detectors they never did. On seeds 111 to 113, human-paced `aws-smash` is contained and nothing
 it holds still works at the end. The GitHub token is an ask: v2.0 doesn't revoke tokens on its
 own.
+
+## Shrink (A4)
+
+`react-v2-shrunk` is `react-v2` in a world where the leaked key's IAM user was shrunk before the
+leak to what it had used (`reflex shrink` on its history: its CI deploy calls). Held-out race
+seeds 111 to 120, 10 races per row. Objective calls are the attacker's successful calls at its
+goal: secrets read, models invoked.
+
+| Attacker | Speed | `react-v2` objective calls | `react-v2-shrunk` objective calls | Objective calls denied by Shrink | Reflex wins, shrunk |
+|---|---|---|---|---|---|
+| aws-smash | agentic | 50 | 0 | 355 | 10/10 |
+| aws-smash | human | 30 | 0 | 112 | 1/10 |
+| aws-llmjack | agentic | 209 | 0 | 3,630 | 10/10 |
+| aws-llmjack | human | 76 | 0 | 1,217 | 10/10 |
+
+With the key shrunk, no attacker reached its objective in any race: every call outside the key's
+deploy work was AccessDenied, including the second key, the role assumption and every model
+call. Containment still matters: a shrunk key still works for what it does normally.
+
+**Human-paced `aws-smash` against a shrunk key alerts in only 1 of 10 races.** Its look-around is
+almost all AccessDenied, and the sweep rule counts only successful calls; at human pace the burst
+rule doesn't fire either. The key is never contained, though it can't do anything the deploy job
+couldn't. A rule for a key that suddenly collects AccessDenied at any pace is left for after v2.0.
+
+Only AWS keys are shrunk. Entra and GitHub races are the same as `react-v2`.

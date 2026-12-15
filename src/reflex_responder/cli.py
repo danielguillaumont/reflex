@@ -1349,6 +1349,82 @@ def debt_cmd(
         raise typer.Exit(EXIT_SIGNALS)
 
 
+@app.command("shrink")
+def shrink_cmd(
+    paths: Annotated[
+        list[Path],
+        typer.Argument(
+            help="Exported CloudTrail logs: what each identity used.", exists=True, dir_okay=False
+        ),
+    ],
+    case: Annotated[
+        Path | None,
+        typer.Option(
+            help="A Reach case folder: also list what it found granted and unused.",
+            exists=True,
+            file_okay=False,
+        ),
+    ] = None,
+    principal: Annotated[
+        str | None, typer.Option(help="Only this identity (an IAM user or role ARN).")
+    ] = None,
+    out: Annotated[Path, typer.Option(help="Where shrink.md and shrink.json go.")] = Path("shrink"),
+) -> None:
+    """Least privilege from logs (v2.0): for each AWS identity, what it used and the IAM policy
+    allowing exactly that. Read-only: Reflex prints the policies and a human applies them."""
+    import json
+
+    from reflex_responder import shrink
+    from reflex_responder.models import Grant
+    from reflex_responder.sense.logs import load_all
+    from reflex_responder.sense.run import dedupe
+    from reflex_responder.timeline import is_responder
+
+    events = dedupe(e for f in load_all(paths) for e in f.events)
+    for e in events:
+        e.responder = is_responder(e)
+    found = shrink.usage(events)
+    if principal is not None:
+        found = {k: v for k, v in found.items() if k == principal}
+    grants: dict[str, list[Grant]] | None = None
+    if case is not None:
+        c = Case.model_validate_json((case / "case.json").read_text("utf-8"))
+        ident = c.identity
+        # Reach records an IAM user by name and account; Shrink keys identities by ARN.
+        who = (
+            f"arn:aws:iam::{ident.account}:user/{ident.principal_name}"
+            if ident and ident.provider == "aws" and ident.principal_type == "IAM user"
+            else None
+        )
+        if who is None:
+            typer.echo("The case isn't for an IAM user: granted and unused isn't listed.")
+        grants = {who: c.grants} if who else {}
+    out.mkdir(parents=True, exist_ok=True)
+    md = out / "shrink.md"
+    md.write_text(shrink.markdown(found, grants) + "\n", encoding="utf-8", newline="\n")
+    data = {
+        who: {
+            "calls": u.calls,
+            "days": len(u.days),
+            "actions": dict(sorted(u.actions.items())),
+            "policy": u.policy(),
+            **(
+                {"granted_unused": [g.permission for g in shrink.unused_grants(u, grants[who])]}
+                if grants and who in grants
+                else {}
+            ),
+        }
+        for who, u in found.items()
+    }
+    js = out / "shrink.json"
+    js.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
+    for who, u in found.items():
+        typer.echo(f"{who}: {len(u.actions)} actions across {len(u.services())} services")
+    if not found:
+        typer.echo("No AWS identity made a successful call in these logs.")
+    typer.echo(f"Shrink: {md} and {js}. Nothing was changed.")
+
+
 # -- v1.0 The Race ----------------------------------------------------------------------------
 
 race_app = typer.Typer(
