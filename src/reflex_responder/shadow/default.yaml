@@ -3,6 +3,8 @@
 version: 1
 mode: shadow
 ratify_window: 15m
+# Lineage (v2.0): acting on a credential also acts on what it made during the incident.
+follow_children: true
 caps: {per_hour: 3, per_day: 10}
 never:
   principals: []

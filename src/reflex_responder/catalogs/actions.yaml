@@ -71,3 +71,26 @@ actions:
       curl -X POST https://api.github.com/credentials/revoke
       -H "Accept: application/vnd.github+json"
       -d '{"credentials": ["<the leaked token>"]}'
+  # Lineage (v2.0): footholds a GitHub token made. Reflex only asks; a human removes them.
+  # TODO(verify): the gh CLI commands, checked only against memory of `gh repo deploy-key` and
+  # the REST endpoint DELETE /repos/{owner}/{repo}/hooks/{hook_id}.
+  - id: github.remove_deploy_key
+    provider: github
+    tier: 2
+    call: "DELETE /repos/{owner}/{repo}/keys/{key_id}"
+    undo: "None: the owner adds the key again."
+    permission: "Repository admin"
+    breaks: "Whatever deploys with this key."
+    applies_to: [deploy-key]
+    verified: false
+    human: "gh repo deploy-key delete <key id> --repo {principal}"
+  - id: github.remove_webhook
+    provider: github
+    tier: 2
+    call: "DELETE /repos/{owner}/{repo}/hooks/{hook_id}"
+    undo: "None: the owner creates the webhook again."
+    permission: "Repository admin"
+    breaks: "Whatever receives this webhook's events."
+    applies_to: [webhook]
+    verified: false
+    human: "gh api -X DELETE repos/{principal}/hooks/{credential}"

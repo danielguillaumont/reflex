@@ -22,11 +22,13 @@ from reflex_responder.corpus.records import Logs
 from reflex_responder.corpus.score import score
 from reflex_responder.race import delivery
 from reflex_responder.race.attack import SPEEDS, Held, Plan
-from reflex_responder.race.engine import CONTENDERS, EXAMPLE, Race, Settings, policy_for, run
+from reflex_responder.race.engine import EXAMPLE, V1_CONTENDERS, Race, Settings, policy_for, run
 from reflex_responder.race.scenarios import PROFILES, Scenario
 from reflex_responder.race.world import EPOCH, World
 
 SCHEMA = 1
+# The contenders the published benchmark covers.
+BENCH_CONTENDERS = V1_CONTENDERS
 HELD_OUT = tuple(range(111, 121))
 SWEEP_SEEDS = HELD_OUT[:5]
 SWEEP_DELAYS = (timedelta(minutes=1), timedelta(minutes=5), timedelta(minutes=15))
@@ -100,7 +102,7 @@ def matrix(seeds: Iterable[int]) -> list[dict[str, Any]]:
         for seed in seeds
         for a in PROFILES
         for speed in sorted(SPEEDS)
-        for c in CONTENDERS
+        for c in BENCH_CONTENDERS
     ]
 
 
@@ -138,7 +140,9 @@ def sweep(seeds: Iterable[int]) -> list[dict[str, Any]]:
 def pinned_hash() -> str:
     """Every attacker at agentic speed against every contender, seed 7: pinned in a test, so
     Linux and Windows must agree byte for byte."""
-    rows = [one(settings_for(PINNED_SEED, a, "agentic", c)) for a in PROFILES for c in CONTENDERS]
+    rows = [
+        one(settings_for(PINNED_SEED, a, "agentic", c)) for a in PROFILES for c in BENCH_CONTENDERS
+    ]
     return hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()
 
 
@@ -307,7 +311,7 @@ def markdown(b: dict[str, Any]) -> str:
         "|---|---|---|---|---|---|",
     ]
     for (c,), rs in sorted(
-        groups(rows, "contender").items(), key=lambda kv: CONTENDERS.index(kv[0][0])
+        groups(rows, "contender").items(), key=lambda kv: BENCH_CONTENDERS.index(kv[0][0])
     ):
         out.append(
             f"| {c} | {sum(r['winner'] == 'reflex' for r in rs)}/{len(rs)} "
@@ -325,7 +329,7 @@ def markdown(b: dict[str, Any]) -> str:
     ]
     for (a, sp, c), rs in sorted(
         groups(rows, "attacker", "speed", "contender").items(),
-        key=lambda kv: (PROFILES.index(kv[0][0]), kv[0][1], CONTENDERS.index(kv[0][2])),
+        key=lambda kv: (PROFILES.index(kv[0][0]), kv[0][1], BENCH_CONTENDERS.index(kv[0][2])),
     ):
         base = alone[(a, sp)]
         out.append(
@@ -348,7 +352,7 @@ def markdown(b: dict[str, Any]) -> str:
     ]
     for (a, c), rs in sorted(
         groups([r for r in rows if r["contender"] != "unopposed"], "attacker", "contender").items(),
-        key=lambda kv: (PROFILES.index(kv[0][0]), CONTENDERS.index(kv[0][1])),
+        key=lambda kv: (PROFILES.index(kv[0][0]), BENCH_CONTENDERS.index(kv[0][1])),
     ):
         counts = Counter(k for r in rs for k in {reason_kind(x) for x in r["reasons"]})
         for reason, k in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])):

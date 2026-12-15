@@ -280,8 +280,7 @@ class Attacker:
     def _entra(self, now: datetime, h: Held, call: Call, ok: bool) -> tuple[str, str | None]:
         if call.op == "addPassword":
             # The leaked app adds a secret to itself (it holds Application.ReadWrite.OwnedBy
-            # and owns itself). That is written to Entra's audit log, which Sense doesn't read,
-            # so the race writes no record Sense could see.
+            # and owns itself). Entra writes it to the directory audit log (v2.0 reads it).
             if not ok:
                 return "", None
             self._made += 1
@@ -294,7 +293,8 @@ class Attacker:
                 )
             )
             self.world.add_secret(made, str(h.app_id))
-            return "", made
+            ref = self.logs.entra_credential_added(now, str(h.app_id), APP_NAME, made, self.ip)
+            return ref, made
         # AADSTS7000222 is "the provided client secret keys are expired"; TODO(verify) the code
         # Entra logs for a removed secret and for a disabled service principal.
         ref = self.logs.signin(
@@ -313,7 +313,14 @@ class Attacker:
             self._made += 1
             self.world.add_deploy_key(made)
         ref = self.logs.github(
-            now, h.credential, str(h.actor), call.op, self.ip, GITHUB_UA, str(call.repo)
+            now,
+            h.credential,
+            str(h.actor),
+            call.op,
+            self.ip,
+            GITHUB_UA,
+            str(call.repo),
+            extra={"fingerprint": made} if made else None,
         )
         return ref, made
 

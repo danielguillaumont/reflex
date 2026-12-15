@@ -27,9 +27,10 @@ from reflex_responder.react.state import State
 from reflex_responder.sense.alerts import Alert
 from reflex_responder.sense.alerts import group as group_alerts
 from reflex_responder.sense.baseline import Baseline, build
-from reflex_responder.sense.logs import Issuance, from_records
+from reflex_responder.sense.logs import Issuance, Made, from_records
 from reflex_responder.sense.run import SenseRun, detect
 from reflex_responder.shadow.engine import Decision, Ledger, decide
+from reflex_responder.shadow.lineage import follow
 from reflex_responder.shadow.policy import Policy, load, split_suppressed
 from reflex_responder.timeline import is_responder
 
@@ -39,14 +40,17 @@ T0 = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
 HISTORY = timedelta(days=14)
 WINDOW = timedelta(hours=24)  # Sense examines the last day; the weeks before are its baseline
 EXAMPLE = Path(__file__).resolve().parents[1] / "react" / "example.yaml"
-CONTENDERS = ("unopposed", "shadow", "react-15m", "react-5m", "react-oncall", "react-principal")
+V1_POLICY = Path(__file__).resolve().parent / "policy-v1.yaml"
+V1_CONTENDERS = ("unopposed", "shadow", "react-15m", "react-5m", "react-oncall", "react-principal")
+# react-v2: the example policy as v2.0 ships it (lineage on).
+CONTENDERS = (*V1_CONTENDERS, "react-v2")
 # react-principal: the same rules, switching off the whole principal instead of one credential,
 # with actions v0.4 already has (both Tier 1, both undone by reflex react undo).
 PRINCIPAL_ACTIONS = {
     "aws.deactivate_access_key": "aws.deny_all_inline",
     "entra.remove_client_secret": "entra.disable_service_principal",
 }
-SOURCES = {"cloudtrail": "aws", "signins": "entra", "audit": "github"}
+SOURCES = {"cloudtrail": "aws", "signins": "entra", "audit": "github", "directory": "entra"}
 
 
 @dataclass(frozen=True)
@@ -76,7 +80,12 @@ class Settings:
             raise ValueError("the poll interval and the duration must be positive")
 
     def delay(self, source: str) -> Delay:
-        return {"cloudtrail": self.cloudtrail, "signins": self.entra, "audit": self.github}[source]
+        return {
+            "cloudtrail": self.cloudtrail,
+            "signins": self.entra,
+            "directory": self.entra,
+            "audit": self.github,
+        }[source]
 
     def describe(self) -> dict[str, Any]:
         return {
@@ -97,8 +106,9 @@ class Settings:
 
 
 def policy_for(contender: str, *, today: date) -> Policy:
-    """The example react policy as shipped, with the contender's ratify window."""
-    rules = load(EXAMPLE, today=today)
+    """The contender's policy: v1.0's example policy for the v1.0 contenders, with their ratify
+    window or actions; the example policy as shipped for ``react-v2``."""
+    rules = load(EXAMPLE if contender.startswith("react-v2") else V1_POLICY, today=today)
     if contender == "react-5m":
         rules = rules.model_copy(update={"ratify_window": timedelta(minutes=5)})
     if contender == "react-principal":
@@ -127,6 +137,8 @@ def _ref(source: str, r: dict[str, Any]) -> str:
         return f"cloudtrail:{r['awsRegion']}:{r['eventID']}"
     if source == "signins":
         return f"signin:{r['id']}"
+    if source == "directory":
+        return f"directory:{r['id']}"
     return f"audit:{r['_document_id']}"
 
 
@@ -152,11 +164,13 @@ class Race:
         self.logs = Logs(settings.seed)
         self.world = World(self.logs, propagation=settings.propagation)
         self.delivery_rng = random.Random(f"{settings.seed}:delivery")  # noqa: S311 - a reproducible simulation, not a secret
+        self.directory_rng = random.Random(f"{settings.seed}:directory")  # noqa: S311 - a reproducible simulation, not a secret
         self.pending: list[_Pending] = []
         self.counts = dict.fromkeys(SOURCES, 0)
         self.seq = 0
         self.events: list[Event] = []
         self.issued: dict[str, Issuance] = {}
+        self.made: list[Made] = []
         self.delivered: dict[str, datetime] = {}
         self.reflex: list[dict[str, Any]] = []
         self.rules = policy_for(settings.contender, today=t0.date())
@@ -212,13 +226,17 @@ class Race:
             raw = str(r["eventTime"])
         elif source == "signins":
             raw = str(r["createdDateTime"])
+        elif source == "directory":
+            raw = str(r["activityDateTime"])
         else:
             return datetime.fromtimestamp(int(r["@timestamp"]) / 1000, tz=UTC)
         return datetime.fromisoformat(raw.replace("Z", "+00:00"))
 
     def _schedule(self, source: str, r: dict[str, Any]) -> None:
         t = self._time(source, r)
-        delay = self.s.delay(source).draw(self.delivery_rng)
+        # Directory audits draw from their own stream, so v1.0's races keep their delays.
+        rng = self.directory_rng if source == "directory" else self.delivery_rng
+        delay = self.s.delay(source).draw(rng)
         self.seq += 1
         heapq.heappush(self.pending, _Pending(t + delay, self.seq, source, r, _ref(source, r)))
 
@@ -264,6 +282,7 @@ class Race:
                 e.responder = is_responder(e)
             self.events += f.events
             self.issued.update({i.child: i for i in f.issued})
+            self.made += f.made
             self.dirty = True
         if self.s.contender == "unopposed":
             return
@@ -304,6 +323,13 @@ class Race:
                 continue
             self.decisions[d.id] = d
             self._note(now, d.outcome, d.credential, d.action)
+        if self.rules.follow_children:
+            acted = list(self.decisions.values())
+            children = follow(acted, self.made, self.rules, self.baseline, ledger=self.ledger)
+            for d in children:
+                self.decisions[d.id] = d
+                self._note(now, d.outcome, d.credential, f"{d.action} (made by {d.parent})")
+            new += children
         if self.s.contender != "shadow":
             for a in enqueue(new, self.rules, self.state, now=now, entra_tenant=TENANT):
                 self._note(now, "queued", a.credential, f"{a.action}, due {_iso(a.due_at)}")

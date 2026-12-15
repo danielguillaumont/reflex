@@ -5,6 +5,8 @@ Formats, told apart by shape:
 - CloudTrail as delivered to S3: ``{"Records": [...]}``, plain or gzip.
 - ``aws cloudtrail lookup-events`` output: ``{"Events": [{"CloudTrailEvent": "<json>"}]}``.
 - Entra service principal sign-ins from Graph: ``{"value": [...]}`` or a bare list.
+- Entra directory audits from Graph (v2.0): the same shapes. Only credentials added to an app
+  are read; the rest are skipped.
 - GitHub org audit log: a JSON list (export) or JSON lines (stream).
 - Reflex's own ``timeline.jsonl``.
 
@@ -20,6 +22,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import re
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -61,6 +64,24 @@ class Issuance:
     role_arn: str | None = None
 
 
+@dataclass(frozen=True)
+class Made:
+    """A credential (or a foothold such as a deploy key) one credential made: what lineage
+    containment follows (BUILD_PLAN 22.2).
+
+    ``kind`` is ``access-key``, ``session``, ``app-secret``, ``deploy-key`` or ``webhook``.
+    ``parent`` is the credential that made it; for Entra, the app ID that made the change.
+    ``owner`` is what the child belongs to: the IAM user ARN of a new access key, the role ARN
+    of a session, the app ID of a new secret, the repository of a deploy key or webhook."""
+
+    credential: str
+    parent: str
+    kind: str
+    at: datetime
+    op: str
+    owner: str | None
+
+
 @dataclass
 class LogFile:
     path: Path
@@ -68,6 +89,7 @@ class LogFile:
     events: list[Event]
     skipped: int = 0
     issued: list[Issuance] = field(default_factory=list)
+    made: list[Made] = field(default_factory=list)
 
 
 def read_bytes(path: Path) -> str:
@@ -94,7 +116,9 @@ def load(path: Path) -> LogFile:
             raw = [_lookup_record(item, path) for item in data["Events"]]
             return _records(path, "cloudtrail-lookup", raw)
         if isinstance(data.get("value"), list):
-            return _records(path, "entra-signins", data["value"])
+            values = data["value"]
+            audits = bool(values) and isinstance(values[0], dict) and _is_audit(values[0])
+            return _records(path, "entra-audit" if audits else "entra-signins", values)
         data = [data]
     if isinstance(data, list):
         return _records(path, "records", data)
@@ -145,6 +169,11 @@ def _records(path: Path, fmt: str, records: list[Any]) -> LogFile:
         kinds.add(kind)
         if kind == "cloudtrail" and (issued := issuance(r)) is not None:
             out.issued.append(issued)
+            out.made.append(_made_by_aws(issued, r))
+        elif (kind == "entra-audit" and (child := entra_credential_added(r)) is not None) or (
+            kind == "github-audit" and (child := github_foothold(r)) is not None
+        ):
+            out.made.append(child)
         event = to_sense_event(kind, r)
         if event is None:
             out.skipped += 1
@@ -155,9 +184,15 @@ def _records(path: Path, fmt: str, records: list[Any]) -> LogFile:
     return out
 
 
+def _is_audit(r: dict[str, Any]) -> bool:
+    return "activityDateTime" in r and "activityDisplayName" in r
+
+
 def record_kind(r: dict[str, Any]) -> str | None:
     if "eventSource" in r and "eventTime" in r:
         return "cloudtrail"
+    if _is_audit(r):
+        return "entra-audit"
     if "action" in r and ("@timestamp" in r or "created_at" in r) and "source" not in r:
         return "github-audit"
     if "createdDateTime" in r and "appId" in r:
@@ -174,6 +209,8 @@ def to_sense_event(kind: str, r: dict[str, Any]) -> Event | None:
         return _github(r)
     if kind == "entra-signins":
         return _entra(r)
+    if kind == "entra-audit":
+        return None  # read for lineage only (Made), not as a credential's use
     event = Event.model_validate(r)
     return event if event.credential_id else None
 
@@ -203,6 +240,80 @@ def issuance(r: dict[str, Any]) -> Issuance | None:
         ip=r.get("sourceIPAddress"),
         role_arn=role,
     )
+
+
+def _made_by_aws(i: Issuance, r: dict[str, Any]) -> Made:
+    if i.op == "CreateAccessKey":
+        who = r.get("userIdentity") or {}
+        user = (r.get("requestParameters") or {}).get("userName")
+        account = who.get("accountId") or r.get("recipientAccountId")
+        # Without userName the key is the caller's own (IAM API reference, CreateAccessKey).
+        owner = f"arn:aws:iam::{account}:user/{user}" if user and account else who.get("arn")
+        kind = "access-key"
+    else:
+        owner, kind = i.role_arn, "session"
+    return Made(i.child, i.parent or "", kind, i.at, i.op, owner)
+
+
+# Graph directoryAudit fields (activityDateTime, activityDisplayName, initiatedBy,
+# targetResources, modifiedProperties) are from the Graph v1.0 resource reference. The activity
+# name is from Microsoft's audit activity reference and Elastic's and Datadog's rules.
+# TODO(verify): where a new password credential's keyId appears (assumed: modifiedProperties
+# "KeyDescription", as "[KeyIdentifier=<guid>,KeyType=Password,...]") and whether the target's
+# appId is in modifiedProperties ("AppId"); with neither, the initiating app is the owner when
+# it changed itself.
+CREDENTIAL_ADDED = ("certificates and secrets management", "add service principal credentials")
+KEY_ID = re.compile(r"KeyIdentifier=([0-9a-fA-F-]{36})")
+
+
+def entra_credential_added(r: dict[str, Any]) -> Made | None:
+    activity = str(r.get("activityDisplayName") or "").casefold()
+    if not any(a in activity for a in CREDENTIAL_ADDED):
+        return None
+    if str(r.get("result") or "success").casefold() != "success":
+        return None
+    app = ((r.get("initiatedBy") or {}).get("app")) or {}
+    initiator = app.get("appId")
+    if not initiator:
+        return None  # a person added it: out of lineage's reach (the parent is an app)
+    targets = [t for t in r.get("targetResources") or [] if isinstance(t, dict)]
+    key_id = owner = None
+    for target in targets:
+        for prop in target.get("modifiedProperties") or []:
+            name = str(prop.get("displayName") or "")
+            value = str(prop.get("newValue") or "")
+            if name == "KeyDescription" and (m := KEY_ID.search(value)):
+                key_id = m.group(1)
+            elif name == "AppId" and value.strip('"'):
+                owner = value.strip('"[] ')
+        if owner is None and target.get("displayName") == app.get("displayName"):
+            owner = initiator
+    when = datetime.fromisoformat(str(r["activityDateTime"]).replace("Z", "+00:00"))
+    credential = key_id or f"{owner or initiator}:credential-added:{r.get('id', when.isoformat())}"
+    return Made(credential, str(initiator), "app-secret", when, "addPassword", owner)
+
+
+# GitHub audit log actions for a deploy key and a repository webhook, from GitHub's audit log
+# events reference. TODO(verify): the fields naming the new key (assumed ``fingerprint``) and
+# hook (assumed ``hook_id``).
+FOOTHOLDS = {"public_key.create": "deploy-key", "hook.create": "webhook"}
+
+
+def github_foothold(r: dict[str, Any]) -> Made | None:
+    kind = FOOTHOLDS.get(str(r.get("action")))
+    parent = r.get("hashed_token")
+    if kind is None or not parent:
+        return None
+    ts = r.get("@timestamp", r.get("created_at"))
+    if isinstance(ts, str) and not ts.isdigit():
+        when = datetime.fromisoformat(ts).astimezone(UTC)
+    else:
+        when = datetime.fromtimestamp(int(ts or 0) / 1000, tz=UTC)
+    name = r.get("fingerprint") if kind == "deploy-key" else r.get("hook_id")
+    credential = str(
+        name or f"{kind}:{r.get('repo')}:{r.get('_document_id', int(when.timestamp()))}"
+    )
+    return Made(credential, str(parent), kind, when, str(r.get("action")), r.get("repo"))
 
 
 def _cloudtrail(r: dict[str, Any]) -> Event | None:

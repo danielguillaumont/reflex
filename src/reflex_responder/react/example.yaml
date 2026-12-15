@@ -13,6 +13,8 @@ scope:
   aws_accounts: ["111111111111"]
   entra_tenants: ["00000000-0000-4000-8000-0000000000a0"]
 ratify_window: 15m
+# Lineage (v2.0): acting on a credential also acts on what it made during the incident.
+follow_children: true
 caps: {per_hour: 3, per_day: 10}
 never:
   principals: ["arn:aws:iam::*:role/Reflex*", "*break-glass*"]
