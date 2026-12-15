@@ -40,6 +40,10 @@ class CredentialBaseline(BaseModel):
     services: list[str] = Field(default_factory=list)
     regions: list[str] = Field(default_factory=list)
     days: list[date] = Field(default_factory=list, description="UTC days it was used")
+    explored: list[str] = Field(
+        default_factory=list,
+        description="v2.0: AWS discovery actions it called, and GitHub repositories it read",
+    )
 
     def knows_network(self, ip: str | None) -> bool:
         return ip is None or ip in self.networks
@@ -88,6 +92,7 @@ class Baseline(BaseModel):
             services=sorted({s for cb in mine for s in cb.services}),
             regions=sorted({r for cb in mine for r in cb.regions}),
             days=sorted({d for cb in mine for d in cb.days}),
+            explored=sorted({x for cb in mine for x in cb.explored}),
         )
 
     def merge(self, other: Baseline) -> Baseline:
@@ -102,7 +107,7 @@ class Baseline(BaseModel):
             have.first_seen = min(have.first_seen, cb.first_seen)
             have.last_seen = max(have.last_seen, cb.last_seen)
             have.events += cb.events
-            for name in ("networks", "agents", "services", "regions", "days"):
+            for name in ("networks", "agents", "services", "regions", "days", "explored"):
                 setattr(have, name, sorted({*getattr(have, name), *getattr(cb, name)}))
         return out
 
@@ -137,5 +142,60 @@ def build(events: list[Event], *, until: datetime | None) -> Baseline:
             services=sorted({service(e) for e in evs}),
             regions=sorted({e.region for e in evs if e.region}),
             days=sorted({e.time.date() for e in evs}),
+            explored=sorted({x for e in evs if (x := explores(e)) is not None}),
         )
     return out
+
+
+# Discovery: what an attacker calls first to learn an account, from public incident write-ups
+# (docs/landscape.md) and Stratus Red Team's discovery techniques. Read-only by nature, so
+# also common in normal work: RFX-S-008 counts only the ones a credential never called before.
+AWS_DISCOVERY = frozenset(
+    {
+        "sts:GetCallerIdentity",
+        "iam:GetAccountAuthorizationDetails",
+        "iam:GetAccountSummary",
+        "iam:ListAccessKeys",
+        "iam:ListAttachedGroupPolicies",
+        "iam:ListAttachedRolePolicies",
+        "iam:ListAttachedUserPolicies",
+        "iam:ListGroups",
+        "iam:ListGroupsForUser",
+        "iam:ListPolicies",
+        "iam:ListRolePolicies",
+        "iam:ListRoles",
+        "iam:ListUserPolicies",
+        "iam:ListUsers",
+        "organizations:DescribeOrganization",
+        "organizations:ListAccounts",
+        "s3:ListBuckets",
+        "ec2:DescribeInstances",
+        "ec2:DescribeRegions",
+        "ec2:DescribeSecurityGroups",
+        "ec2:DescribeVpcs",
+        "secretsmanager:ListSecrets",
+        "ssm:DescribeParameters",
+        "lambda:ListFunctions",
+        "rds:DescribeDBInstances",
+        "dynamodb:ListTables",
+        "kms:ListKeys",
+        "ecr:DescribeRepositories",
+        "cloudtrail:DescribeTrails",
+        "guardduty:ListDetectors",
+        "bedrock:ListFoundationModels",
+        "sns:ListTopics",
+        "sqs:ListQueues",
+        "ses:GetSendQuota",
+    }
+)
+GITHUB_READS = frozenset({"repo.download_zip", "git.clone", "git.fetch"})
+
+
+def explores(e: Event) -> str | None:
+    """The discovery this event is, if any: an AWS discovery action, or ``repo:<name>`` for a
+    GitHub repository read."""
+    if e.source == "cloudtrail" and e.action in AWS_DISCOVERY and e.result.value == "success":
+        return e.action
+    if e.source.startswith("github") and e.action.split(":", 1)[-1] in GITHUB_READS and e.target:
+        return f"repo:{e.target}"
+    return None

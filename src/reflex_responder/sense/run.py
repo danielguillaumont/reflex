@@ -114,6 +114,7 @@ def detect(
     signals += detectors.session_elsewhere(result.window, result.issued)
     signals += detectors.ai_spend(result.window, result.baseline)
     signals += detectors.workload_new_network(result.window, result.baseline, ranges)
+    signals += detectors.recon_sweep(result.window, result.baseline, ranges)
     if honey is not None:
         signals += detectors.honey_touch(result.window, honey)
     if leaks is not None:

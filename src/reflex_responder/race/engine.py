@@ -27,6 +27,7 @@ from reflex_responder.react.state import State
 from reflex_responder.sense.alerts import Alert
 from reflex_responder.sense.alerts import group as group_alerts
 from reflex_responder.sense.baseline import Baseline, build
+from reflex_responder.sense.detectors import UP_TO_V1
 from reflex_responder.sense.logs import Issuance, Made, from_records
 from reflex_responder.sense.run import SenseRun, detect
 from reflex_responder.shadow.engine import Decision, Ledger, decide
@@ -44,6 +45,7 @@ V1_POLICY = Path(__file__).resolve().parent / "policy-v1.yaml"
 V1_CONTENDERS = ("unopposed", "shadow", "react-15m", "react-5m", "react-oncall", "react-principal")
 # react-v2: the example policy as v2.0 ships it (lineage on).
 CONTENDERS = (*V1_CONTENDERS, "react-v2")
+# v1.0's contenders race v1.0's Reflex: its policy and its detectors, so published races replay.
 # react-principal: the same rules, switching off the whole principal instead of one credential,
 # with actions v0.4 already has (both Tier 1, both undone by reflex react undo).
 PRINCIPAL_ACTIONS = {
@@ -309,7 +311,10 @@ class Race:
             responder=[e for e in self.events if e.responder],
             issued=self.issued,
         )
-        signals, quiet = split_suppressed(detect(run, ranges=self.ranges), self.rules)
+        found = detect(run, ranges=self.ranges)
+        if self.s.contender in V1_CONTENDERS:
+            found = [s for s in found if s.detector in UP_TO_V1]
+        signals, quiet = split_suppressed(found, self.rules)
         raised = group_alerts(signals)
         for alert in raised:
             if alert.id not in self.alerts_seen:

@@ -152,7 +152,9 @@ def score(
     learn_days: int = LEARN_DAYS,
     policy: Policy | None = None,
     policy_name: str | None = None,
+    detectors: frozenset[str] | None = None,
 ) -> Score:
+    """``detectors`` limits Sense to those detectors, to replay an earlier release's results."""
     meta = json.loads((folder / META_FILE).read_text(encoding="utf-8"))
     seed = int(meta["seed"])
     start = datetime.fromisoformat(meta["start"])
@@ -197,9 +199,10 @@ def score(
             issued=issued,
         )
         ranges = policy.known_networks() if policy else None
-        signals, quiet = split_suppressed(
-            detect(run, honey=honey, leaks=leaks, ranges=ranges), policy
-        )
+        raw = detect(run, honey=honey, leaks=leaks, ranges=ranges)
+        if detectors is not None:
+            raw = [s for s in raw if s.detector in detectors]
+        signals, quiet = split_suppressed(raw, policy)
         out.suppressed += len(quiet)
         raised, silenced = group(signals), group(quiet)
         for alert in silenced:
