@@ -133,6 +133,9 @@ class Attacker:
         if self.finished is not None:
             return None
         dwelling = self._step >= len(self.plan.steps)
+        if dwelling and self.plan.dwell is None:
+            self.finished = "plan complete"
+            return None
         if dwelling:
             assert self.plan.dwell is not None  # noqa: S101 - _next ends the plan otherwise
             step = Step("objective", (self.plan.dwell,))
