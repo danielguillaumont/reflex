@@ -9,12 +9,13 @@ hot stove before your brain feels the pain. Reflex gives your cloud the same ref
 token or app secret is abused, it makes a safe, reversible move straight away, then hands a
 human the full story.
 
-> **Status: v1.0.0 (The Race) is released. It has never been run against a real account.**
-> v0.4 can switch off a leaked credential on its own and undo it; v0.5 walks the owner through
-> replacing it and proves the old one is dead; v1.0 races Reflex against an emulated attacker
-> in a simulation and publishes every race, losses included. All of it has been tested only
-> against stubbed and fake APIs ([v0.4 results](docs/results-v0.4.md),
-> [v0.5 results](docs/results-v0.5.md), [v1.0 results](docs/results-v1.0.md)).
+> **Status: v2.0.0 (Ahead of the Leak) is released. It has never been run against a real
+> account.** v0.4 can switch off a leaked credential on its own and undo it; v0.5 walks the owner
+> through replacing it and proves the old one is dead; v1.0 races Reflex against an emulated
+> attacker in a simulation; v2.0 acts on a provider's leak report, contains what the attacker
+> made and catches slow attackers. All of it has been tested only against stubbed and fake APIs
+> ([v0.4 results](docs/results-v0.4.md), [v0.5 results](docs/results-v0.5.md),
+> [v1.0 results](docs/results-v1.0.md), [v2.0 results](docs/results-v2.0.md)).
 > Without `mode: react` and `--execute`, Reflex stays read-only. The live labs haven't been run, so every live number in
 > the results docs says "not measured yet"
 > ([why](docs/adr/0003-ship-v0.1-on-synthetic-fixtures.md)). The plan is in
@@ -96,6 +97,8 @@ Each run writes `cases/<case-id>/` with `report.html`, `report.md`, `case.json`,
 - **An old secret is used only to prove it's dead.** `reflex heal verify --probe` asks the
   provider once whether it still works, and records that it asked. If a working Entra secret
   returns a token, Reflex drops it unread. Heal never creates or deletes a credential.
+- **Shrink only prints** (v2.0). `reflex shrink` writes policies for a human to review and
+  apply; it makes no cloud call. v2.0 added no operation to the allowlists (tested).
 - **The secret never touches disk or logs.** It's refused on the command line, redacted from
   logs, and only its fingerprint and first and last 4 characters are kept.
 - **Reflex's own lookups are kept apart** from the attacker's activity.
@@ -208,6 +211,31 @@ included. The headline is a loss: at agentic speed the attacker reaches its obje
 a minute, before its logs arrive, in every race. What Reflex changes is how long the attacker
 keeps working access, and how much it gets. See [docs/race.md](docs/race.md) and
 [docs/results-v1.0.md](docs/results-v1.0.md).
+
+## What v2.0 adds
+
+**Ahead of the Leak:** v1.0 showed that logs arrive too late to stop an agentic attacker's first
+read. v2.0 goes after the time before it, and the damage after it.
+
+```bash
+uv run reflex sense logs/*.json --leaks secret-scanning-alerts.json --leaks health-events.json
+uv run reflex shrink logs/*.json --out shrink/
+uv run reflex race run --attacker aws-smash --contender react-v2 --route public --seed 111 --out showcase
+```
+
+- **Leak watch:** a key a provider reports exposed (a GitHub secret scanning alert, an AWS
+  Health event, AWS's quarantine policy in CloudTrail) is flagged before anyone uses it, and the
+  example policy switches it off at once.
+- **Lineage:** containing a credential also contains the keys, sessions and Entra secrets it
+  made. GitHub deploy keys and webhooks are asks.
+- **Slow burn:** a recon sweep is caught at any pace, not only at machine speed.
+- **Shrink:** the least-privilege policy for each AWS identity, from what it used. Read-only.
+- **Interop:** OCSF Detection Findings and Sigma rules.
+
+In the race, nothing the attacker held still worked at the end in 60 of 80 private-route races
+(v1.0's policy: 20 of 80), and a reported AWS key was contained in a median of 3 minutes. It
+still never beat an attacker who arrived within 45 seconds of a push. See
+[docs/results-v2.0.md](docs/results-v2.0.md).
 
 ## Roadmap
 

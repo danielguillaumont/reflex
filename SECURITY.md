@@ -25,6 +25,9 @@ Especially welcome:
 - **The race is a simulation** (v1.0). The race package imports nothing that can reach a
   network. Its containment goes through the same allowlist, against an in-memory cloud. Its
   results and replays say so.
+- **Ahead of the leak adds no write** (v2.0). Lineage uses v0.4's Tier 1 actions, and GitHub
+  deploy keys and webhooks are asks. Shrink prints policies and never applies one. Secrets in a
+  secret scanning alert are hashed in memory and dropped, like any leak report's.
 - **Your credentials only.** Reflex is for investigating credentials that belong to your own
   organization, using a least-privilege responder identity.
 
