@@ -27,6 +27,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   held-out seeds, new attack variants caught rose from 6/20 to 15/20 for one more false alert
   and no wrong containment (`docs/results-v2.0.md`, which says what was changed after seeing
   held-out data). The race keeps v1.0's detectors for v1.0's contenders.
+- Shrink (v2.0 A4): `reflex shrink logs/*.json` writes, for each AWS identity, what it used and
+  the least-privilege IAM policy allowing exactly that, from successful calls only. Read-only:
+  Reflex prints the policies and a human applies them. With `--case`, it lists what Reach found
+  granted and unused. The race gains `react-v2-shrunk`, where the leaked key's user was shrunk
+  before the leak: on held-out seeds no AWS attacker reached its objective (`docs/shrink.md`).
 
 ## [1.0.0] - 2026-12-14
 

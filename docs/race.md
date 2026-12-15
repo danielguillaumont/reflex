@@ -30,7 +30,7 @@ that already holds one):
 
 | Option | Default | What it is |
 |---|---|---|
-| `--contender` | `react-15m` | `unopposed`, `shadow`, `react-15m`, `react-5m`, `react-oncall`, `react-principal` or `react-v2` |
+| `--contender` | `react-15m` | `unopposed`, `shadow`, `react-15m`, `react-5m`, `react-oncall`, `react-principal`, `react-v2` or `react-v2-shrunk` |
 | `--log-delay` | `5m` | Mean delivery delay for every log source |
 | `--propagation` | `30s` | How long containment takes to take effect |
 | `--poll` | `1m` | How often Reflex reads new logs |
@@ -70,6 +70,7 @@ account `111111111111`. Every key ID is fake and labelled.
 | `react-oncall` | The same, plus a person who answers each alert after `--oncall` (30 minutes): they approve what is queued and carry out what Reflex only asks for |
 | `react-principal` | The same rules, switching off the whole principal: `aws.deny_all_inline` for the user, `entra.disable_service_principal` for the app |
 | `react-v2` | The example policy as v2.0 ships it: v1.0's rules plus lineage, so what the leaked credential made is contained too |
+| `react-v2-shrunk` | `react-v2` in a world where the leaked key's IAM user was shrunk before the leak to what it used (`reflex shrink` on its history). A call outside that policy is AccessDenied; the attacker moves on to its next call. Only AWS keys are shrunk |
 
 ## Run the benchmark
 

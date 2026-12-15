@@ -10,6 +10,7 @@ from typing import Any
 
 from reflex_responder.corpus.records import Logs
 from reflex_responder.react.aws import DENY_ALL_NAME, revoked_before
+from reflex_responder.shrink import Usage
 
 ACCOUNT = "111111111111"
 TENANT = "00000000-0000-4000-8000-0000000000a0"
@@ -59,6 +60,8 @@ class World:
     tokens: set[str] = field(default_factory=set)
     deploy_keys: set[str] = field(default_factory=set)
     calls: list[str] = field(default_factory=list)
+    # v2.0 Shrink: an IAM user limited to what it used before the leak (BUILD_PLAN 22.2).
+    shrunk: dict[str, Usage] = field(default_factory=dict)
 
     # -- what exists ----------------------------------------------------------------------
 
@@ -92,7 +95,15 @@ class World:
 
     # -- does it work? ----------------------------------------------------------------------
 
-    def works(self, credential: str, t: datetime, *, op: str | None = None) -> bool:
+    def shrink_denies(self, credential: str, op: str, region: str | None) -> bool:
+        """Would the user's shrunk policy deny this call? Keys only: sessions are the role's."""
+        user = self.key_user.get(credential)
+        usage = self.shrunk.get(user) if user else None
+        return usage is not None and not usage.allows(op, region)
+
+    def works(
+        self, credential: str, t: datetime, *, op: str | None = None, region: str | None = None
+    ) -> bool:
         """Would a call with ``credential`` at ``t`` be allowed (as far as containment goes)?
 
         ``sts:GetCallerIdentity`` is answered even under an explicit deny: "If an administrator
@@ -107,7 +118,9 @@ class World:
             if op == "sts:GetCallerIdentity":
                 return True
             user = self.key_user[credential]
-            return _at(self.user_policies.get((user, DENY_ALL_NAME), []), t, None) is None
+            if _at(self.user_policies.get((user, DENY_ALL_NAME), []), t, None) is not None:
+                return False
+            return op is None or not self.shrink_denies(credential, op, region)
         if credential in self.sessions:
             # TODO(verify): whether switching off the key that made a session ends the session.
             # The race assumes it doesn't; only the role's revoke policy does (BUILD_PLAN 21.4).

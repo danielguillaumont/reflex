@@ -94,6 +94,7 @@ class Attempt:
     stage: str
     ref: str
     made: str | None = None
+    shrunk: bool = False  # v2.0: denied by the shrunk policy, not by containment
 
 
 @dataclass
@@ -143,9 +144,11 @@ class Attacker:
             step = self.plan.steps[self._step]
         call = step.calls[0 if dwelling else self._call]
         now, ok = self._attempt(now, step, call)
-        if not ok:
+        if not ok and not (self.attempts and self.attempts[-1].shrunk):
             self.finished = "locked out: every credential it holds was refused"
             return None
+        # v2.0 Shrink: a call the key isn't allowed to make is AccessDenied, not a dead key. The
+        # attacker moves on to its next call, as it would against least privilege.
         if not dwelling:
             self._call += 1
             if self._call >= len(step.calls):
@@ -221,7 +224,8 @@ class Attacker:
         return pool[0] if pool else None
 
     def _try(self, now: datetime, h: Held, step: Step, call: Call) -> bool:
-        ok = self.world.works(h.credential, now, op=call.op)
+        ok = self.world.works(h.credential, now, op=call.op, region=call.region)
+        shrunk = not ok and self.world.shrink_denies(h.credential, call.op, call.region)
         made: str | None = None
         if h.kind in ("aws_key", "session"):
             ref, made = self._aws(now, h, call, ok)
@@ -233,7 +237,9 @@ class Attacker:
             # TODO(verify): whether GitHub's audit log records git operations made with a
             # deploy key in a way Sense could tie to the leak. The race assumes it can't.
             ref = ""
-        self.attempts.append(Attempt(now, h.credential, call.op, ok, step.stage, ref, made))
+        self.attempts.append(
+            Attempt(now, h.credential, call.op, ok, step.stage, ref, made, shrunk=shrunk)
+        )
         return ok
 
     def _keep(self, held: Held) -> str:
