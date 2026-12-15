@@ -20,6 +20,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and Sense reads AWS attaching its `AWSCompromisedKeyQuarantine` policy in CloudTrail.
   Resolved alerts are skipped and secrets stay in memory. A policy rule can set its own
   `ratify_window`; the example policy acts on `RFX-S-007` at once (`0m`).
+- Slow burn (v2.0 A3): `RFX-S-008` "recon sweep" catches an attacker looking around at any pace:
+  5 AWS discovery actions over 3 services, or 5 GitHub repositories, that the credential never
+  used, within 24 hours. The baseline learns each credential's discovery calls (`explored`).
+  The example policy deactivates an AWS key on a high sweep and asks about a GitHub token. On
+  held-out seeds, new attack variants caught rose from 6/20 to 15/20 for one more false alert
+  and no wrong containment (`docs/results-v2.0.md`, which says what was changed after seeing
+  held-out data). The race keeps v1.0's detectors for v1.0's contenders.
 
 ## [1.0.0] - 2026-12-14
 

@@ -8,7 +8,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 
 from reflex_responder.models import Event, Result, Severity
-from reflex_responder.sense.baseline import Baseline, CredentialBaseline, service
+from reflex_responder.sense.baseline import Baseline, CredentialBaseline, explores, service
 from reflex_responder.sense.inputs import HoneyList, LeakReport
 from reflex_responder.sense.logs import Exposure, Issuance
 from reflex_responder.sense.networks import KnownNetworks
@@ -21,6 +21,9 @@ SESSION = "RFX-S-004"
 AI_SPEND = "RFX-S-005"
 WORKLOAD = "RFX-S-006"
 EXPOSED = "RFX-S-007"
+SWEEP = "RFX-S-008"
+# The detectors v0.2 to v1.0 shipped. Published v0.3 and v1.0 results replay with these.
+UP_TO_V1 = frozenset({HONEY, LEAK, BURST, SESSION, AI_SPEND, WORKLOAD})
 
 # A workload identity needs this many earlier sign-ins before a new network means anything.
 WORKLOAD_MIN_HISTORY = 3
@@ -123,6 +126,97 @@ def known_leak(events: list[Event], leaks: LeakReport) -> list[Signal]:
             )
         )
     return out
+
+
+# -- RFX-S-008 Recon sweep at any speed (v2.0) -------------------------------------------------
+
+# Tuned on dev seeds 1 to 10 (never on held-out 111 to 120): see docs/results-v2.0.md.
+SWEEP_AWS_MIN = 5  # discovery actions the credential never called before
+SWEEP_AWS_SERVICES = 3  # spread over at least this many services
+SWEEP_GITHUB_MIN = 5  # repositories the token never read before
+SWEEP_SPAN = timedelta(hours=24)
+
+
+def recon_sweep(
+    window: list[Event], baseline: Baseline, ranges: KnownNetworks | None = None
+) -> list[Signal]:
+    """A credential looks around an account it never looked around before: at least 5 AWS
+    discovery actions across 3 services, or 5 GitHub repositories, that it never called or read,
+    within 24 hours, at any pace. The burst rule (RFX-S-003) needs machine speed; this one
+    catches a human, or an agent told to go slow. High when it also comes from a network the
+    credential never used before. A credential with no history is judged too, but stays medium:
+    there is nothing to compare its network to, and a new person's first day looks the same
+    (held-out seed 113; see docs/results-v2.0.md)."""
+    groups: dict[str, list[Event]] = defaultdict(list)
+    for e in window:
+        if e.credential_id and not e.responder and explores(e) is not None:
+            groups[e.credential_id].append(e)
+    out = []
+    for cred, evs in sorted(groups.items()):
+        known = baseline.get(cred) or (
+            baseline.role_sessions(evs[0].principal) if cred.startswith("ASIA") else None
+        )
+        seen = set(known.explored) if known else set()
+        github = evs[0].source.startswith("github")
+        need = SWEEP_GITHUB_MIN if github else SWEEP_AWS_MIN
+        first: dict[str, Event] = {}
+        for e in sorted(evs, key=lambda e: e.time):
+            x = explores(e)
+            if x is None or x in seen or x in first:
+                continue
+            first[x] = e
+            new = [f for f in first.values() if e.time - f.time <= SWEEP_SPAN]
+            spread = len({service(f) for f in new})
+            if len(new) < need or (not github and spread < SWEEP_AWS_SERVICES):
+                continue
+            nets = {f.ip for f in new if f.ip}
+            if known is not None:
+                strange = {n for n in nets if not known.knows_network(n)}
+            else:
+                strange = set(nets)
+            if ranges is not None:
+                strange = {n for n in strange if not ranges.covers(n, e.principal)}
+            what = (
+                f"{len(new)} repositories it never read"
+                if github
+                else f"{len(new)} discovery calls it never made, across {spread} services"
+            )
+            history = "a credential with no history" if known is None else "this credential"
+            out.append(
+                Signal(
+                    detector=SWEEP,
+                    title="Recon sweep",
+                    credential=cred,
+                    principal=e.principal,
+                    source=e.source,
+                    time=e.time,
+                    severity=Severity.HIGH if strange and known else Severity.MEDIUM,
+                    reason=(
+                        f"{history.capitalize()} made {what} in "
+                        f"{_span(e.time - new[0].time)}"
+                        + (
+                            f", from {', '.join(sorted(strange))}, new to it"
+                            if strange and known
+                            else ""
+                        )
+                        + ". Someone is learning the account."
+                    ),
+                    evidence=evidence(new),
+                    first_event=new[0].time,
+                    networks=sorted(nets),
+                )
+            )
+            break
+    return out
+
+
+def _span(t: timedelta) -> str:
+    minutes = int(t.total_seconds() // 60)
+    if minutes < 2:
+        return f"{int(t.total_seconds())} seconds"
+    if minutes < 120:
+        return f"{minutes} minutes"
+    return f"{minutes // 60} hours"
 
 
 # -- RFX-S-007 Credential reported exposed (v2.0) ---------------------------------------------

@@ -27,6 +27,10 @@ policies:
     when: {detectors: [RFX-S-007], provider: aws}
     do: aws.deactivate_access_key
     ratify_window: 0m
+  # v2.0 slow burn: a key sweeping the account from a network it never used, at any pace.
+  - name: aws-recon-sweep
+    when: {detectors: [RFX-S-008], provider: aws, min_severity: high}
+    do: aws.deactivate_access_key
   - name: aws-decoy-or-leaked-key
     when: {detectors: [RFX-S-001, RFX-S-002], provider: aws}
     do: aws.deactivate_access_key
@@ -46,6 +50,6 @@ policies:
     when: {detectors: [RFX-S-006]}
     do: entra.remove_client_secret
   - name: github-decoy-or-leaked-token
-    when: {detectors: [RFX-S-001, RFX-S-002, RFX-S-003, RFX-S-007], provider: github}
+    when: {detectors: [RFX-S-001, RFX-S-002, RFX-S-003, RFX-S-007, RFX-S-008], provider: github}
     do: github.revoke_token
 suppress: []

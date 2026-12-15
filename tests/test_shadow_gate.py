@@ -16,6 +16,7 @@ import pytest
 
 from reflex_responder.corpus.generate import generate
 from reflex_responder.corpus.score import Score, score
+from reflex_responder.sense.detectors import UP_TO_V1
 from reflex_responder.shadow.policy import default_path, load
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,7 +31,8 @@ CAUSE_ROW = re.compile(
 def measure(folder: Path, seed: int) -> Score:
     generate(seed, folder)
     policy = load(default_path(), today=TODAY)
-    return score(folder, policy=policy, policy_name="default.yaml")
+    # v0.3's numbers, from v0.3's detectors: v2.0's are measured in docs/results-v2.0.md.
+    return score(folder, policy=policy, policy_name="default.yaml", detectors=UP_TO_V1)
 
 
 @pytest.fixture(scope="module")
