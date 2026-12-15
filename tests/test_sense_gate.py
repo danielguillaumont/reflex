@@ -19,8 +19,8 @@ from reflex_responder.models import Event
 from reflex_responder.sense import detectors as d
 from reflex_responder.sense.alerts import Alert
 from reflex_responder.sense.run import SenseRun, run
+from tests import aws_burst, entra_burst, fakes, github_burst, sense_logs
 from tests import aws_fixture as fx
-from tests import entra_burst, fakes, github_burst, sense_logs
 
 ROOT = Path(__file__).resolve().parents[1]
 SENSE = ROOT / "fixtures" / "sense"
@@ -91,7 +91,8 @@ SCENARIOS = [
         GITHUB_HASH,
         # v3.0: the fixture's one call with Reflex's user agent came from the leaked token, not
         # from one of Reflex's identities, so RFX-S-009 joins the alert (high, one call).
-        [d.LEAK, d.POSING],
+        # v3.0: the token added a webhook and a deploy key (RFX-S-011)
+        [d.FOOTHOLD, d.LEAK, d.POSING],
         _first(GITHUB_HASH, lambda e: e.time >= github_burst.LEAK),
         github_leaks=True,
     ),
@@ -146,8 +147,10 @@ def test_gate_each_attack_raises_exactly_one_alert(s: Scenario, tmp_path: Path) 
     logs = [SENSE / name for name in s.logs]
     result, alerts = _sense(tmp_path, logs, *_options(s, tmp_path))
     assert result.exit_code == EXIT_SIGNALS, result.output
-    [alert] = alerts
-    assert alert.credential == s.credential
+    [alert] = [a for a in alerts if a.credential == s.credential]
+    # v3.0: a credential the leaked one made may raise its own foothold alert (RFX-S-011).
+    others = [a for a in alerts if a.credential != s.credential]
+    assert all(a.detectors == [d.FOOTHOLD] for a in others), others
     assert alert.detectors == sorted(s.detectors)
     expected = s.detect_by(run(logs, window=DAY))
     assert alert.first_signal == expected, "time to detect"
@@ -173,7 +176,11 @@ def test_gate_attacks_and_benign_together(tmp_path: Path) -> None:
     ]
     result, alerts = _sense(tmp_path, logs, *opts)
     assert result.exit_code == EXIT_SIGNALS
-    assert sorted(a.credential for a in alerts) == sorted(s.credential for s in SCENARIOS)
+    attacked = sorted(s.credential for s in SCENARIOS)
+    assert sorted(a.credential for a in alerts if a.credential in attacked) == attacked
+    # v3.0: aws-burst's second key created an IAM user, its own foothold alert
+    extra = [a for a in alerts if a.credential not in attacked]
+    assert [(a.credential, a.detectors) for a in extra] == [(aws_burst.CHILD_KEY, [d.FOOTHOLD])]
 
 
 # -- False alerts -----------------------------------------------------------------------------

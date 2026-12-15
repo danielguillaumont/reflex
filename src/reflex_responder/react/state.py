@@ -2,6 +2,7 @@
 
 .reflex/
   actions.json   every action Reflex queued, and what became of it
+  asks.json      every Tier 2 step Reflex asked a human to take, and whether it was done (v3.0)
   ledger.jsonl   hash-chained record of every queue event, read and write (digests only)
   STOP           if present, nothing is carried out (also REFLEX_STOP=1)
 """
@@ -20,6 +21,7 @@ from pydantic import BaseModel, Field
 from reflex_responder.ledger import Ledger
 
 ACTIONS_FILE = "actions.json"
+ASKS_FILE = "asks.json"
 LEDGER_FILE = "ledger.jsonl"
 STOP_FILE = "STOP"
 STOP_ENV = "REFLEX_STOP"
@@ -84,6 +86,24 @@ def action_id(decision: str) -> str:
     return "RFX-X-" + hashlib.sha256(decision.encode()).hexdigest()[:10]
 
 
+class Ask(BaseModel):
+    """A step Reflex can't take and asks a human to (Tier 2): removing a foothold, a deploy
+    key, a webhook (v3.0). Open until someone runs `reflex done`."""
+
+    id: str = Field(description="RFX-K- and 10 hex characters, from the decision")
+    decision: str
+    alert: str
+    policy: str
+    action: str
+    credential: str
+    principal: str | None = None
+    parent: str | None = Field(None, description="The credential that made it, for lineage")
+    command: str | None = None
+    asked_at: datetime
+    done_at: datetime | None = None
+    done_note: str = ""
+
+
 class State:
     """A state folder. Load, change, then ``save``: the actions file is replaced atomically."""
 
@@ -96,6 +116,40 @@ class State:
                 a = PendingAction.model_validate(raw)
                 self.actions[a.id] = a
         self.ledger = Ledger(folder / LEDGER_FILE)
+        self.asks: dict[str, Ask] = {}
+        if (folder / ASKS_FILE).exists():
+            for raw in _load_list(folder / ASKS_FILE):
+                k = Ask.model_validate(raw)
+                self.asks[k.id] = k
+
+    def ask(self, k: Ask, now: datetime) -> bool:
+        """Record an ask once; ``False`` when it was already recorded."""
+        if k.id in self.asks:
+            return False
+        self.asks[k.id] = k
+        self._note("asked", k, now)
+        return True
+
+    def done(self, ident: str, now: datetime, note: str) -> Ask:
+        if ident not in self.asks:
+            raise KeyError(f"no ask {ident} in {self.folder}")
+        k = self.asks[ident]
+        if k.done_at is not None:
+            raise ValueError(f"{ident} was already marked done at {k.done_at.isoformat()}")
+        k.done_at, k.done_note = now, note
+        self._note("ask_done", k, now, note=note)
+        return k
+
+    def _note(self, event: str, k: Ask, now: datetime, **extra: Any) -> None:
+        self.ledger.append(
+            event,
+            service="reflex",
+            params={"ask": k.id, "kind": k.action, "credential": k.credential},
+            response=extra or None,
+            status="done" if k.done_at else "open",
+            mode="react",
+            now=now,
+        )
 
     def stopped(self, env: Mapping[str, str] | None = None) -> str | None:
         source = os.environ if env is None else env
@@ -134,7 +188,17 @@ class State:
 
         tmp.write_text(canonical(rows) + "\n", encoding="utf-8", newline="\n")
         tmp.replace(path)
+        if self.asks:
+            asks = self.folder / ASKS_FILE
+            tmp = asks.with_suffix(".json.tmp")
+            rows = [k.model_dump(mode="json") for k in sorted(self.asks.values(), key=_ask_order)]
+            tmp.write_text(canonical(rows) + "\n", encoding="utf-8", newline="\n")
+            tmp.replace(asks)
         return path
+
+
+def _ask_order(k: Ask) -> tuple[datetime, str]:
+    return (k.asked_at, k.id)
 
 
 def _order(a: PendingAction) -> tuple[datetime, str]:

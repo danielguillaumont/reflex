@@ -94,3 +94,35 @@ actions:
     applies_to: [webhook]
     verified: false
     human: "gh api -X DELETE repos/{principal}/hooks/{credential}"
+  # v3.0 footholds: access a contained credential left behind (RFX-S-011). Each is different,
+  # so Reflex names it and a human removes it. Reflex never calls these.
+  - id: aws.remove_foothold
+    provider: aws
+    tier: 2
+    call: "Depends on the foothold: DeleteUser, DeleteLoginProfile, UpdateAssumeRolePolicy, DeleteOpenIDConnectProvider, RevokeGrant, DeleteTrustAnchor, ..."
+    undo: "None: the owner recreates it."
+    permission: "IAM (or the service's) admin"
+    breaks: "Whatever legitimately uses it, if anything."
+    applies_to: [aws-foothold]
+    verified: false
+    human: "Review and remove {credential}, made by {principal}."
+  - id: entra.remove_foothold
+    provider: entra
+    tier: 2
+    call: "Depends on the foothold: remove the app role assignment, grant, owner, federated credential or domain federation"
+    undo: "None: the owner adds it again."
+    permission: "Application or Privileged Role Administrator"
+    breaks: "Whatever legitimately uses it, if anything."
+    applies_to: [entra-foothold]
+    verified: false
+    human: "Review and remove {credential}, made by app {principal}."
+  - id: github.remove_foothold
+    provider: github
+    tier: 2
+    call: "Depends on the foothold: remove the member, collaborator, runner or app installation"
+    undo: "None: the owner adds it again."
+    permission: "Organization owner or repository admin"
+    breaks: "Whatever legitimately uses it, if anything."
+    applies_to: [github-foothold]
+    verified: false
+    human: "Review and remove {credential}, made by {principal}."

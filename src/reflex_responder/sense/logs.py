@@ -110,6 +110,145 @@ class LogFile:
     exposures: list[Exposure] = field(default_factory=list)
     impairments: list[Impairment] = field(default_factory=list)  # v3.0
     trail_buckets: set[str] = field(default_factory=set)  # v3.0: buckets trails write to
+    footholds: list[Foothold] = field(default_factory=list)  # v3.0
+
+
+@dataclass(frozen=True)
+class Foothold:
+    """Access that outlives a rotated key (v3.0, ``RFX-S-011``): a user, a password, an identity
+    provider, a trust policy, a grant, a federated domain, a runner. ``credential`` made it;
+    ``target`` is what it made or changed."""
+
+    provider: str
+    credential: str
+    principal: str | None
+    at: datetime
+    op: str
+    what: str
+    target: str
+    ok: bool = True
+    ip: str | None = None
+    raw_ref: str | None = None
+
+    @property
+    def made(self) -> Made:
+        """The foothold as a lineage child, for a human to remove (Tier 2)."""
+        return Made(
+            f"{self.op}:{self.target}", self.credential, f"{self.provider}-foothold", self.at,
+            self.op, self.principal,
+        )  # fmt: skip
+
+
+# AWS calls that leave access behind when the key that made them is switched off, from incident
+# write-ups (docs/landscape-v3.md). Each maps to what it does and the request field naming its
+# target. TODO(verify): Lambda's event name (CloudTrail writes AddPermission with a version
+# suffix), the Identity Center event source, and GetWebIdentityToken's event name.
+AWS_FOOTHOLDS: dict[str, tuple[str, tuple[str, ...]]] = {
+    "iam:CreateUser": ("created an IAM user", ("userName",)),
+    "iam:CreateLoginProfile": ("gave a user a console password", ("userName",)),
+    "iam:UpdateLoginProfile": ("changed a user's console password", ("userName",)),
+    "iam:CreateRole": ("created a role", ("roleName",)),
+    "iam:UpdateAssumeRolePolicy": ("changed who can assume a role", ("roleName",)),
+    "iam:CreateOpenIDConnectProvider": ("added an OIDC identity provider", ("url",)),
+    "iam:AddClientIDToOpenIDConnectProvider": (
+        "trusted a new client on an identity provider",
+        ("openIDConnectProviderArn",),
+    ),
+    "iam:CreateSAMLProvider": ("added a SAML identity provider", ("name",)),
+    "rolesanywhere:CreateTrustAnchor": ("created a Roles Anywhere trust anchor", ("name",)),
+    "rolesanywhere:CreateProfile": ("created a Roles Anywhere profile", ("name",)),
+    "kms:CreateGrant": ("granted use of a KMS key", ("keyId",)),
+    "sso:CreateAccountAssignment": ("gave Identity Center access to an account", ("targetId",)),
+    "lambda:AddPermission": ("let another principal call a function", ("functionName",)),
+    "organizations:LeaveOrganization": ("took the account out of its organization", ()),
+    "sts:GetFederationToken": ("minted a federation token", ("name",)),
+    "sts:GetWebIdentityToken": ("minted a token for an outside service", ()),
+}
+# Only when the request turns termination protection on.
+# TODO(verify): ModifyInstanceAttribute's requestParameters shape for disableApiTermination.
+PROTECTION = "ec2:ModifyInstanceAttribute"
+
+
+def aws_foothold(r: dict[str, Any], event: Event) -> Foothold | None:
+    action = event.action
+    if action.startswith("lambda:AddPermission"):
+        action = "lambda:AddPermission"
+    req = r.get("requestParameters") or {}
+    if action == PROTECTION:
+        flag = req.get("disableApiTermination")
+        if not (flag is True or (isinstance(flag, dict) and flag.get("value") is True)):
+            return None
+        what, target = "turned on termination protection", str(req.get("instanceId") or "")
+    elif action in AWS_FOOTHOLDS:
+        what, keys = AWS_FOOTHOLDS[action]
+        target = next((str(req[k]) for k in keys if req.get(k)), "") or event.target or "-"
+    else:
+        return None
+    if event.credential_id is None:
+        return None
+    return Foothold(
+        "aws", event.credential_id, event.principal, event.time, action, what, target,
+        event.result.value == "success", event.ip, event.raw_ref,
+    )  # fmt: skip
+
+
+# Entra directory audit activities that leave access behind (Midnight Blizzard, Storm-0501).
+# TODO(verify): activity display names in Microsoft's audit activity reference.
+ENTRA_FOOTHOLDS = {
+    "add app role assignment to service principal": "granted an app role",
+    "add delegated permission grant": "granted delegated permissions",
+    "consent to application": "consented to an application",
+    "add owner to service principal": "added an owner to a service principal",
+    "add owner to application": "added an owner to an application",
+    "add service principal": "created a service principal",
+    "set domain authentication": "changed a domain's authentication (federation)",
+    "set federation settings on domain": "changed a domain's federation settings",
+    "add federated identity credential": "added a federated credential to an app",
+}
+
+
+def entra_foothold(r: dict[str, Any]) -> Foothold | None:
+    activity = " ".join(str(r.get("activityDisplayName") or "").casefold().split())
+    what = ENTRA_FOOTHOLDS.get(activity)
+    if what is None:
+        return None
+    app = ((r.get("initiatedBy") or {}).get("app")) or {}
+    initiator = app.get("appId")
+    if not initiator:
+        return None  # a person did it: Sense follows app credentials
+    targets = [t for t in r.get("targetResources") or [] if isinstance(t, dict)]
+    target = next((str(t.get("displayName") or t.get("id")) for t in targets), "-")
+    when = datetime.fromisoformat(str(r["activityDateTime"]).replace("Z", "+00:00"))
+    ok = str(r.get("result") or "success").casefold() == "success"
+    return Foothold(
+        "entra", str(initiator), str(initiator), when, activity, what, target, ok,
+        app.get("ipAddress"), f"entra:audit:{r.get('id', '')}",
+    )  # fmt: skip
+
+
+# GitHub audit log actions that leave access behind, beside the deploy key and webhook lineage
+# already follows. TODO(verify): action names in GitHub's audit log event reference.
+GITHUB_FOOTHOLDS = {
+    "public_key.create": "added a deploy key",
+    "hook.create": "added a webhook",
+    "org.add_member": "added an organization member",
+    "org.invite_member": "invited an organization member",
+    "repo.add_member": "added a repository collaborator",
+    "org.register_self_hosted_runner": "registered a self-hosted runner",
+    "repo.register_self_hosted_runner": "registered a self-hosted runner",
+    "integration_installation.create": "installed a GitHub App",
+}
+
+
+def github_foothold_signal(e: Event) -> Foothold | None:
+    name = e.action.split(":", 1)[-1]
+    what = GITHUB_FOOTHOLDS.get(name)
+    if what is None or e.credential_id is None:
+        return None
+    return Foothold(
+        "github", e.credential_id, e.principal, e.time, name, what, e.target or "-",
+        e.result.value == "success", e.ip, e.raw_ref,
+    )  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -295,9 +434,28 @@ def _records(path: Path, fmt: str, records: list[Any]) -> LogFile:
             out.events.append(event)
             if kind == "cloudtrail" and (hit := impairment(r, event)) is not None:
                 out.impairments.append(hit)
+            hold = (
+                aws_foothold(r, event)
+                if kind == "cloudtrail"
+                else github_foothold_signal(event)
+                if kind == "github-audit"
+                else None
+            )
+            if hold is not None:
+                _hold(out, hold)
+        if kind == "entra-audit" and (hold := entra_foothold(r)) is not None:
+            _hold(out, hold)
     if fmt == "records":
         out.format = "+".join(sorted(kinds)) or "empty"
     return out
+
+
+def _hold(out: LogFile, hold: Foothold) -> None:
+    """Keep a foothold for ``RFX-S-011``, and a successful one as a lineage child, unless
+    lineage already follows it as a deploy key or webhook (v2.0)."""
+    out.footholds.append(hold)
+    if hold.ok and not (hold.provider == "github" and hold.op in FOOTHOLDS):
+        out.made.append(hold.made)
 
 
 def _is_audit(r: dict[str, Any]) -> bool:

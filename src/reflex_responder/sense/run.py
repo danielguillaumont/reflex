@@ -11,7 +11,14 @@ from reflex_responder.models import Event
 from reflex_responder.sense import detectors
 from reflex_responder.sense.baseline import Baseline, build
 from reflex_responder.sense.inputs import HoneyList, LeakReport
-from reflex_responder.sense.logs import Exposure, Impairment, Issuance, LogFile, load_all
+from reflex_responder.sense.logs import (
+    Exposure,
+    Foothold,
+    Impairment,
+    Issuance,
+    LogFile,
+    load_all,
+)
 from reflex_responder.sense.networks import KnownNetworks
 from reflex_responder.sense.signals import Signal
 from reflex_responder.timeline import DEFAULT, Responders, is_responder
@@ -40,6 +47,7 @@ class SenseRun:
     impairments: list[Impairment] = field(default_factory=list)  # v3.0
     trail_buckets: set[str] = field(default_factory=set)  # v3.0
     quiet: list[Quiet] = field(default_factory=list)  # v3.0: sources that stopped early
+    footholds: list[Foothold] = field(default_factory=list)  # v3.0
 
     @property
     def skipped(self) -> int:
@@ -103,6 +111,7 @@ def run(
         impairments=[x for f in files for x in f.impairments],
         trail_buckets={b for f in files for b in f.trail_buckets} | set(trail_buckets),
         quiet=quiet_sources(events),
+        footholds=[x for f in files for x in f.footholds],
     )
 
 
@@ -161,6 +170,9 @@ def detect(
         result.impairments, result.baseline, result.trail_buckets, since=result.since
     )
     signals += detectors.github_defences_impaired(result.window)
+    signals += detectors.footholds(
+        result.footholds, result.window, result.baseline, since=result.since
+    )
     if honey is not None:
         signals += detectors.honey_touch(result.window, honey)
     if leaks is not None:

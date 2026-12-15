@@ -38,6 +38,7 @@ class DebtKind(StrEnum):
     CHILD = "child-not-cleaned-up"
     TOO_OLD = "past-max-age"
     SHORT_LIVED = "short-lived-path-available"
+    ASK_OPEN = "human-step-not-done"  # v3.0: a Tier 2 ask nobody marked done
 
 
 class DebtItem(BaseModel):
@@ -169,7 +170,23 @@ def gather(
     # v0.4: containment applied and not undone.
     if state is not None and state.is_dir():
         debt.sources.append(str(state))
-        for a in State(state).actions.values():
+        st = State(state)
+        # v3.0: steps Reflex asked a human to take (Tier 2) and nobody marked done.
+        for k in st.asks.values():
+            if k.done_at is None:
+                items.append(
+                    DebtItem(
+                        kind=DebtKind.ASK_OPEN,
+                        opened_at=k.asked_at,
+                        credential=k.credential,
+                        title=f"{k.action} not done"
+                        + (f" (made by {k.parent})" if k.parent else ""),
+                        detail=(k.command or "")
+                        + f" Then: reflex done {k.id} --reason '<what was done>'",
+                        source=str(state / "asks.json"),
+                    )
+                )
+        for a in st.actions.values():
             if a.status != "applied" or a.applied_at is None:
                 continue
             src = str(state / "actions.json")
@@ -275,6 +292,7 @@ TITLES = {
     DebtKind.CHILD: "Child",
     DebtKind.TOO_OLD: "Too old",
     DebtKind.SHORT_LIVED: "Short-lived path",
+    DebtKind.ASK_OPEN: "Human step",
 }
 
 

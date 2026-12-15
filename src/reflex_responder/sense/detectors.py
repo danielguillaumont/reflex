@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from reflex_responder.models import Event, Result, Severity
 from reflex_responder.sense.baseline import Baseline, CredentialBaseline, explores, service
 from reflex_responder.sense.inputs import HoneyList, LeakReport
-from reflex_responder.sense.logs import Exposure, Impairment, Issuance
+from reflex_responder.sense.logs import Exposure, Foothold, Impairment, Issuance
 from reflex_responder.sense.networks import KnownNetworks
 from reflex_responder.sense.signals import Signal, evidence, networks, when
 from reflex_responder.timeline import DEFAULT as DEFAULT_OWN
@@ -26,6 +26,7 @@ EXPOSED = "RFX-S-007"
 SWEEP = "RFX-S-008"
 POSING = "RFX-S-009"
 IMPAIRED = "RFX-S-010"
+FOOTHOLD = "RFX-S-011"
 # The detectors v0.2 to v1.0 shipped. Published v0.3 and v1.0 results replay with these.
 UP_TO_V1 = frozenset({HONEY, LEAK, BURST, SESSION, AI_SPEND, WORKLOAD})
 UP_TO_V2 = UP_TO_V1 | {EXPOSED, SWEEP}
@@ -768,6 +769,101 @@ def github_defences_impaired(window: list[Event]) -> list[Signal]:
                 evidence=evidence(evs),
                 first_event=evs[0].time,
                 networks=networks(evs),
+            )
+        )
+    return out
+
+
+# -- RFX-S-011 Foothold (v3.0) -------------------------------------------------------------------
+
+BURN_SPAN = timedelta(minutes=30)
+# Made and unmade within BURN_SPAN by one credential: short-lived identities used and thrown
+# away so that none is around for long (GTIG 2026, "burn and rotate").
+BURN_PAIRS = {
+    "iam:DeleteUser": "iam:CreateUser",
+    "iam:DeleteRole": "iam:CreateRole",
+    "iam:DeleteLoginProfile": "iam:CreateLoginProfile",
+}
+
+
+def burned(window: list[Event]) -> dict[str, list[str]]:
+    """For each credential, what it created and deleted again within ``BURN_SPAN``."""
+    made: dict[tuple[str, str, str], datetime] = {}
+    out: dict[str, list[str]] = defaultdict(list)
+    for e in sorted(window, key=lambda e: e.time):
+        if e.credential_id is None or e.target is None or e.result.value != "success":
+            continue
+        if e.action in BURN_PAIRS.values():
+            made[(e.credential_id, e.action, e.target)] = e.time
+        elif (create := BURN_PAIRS.get(e.action)) is not None:
+            t = made.get((e.credential_id, create, e.target))
+            if t is not None and e.time - t <= BURN_SPAN:
+                minutes = max(1, int((e.time - t).total_seconds() // 60))
+                out[e.credential_id].append(f"{e.target} ({minutes} min)")
+    return out
+
+
+def footholds(
+    holds: list[Foothold],
+    window: list[Event],
+    baseline: Baseline,
+    *,
+    since: datetime | None = None,
+) -> list[Signal]:
+    """A credential leaves access behind that outlives it: a new user or console password, a
+    changed trust policy, a new identity provider, trust anchor, grant or federated domain, an
+    app role or consent, a runner or collaborator. Switching off the leaked key leaves all of
+    these working, so each is also a Tier 2 ask through lineage."""
+    burn = burned(window)
+    by_cred: dict[str, list[Foothold]] = defaultdict(list)
+    # A denied attempt left nothing behind; the calls around it are other detectors' business.
+    for x in sorted(holds, key=lambda x: (x.at, x.raw_ref or "")):
+        if x.ok and (since is None or x.at >= since):
+            by_cred[x.credential].append(x)
+    for cred in burn:
+        by_cred.setdefault(cred, [])
+    out = []
+    for cred, xs in by_cred.items():
+        done = xs
+        known = baseline.get(cred)
+        services = set(known.services) if known is not None else set()
+        new_place = any(x.ip and known is not None and x.ip not in known.networks for x in xs)
+        habit = bool(done) and all(x.op.split(":", 1)[0] in services for x in done)
+        if burn.get(cred) or (done and (known is None or new_place or not habit)):
+            severity = Severity.CRITICAL if burn.get(cred) or new_place else Severity.HIGH
+        else:
+            severity = Severity.MEDIUM
+        parts = [f"{x.what} ({x.target})" for x in done[:5]]
+        if len(done) > 5:
+            parts.append(f"{len(done) - 5} more")
+        if burn.get(cred):
+            parts.append("created and deleted again (burn and rotate): " + ", ".join(burn[cred]))
+        first = xs[0] if xs else None
+        at = first.at if first else min(e.time for e in window if e.credential_id == cred)
+        who = (first.principal if first else None) or cred
+        out.append(
+            Signal(
+                detector=FOOTHOLD,
+                title="Foothold that outlives the key",
+                credential=cred,
+                principal=first.principal if first else None,
+                source={"aws": "cloudtrail", "entra": "entra:directoryAudits"}.get(
+                    first.provider if first else "aws", "github:audit-log"
+                ),
+                time=at,
+                severity=severity,
+                reason=(
+                    f"{who} {'; '.join(parts)}. Switching the credential off leaves these "
+                    "working: each needs removing by a person (Tier 2)."
+                    + (
+                        " The credential used these services before: confirm with its owner."
+                        if severity is Severity.MEDIUM
+                        else ""
+                    )
+                ),
+                evidence=[x.raw_ref for x in xs if x.raw_ref][:MAX_EVIDENCE_IMPAIR],
+                first_event=at,
+                networks=sorted({x.ip for x in xs if x.ip}),
             )
         )
     return out

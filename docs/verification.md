@@ -80,6 +80,7 @@ Checked against docs is not the same as checked against a live account. See
 | `sense/logs.py` | The identity that attaches `AWSCompromisedKeyQuarantineV3` in CloudTrail; v3.0 trusts only an AWS service identity (`type` AWSService or an AWS `invokedBy`) |
 | `sense/logs.py` | v3.0 impairments: CloudTrail's event name for a bucket lifecycle change (`PutBucketLifecycle`), CloudTrail Lake event names, and the `enable` and `action` request fields of GuardDuty `UpdateDetector` and `CreateFilter` |
 | `sense/detectors.py` | v3.0: GitHub audit log action names for turning secret scanning, push protection and audit log streaming off |
+| `sense/logs.py` | v3.0 footholds: Lambda's versioned `AddPermission` event name, the Identity Center event source for `CreateAccountAssignment`, `GetWebIdentityToken`'s event name, `ModifyInstanceAttribute`'s `disableApiTermination` shape, Entra audit activity names (app role assignment, consent, federation, federated credential), and GitHub audit actions for members, runners and app installs |
 | `sense/integrity.py` | v3.0: that a digest's `hashValue` covers the uncompressed log file, and the digest file's field names; the RSA signature is not checked |
 | `sense/inputs.py` | The AWS Health event type for an exposed key and where its key ID is: AWS documents neither; Reflex follows AWS's sample (`eventMetadata.publicKey`) |
 | Lab | How long Event history takes to show a call (AWS documents about 5 minutes only for trail delivery) |

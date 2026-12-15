@@ -30,6 +30,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - A log source that stops while the others go on is reported as a gap.
   - `reflex logs verify`: an export checked against its CloudTrail digest files. Missing and
     altered log files and a broken digest chain are reported; signatures are not checked.
+- Footholds (v3.0 C3):
+  - `RFX-S-011`: access a credential leaves behind that outlives it, in AWS, Entra and
+    GitHub, and burn and rotate (an identity created and deleted within 30 minutes).
+  - Each foothold is a lineage child React asks a human to remove (Tier 2, never carried out).
+  - Asks are kept in the state folder's `asks.json` and listed on the debt page until
+    `reflex done` marks them taken; the ledger records both.
+  - Held-out benign corpora (seeds 111 to 120): no false alert from `RFX-S-009` to `RFX-S-011`;
+    95 false alerts in all, as in v2.0.
 
 ## [2.0.0] - 2026-12-14
 
