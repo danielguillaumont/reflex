@@ -33,6 +33,10 @@ class CredentialKind(StrEnum):
     GITHUB_APP_INSTALLATION_TOKEN = "github_app_installation_token"
     GITHUB_REFRESH_TOKEN = "github_refresh_token"
     ENTRA_CLIENT_SECRET = "entra_client_secret"
+    # v3.0: AI API keys. Identified and given a playbook; Reflex reads no usage logs for them.
+    OPENAI_API_KEY = "openai_api_key"
+    GOOGLE_API_KEY = "google_api_key"
+    HUGGING_FACE_TOKEN = "hugging_face_token"
     UNKNOWN = "unknown"
 
 
@@ -56,6 +60,9 @@ LABELS = {
     CredentialKind.GITHUB_APP_INSTALLATION_TOKEN: "GitHub App installation token",
     CredentialKind.GITHUB_REFRESH_TOKEN: "GitHub refresh token",
     CredentialKind.ENTRA_CLIENT_SECRET: "Entra ID client secret",
+    CredentialKind.OPENAI_API_KEY: "OpenAI API key",
+    CredentialKind.GOOGLE_API_KEY: "Google API key (Gemini and other Google APIs)",
+    CredentialKind.HUGGING_FACE_TOKEN: "Hugging Face access token",
     CredentialKind.UNKNOWN: "unrecognized credential",
 }
 
@@ -76,6 +83,24 @@ _GITHUB = (
 # TODO(verify): confirm against secrets from a lab tenant.
 _E = r"[A-Za-z0-9_~.-]"
 _ENTRA_SECRET = re.compile(rf"(?<!{_E}){_E}{{3}}\dQ~{_E}{{31,34}}(?!{_E})")
+
+
+# v3.0 AI API keys, from the vendors' documented prefixes and public secret-scanning rules.
+# TODO(verify): OpenAI's current key formats (project, service account and admin keys; the
+# legacy "T3BlbkFJ" marker), Google API key length, and Hugging Face token length.
+AI_KINDS = frozenset(
+    {
+        CredentialKind.OPENAI_API_KEY,
+        CredentialKind.GOOGLE_API_KEY,
+        CredentialKind.HUGGING_FACE_TOKEN,
+    }
+)
+_AI = [
+    (re.compile(r"\bsk-(?:proj|svcacct|admin)-[A-Za-z0-9_-]{20,}"), CredentialKind.OPENAI_API_KEY),
+    (re.compile(r"\bsk-[A-Za-z0-9]{20}T3BlbkFJ[A-Za-z0-9]{20}\b"), CredentialKind.OPENAI_API_KEY),
+    (re.compile(r"\bAIza[0-9A-Za-z_-]{35}(?![0-9A-Za-z_-])"), CredentialKind.GOOGLE_API_KEY),
+    (re.compile(r"\bhf_[A-Za-z0-9]{30,}\b"), CredentialKind.HUGGING_FACE_TOKEN),
+]
 
 
 class IntakeError(ValueError):
@@ -158,6 +183,9 @@ def _display(value: str) -> str:
 def classify(text: str) -> tuple[CredentialKind, str]:
     """Find the credential in ``text``. Returns its kind and the matched value."""
     for pattern, kind in _GITHUB:
+        if m := pattern.search(text):
+            return kind, m.group(0)
+    for pattern, kind in _AI:
         if m := pattern.search(text):
             return kind, m.group(0)
     if m := _AWS_KEY_ID.search(text):

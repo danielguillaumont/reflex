@@ -165,6 +165,7 @@ def detect(
     signals += detectors.ai_spend(result.window, result.baseline)
     signals += detectors.workload_new_network(result.window, result.baseline, ranges)
     signals += detectors.recon_sweep(result.window, result.baseline, ranges)
+    signals += detectors.fan_out(result.window, result.baseline, result.issued, ranges)
     signals += detectors.posing_as_reflex(result.window, own)
     signals += detectors.defences_impaired(
         result.impairments, result.baseline, result.trail_buckets, since=result.since

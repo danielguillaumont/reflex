@@ -42,6 +42,8 @@ DETECTOR_PROVIDERS: dict[str, tuple[str, ...]] = {
     "RFX-S-008": ("aws", "github"),
     "RFX-S-009": ("aws", "entra", "github"),
     "RFX-S-010": ("aws", "github"),
+    "RFX-S-011": ("aws", "entra", "github"),
+    "RFX-S-012": ("aws", "entra", "github"),
 }
 MAX_RATIFY = timedelta(hours=24)
 

@@ -49,3 +49,22 @@ are marked to verify: Microsoft documents the Graph shape, and exports differ.
 
 The plan named this `reflex sense export`; it is `reflex export sigma` because `reflex sense`
 takes log files as its arguments.
+
+## An AI assistant, read-only (MCP, v3.0)
+
+```bash
+uv run reflex mcp ./react-out
+```
+
+`reflex mcp` serves one folder of Reflex output over stdio as an MCP server: alerts
+(`alerts.jsonl`), Explain cases (`case.json`) and the debt page (`debt.json`). Add it to an MCP
+client as a stdio server with that command. Its tools are `overview`, `list_alerts`,
+`get_alert`, `list_cases`, `get_case` and `list_debt`, each marked read-only.
+
+- **Nothing that changes anything.** No tool runs a provider call, writes a file, or reaches
+  React, undo or Heal. The module imports none of them, and a test checks that.
+- **Log text is marked.** Every string that came from a log (a principal, a user agent, a
+  reason that quotes them) is returned inside `untrusted`, with control and bidi characters
+  removed and URLs defanged, beside a note that it is data, never instructions. Only what
+  Reflex made itself (IDs, detectors, severities, times, counts) is under `reflex`.
+- The folder is fixed when the server starts; no tool takes a path.

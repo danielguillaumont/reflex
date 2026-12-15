@@ -4,8 +4,9 @@ signals out. ``events`` are the window's events, oldest first, Reflex's own call
 from __future__ import annotations
 
 import ipaddress
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime, timedelta
+from functools import cache
 
 from reflex_responder.models import Event, Result, Severity
 from reflex_responder.sense.baseline import Baseline, CredentialBaseline, explores, service
@@ -27,6 +28,7 @@ SWEEP = "RFX-S-008"
 POSING = "RFX-S-009"
 IMPAIRED = "RFX-S-010"
 FOOTHOLD = "RFX-S-011"
+FAN_OUT = "RFX-S-012"
 # The detectors v0.2 to v1.0 shipped. Published v0.3 and v1.0 results replay with these.
 UP_TO_V1 = frozenset({HONEY, LEAK, BURST, SESSION, AI_SPEND, WORKLOAD})
 UP_TO_V2 = UP_TO_V1 | {EXPOSED, SWEEP}
@@ -866,4 +868,98 @@ def footholds(
                 networks=sorted({x.ip for x in xs if x.ip}),
             )
         )
+    return out
+
+
+# -- RFX-S-012 Fan-out (v3.0) ---------------------------------------------------------------------
+
+FAN_OUT_SPAN = timedelta(hours=1)
+FAN_OUT_MIN = 5  # distinct new networks in one span, with one tool
+FAN_OUT_CRITICAL = 10
+
+
+@cache
+def _net(ip: str) -> str:
+    """An address's /24 (IPv4) or /48 (IPv6): neighbouring proxy exits count once."""
+    addr = ipaddress.ip_address(ip)
+    bits = 24 if addr.version == 4 else 48
+    return str(ipaddress.ip_network(f"{ip}/{bits}", strict=False))
+
+
+def fan_out(
+    events: list[Event],
+    baseline: Baseline,
+    issued: dict[str, Issuance] | None = None,
+    ranges: KnownNetworks | None = None,
+) -> list[Signal]:
+    """One credential used from many new networks within an hour, all with one tool: a stolen
+    key shared out across a proxy pool or a botnet, each exit making a few calls so no single
+    one bursts (distributed abuse, GTIG 2026). A credential that already roams with that tool,
+    like a CI key on hosted runners, is left alone."""
+    issued = issued or {}
+    ranges = ranges or KnownNetworks()
+    out = []
+    for cred, evs in by_credential(events).items():
+        known = baseline.get(cred)
+        nets = known_networks(cred, baseline, issued)
+        principal = _principal(evs) or (known.principal if known else None)
+        by_family: dict[str, list[Event]] = defaultdict(list)
+        for e in evs:
+            if not is_ip(e.ip) or e.ip in nets or ranges.covers(e.ip, principal):
+                continue
+            by_family[agent_family(e.user_agent or "")].append(e)
+        for family, fam in by_family.items():
+            roams = len(nets) >= ROAMER_NETWORKS
+            if roams and known is not None and _knows_family(known, family):
+                continue  # it roams with this tool already: hosted runners, a laptop
+            if len({_net(str(e.ip)) for e in fam}) < FAN_OUT_MIN:
+                continue
+            start = 0
+            hit: list[Event] | None = None
+            live: Counter[str] = Counter()
+            for end, e in enumerate(fam):
+                live[_net(str(e.ip))] += 1
+                while e.time - fam[start].time > FAN_OUT_SPAN:
+                    gone = _net(str(fam[start].ip))
+                    live[gone] -= 1
+                    if not live[gone]:
+                        del live[gone]
+                    start += 1
+                if len(live) >= FAN_OUT_MIN:
+                    hit = fam[start : end + 1]
+                    break
+            if hit is None:
+                continue
+            rest = [e for e in fam if hit[0].time <= e.time <= hit[0].time + FAN_OUT_SPAN]
+            count = len({_net(str(e.ip)) for e in rest})
+            quiet_before = known is not None and len(known.networks) <= 2
+            severity = (
+                Severity.CRITICAL
+                if count >= FAN_OUT_CRITICAL or (quiet_before and not roams)
+                else Severity.HIGH
+            )
+            history = (
+                "the credential has no history in these logs"
+                if known is None
+                else f"it was used from {len(known.networks)} network(s) before"
+            )
+            out.append(
+                Signal(
+                    detector=FAN_OUT,
+                    title="Fan-out across many networks",
+                    credential=cred,
+                    principal=principal,
+                    source=hit[0].source,
+                    time=hit[-1].time,
+                    severity=severity,
+                    reason=(
+                        f"{_calls(len(rest))} from {count} new network(s) within an hour, all "
+                        f"with {family or 'no user agent'!r}; {history}. One key shared out "
+                        "across a proxy pool looks like this."
+                    ),
+                    evidence=evidence(rest),
+                    first_event=hit[0].time,
+                    networks=sorted({str(e.ip) for e in rest})[:MAX_EVIDENCE_IMPAIR],
+                )
+            )
     return out
