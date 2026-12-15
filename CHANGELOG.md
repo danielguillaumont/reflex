@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- BUILD_PLAN section 21: the v1.0 plan, The Race.
+
 ### Changed
 
 - The contributor rules file is now `AGENTS.md`.
