@@ -19,8 +19,8 @@ from reflex_responder.corpus.records import Logs
 from reflex_responder.models import Event
 from reflex_responder.race.attack import SPEEDS, STAGES, Attacker
 from reflex_responder.race.delivery import CLOUDTRAIL, ENTRA, GITHUB, Delay, fmt
-from reflex_responder.race.scenarios import SCENARIOS, Scenario
-from reflex_responder.race.world import TENANT, World
+from reflex_responder.race.scenarios import ORG, SCENARIOS, Scenario
+from reflex_responder.race.world import ACCOUNT, TENANT, World
 from reflex_responder.react.executors import available
 from reflex_responder.react.queue import apply_due, approve, enqueue
 from reflex_responder.react.simulated import SimulatedGraph, SimulatedIam
@@ -29,7 +29,7 @@ from reflex_responder.sense.alerts import Alert
 from reflex_responder.sense.alerts import group as group_alerts
 from reflex_responder.sense.baseline import Baseline, build
 from reflex_responder.sense.detectors import UP_TO_V1
-from reflex_responder.sense.logs import Issuance, Made, from_records
+from reflex_responder.sense.logs import Exposure, Issuance, Made, from_records
 from reflex_responder.sense.run import SenseRun, detect
 from reflex_responder.shadow.engine import Decision, Ledger, decide
 from reflex_responder.shadow.lineage import follow
@@ -46,6 +46,7 @@ V1_POLICY = Path(__file__).resolve().parent / "policy-v1.yaml"
 V1_CONTENDERS = ("unopposed", "shadow", "react-15m", "react-5m", "react-oncall", "react-principal")
 # react-v2: the example policy as v2.0 ships it (lineage on).
 CONTENDERS = (*V1_CONTENDERS, "react-v2", "react-v2-shrunk")
+ROUTES = ("private", "public")
 # v1.0's contenders race v1.0's Reflex: its policy and its detectors, so published races replay.
 # react-principal: the same rules, switching off the whole principal instead of one credential,
 # with actions v0.4 already has (both Tier 1, both undone by reflex react undo).
@@ -71,6 +72,11 @@ class Settings:
     poll: timedelta = timedelta(minutes=1)
     oncall: timedelta = timedelta(minutes=30)
     duration: timedelta = timedelta(hours=6)
+    # v2.0 leak routes (BUILD_PLAN 22.4). Private: stolen, never reported (v1.0's race). Public:
+    # pushed to a public repository; a provider reports it, and the attacker comes after.
+    route: str = "private"
+    expose_after: timedelta = timedelta(seconds=10)  # push to the provider's report (Unit 42)
+    first_use: timedelta = timedelta(minutes=2)  # push to the attacker's first call (Orca)
 
     def check(self) -> None:
         if self.attacker not in SCENARIOS:
@@ -81,6 +87,10 @@ class Settings:
             raise ValueError(f"no contender {self.contender!r}; try {', '.join(CONTENDERS)}")
         if self.poll <= timedelta(0) or self.duration <= timedelta(0):
             raise ValueError("the poll interval and the duration must be positive")
+        if self.route not in ROUTES:
+            raise ValueError(f"no route {self.route!r}; try {', '.join(ROUTES)}")
+        if self.route == "public" and self.expose_after < timedelta(0):
+            raise ValueError("the exposure report can't come before the push")
 
     def delay(self, source: str) -> Delay:
         return {
@@ -105,6 +115,20 @@ class Settings:
             "poll": fmt(self.poll),
             "oncall": fmt(self.oncall) if self.contender == "react-oncall" else None,
             "duration": fmt(self.duration),
+            **(
+                {
+                    "route": "public",
+                    "leak": {
+                        "push_to_report": fmt(self.expose_after)
+                        + " (assumption: Unit 42 saw 10s once)",
+                        "push_to_first_call": fmt(self.first_use)
+                        + " (assumption: 47s to 5m reported)",
+                        "report_to_reflex": "the log delay (assumption: no figure found)",
+                    },
+                }
+                if self.route == "public"
+                else {}
+            ),
         }
 
 
@@ -142,6 +166,8 @@ def _ref(source: str, r: dict[str, Any]) -> str:
         return f"signin:{r['id']}"
     if source == "directory":
         return f"directory:{r['id']}"
+    if source == "report":
+        return f"report:{r['by']}"
     return f"audit:{r['_document_id']}"
 
 
@@ -168,6 +194,9 @@ class Race:
         self.world = World(self.logs, propagation=settings.propagation)
         self.delivery_rng = random.Random(f"{settings.seed}:delivery")  # noqa: S311 - a reproducible simulation, not a secret
         self.directory_rng = random.Random(f"{settings.seed}:directory")  # noqa: S311 - a reproducible simulation, not a secret
+        self.report_rng = random.Random(f"{settings.seed}:report")  # noqa: S311 - a reproducible simulation, not a secret
+        self.push = t0 - settings.first_use if settings.route == "public" else None
+        self.exposures: list[Exposure] = []
         self.pending: list[_Pending] = []
         self.counts = dict.fromkeys(SOURCES, 0)
         self.seq = 0
@@ -221,6 +250,8 @@ class Race:
                     self._schedule(source, r)
             self.counts[source] = len(records)
         events = from_records("history", old).events if old else []
+        if self.push is not None:
+            self._report(self.push + self.s.expose_after)
         if self.s.contender.endswith("-shrunk"):
             # Shrink applied before the leak, from everything the key did until then.
             ct = [r for r in self.logs.cloudtrail if self._time("cloudtrail", r) < self.t0]
@@ -229,6 +260,42 @@ class Race:
                 arn.rsplit("/", 1)[-1]: u for arn, u in used.items() if ":user/" in arn
             }
         return build(events, until=self.since)
+
+    def _report(self, t: datetime) -> None:
+        """The provider's report that the leaked credential is public (v2.0). AWS attaches its
+        quarantine policy, which CloudTrail records; GitHub opens a secret scanning alert. Entra
+        sends nothing Reflex reads. Delays come from their own stream, so the rest of the race
+        draws the same delays as the private route. The race doesn't model what the quarantine
+        policy itself denies (TODO(verify): AWSCompromisedKeyQuarantineV3's actions)."""
+        leaked = self.scenario.leaked
+        if leaked.kind == "aws_key":
+            r: dict[str, Any] = {
+                "eventVersion": "1.11",
+                "eventTime": t.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "eventSource": "iam.amazonaws.com",
+                "eventName": "AttachUserPolicy",
+                "awsRegion": "us-east-1",
+                "sourceIPAddress": "iam.amazonaws.com",
+                "userAgent": "iam.amazonaws.com",
+                "eventID": f"{self.s.seed:08x}-0000-4000-8000-quarantine00",
+                "eventType": "AwsApiCall",
+                "recipientAccountId": ACCOUNT,
+                "userIdentity": {"type": "AWSService", "invokedBy": "iam.amazonaws.com"},
+                "requestParameters": {
+                    "userName": leaked.user,
+                    "policyArn": "arn:aws:iam::aws:policy/AWSCompromisedKeyQuarantineV3",
+                },
+                "responseElements": None,
+            }
+            source = "cloudtrail"
+        elif leaked.kind == "github_token":
+            r = {"by": "github", "credential": leaked.credential, "at": t.isoformat()}
+            source = "report"
+        else:
+            return
+        delay = self.s.delay("audit" if source == "report" else source).draw(self.report_rng)
+        self.seq += 1
+        heapq.heappush(self.pending, _Pending(t + delay, self.seq, source, r, _ref(source, r)))
 
     @staticmethod
     def _time(source: str, r: dict[str, Any]) -> datetime:
@@ -262,7 +329,8 @@ class Race:
 
     def run(self) -> dict[str, Any]:
         attacker_next: datetime | None = self.t0
-        poll_next = self.t0
+        # On the public route Reflex is watching from the push, before the attacker's first call.
+        poll_next = self.push if self.push is not None else self.t0
         while True:
             if attacker_next is not None and attacker_next <= poll_next:
                 if attacker_next > self.end:
@@ -287,12 +355,19 @@ class Race:
             arrived.append(heapq.heappop(self.pending))
         for p in arrived:
             self.delivered[p.ref] = p.deliver_at
+            if p.source == "report":
+                at = datetime.fromisoformat(str(p.record["at"]))
+                by = "GitHub secret scanning"
+                self.exposures.append(Exposure(p.record["credential"], None, at, by, ORG))
+                self.dirty = True
+                continue
             f = from_records(p.source, [p.record])
             for e in f.events:
                 e.responder = is_responder(e)
             self.events += f.events
             self.issued.update({i.child: i for i in f.issued})
             self.made += f.made
+            self.exposures += f.exposures
             self.dirty = True
         if self.s.contender == "unopposed":
             return
@@ -318,6 +393,7 @@ class Race:
             window=window,
             responder=[e for e in self.events if e.responder],
             issued=self.issued,
+            exposures=self.exposures,
         )
         found = detect(run, ranges=self.ranges)
         if self.s.contender in V1_CONTENDERS:
@@ -456,6 +532,17 @@ class Race:
                     ),
                 }
                 if self.s.contender.endswith("-shrunk")
+                else {}
+            ),
+            **(
+                {
+                    # Ahead of the leak: the leaked credential no longer worked when the attacker
+                    # made its first call.
+                    "contained_before_first_call": not self.world.works(
+                        self.scenario.leaked.credential, self.t0
+                    ),
+                }
+                if self.push is not None
                 else {}
             ),
         }
