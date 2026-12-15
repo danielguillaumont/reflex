@@ -90,6 +90,10 @@ def test_fixtures_raise_exactly_the_expected_signals(tmp_path: Path) -> None:
         # v3.0: the GitHub fixture's one call with Reflex's user agent was made with the leaked
         # token, not by one of Reflex's identities, so it is flagged (high: a single call).
         (d.POSING, github_hashed_token(github_burst.TOKEN)),
+        # v3.0: footholds. The burst's second key created an IAM user; the GitHub token added
+        # a webhook and a deploy key.
+        (d.FOOTHOLD, aws_burst.CHILD_KEY),
+        (d.FOOTHOLD, github_hashed_token(github_burst.TOKEN)),
     ]
     assert "27 calls in 23 s from 203.0.113.66" in result.output
     assert "19 denied" in result.output

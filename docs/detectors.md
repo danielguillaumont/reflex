@@ -80,6 +80,11 @@ Neither ever silences `RFX-S-001`, `RFX-S-002` or `RFX-S-004`.
 
 | `RFX-S-010` | Defences impaired (v3.0) | A credential stops, deletes or edits a CloudTrail trail or its event selectors; deletes GuardDuty, turns it off, gives it a trusted IP list or a filter that archives findings; stops AWS Config; turns off Bedrock model invocation logging; deletes VPC flow logs; turns off Security Hub; or changes the policy or lifecycle of a bucket a trail writes to (named in `CreateTrail`/`UpdateTrail` records or with `--trail-bucket`). In GitHub: secret scanning, push protection or audit log streaming turned off. | critical when it succeeded and the credential never administered those services; high for a denied attempt or a credential that did | the first call |
 
+| `RFX-S-011` | Foothold that outlives the key (v3.0) | A credential leaves access behind: in AWS a new IAM user or console password, a changed role trust policy, a new OIDC or SAML provider or client, a Roles Anywhere trust anchor or profile, a KMS grant, an Identity Center account assignment, a Lambda permission, termination protection turned on, leaving the organization, a federation or outbound web identity token. In Entra, by an app: an app role assignment, a delegated grant or consent, a new owner, a service principal, domain federation, a federated credential. In GitHub: a deploy key, webhook, member, collaborator, self-hosted runner or app installation. Also **burn and rotate**: a user, role or console password created and deleted again within 30 minutes. Denied attempts are left to the other detectors. | critical for burn and rotate or from a network the credential never used; high for a credential with no history or doing something new; medium when it administered those services before | the first foothold |
+
+Each foothold is also a lineage child (Tier 2): React asks a human to remove it, and the ask
+stays on the debt page until `reflex done` (see [react.md](react.md)).
+
 Sense also reports a **quiet source**: a log source whose records stop more than 2 hours before
 the others'. It is a gap (Unknown), printed with the run, never an alert and never "no activity".
 
@@ -99,6 +104,9 @@ the others'. It is a gap (Unknown), printed with the run, never an alert and nev
 - **New network for apps** needs 3 earlier sign-ins. A freshly rotated secret has no history
   and isn't judged.
 - People's own sign-ins (Entra user sign-ins) are out of scope for v0.2.
+- **Footholds** are matched by event name. An attacker who makes access some other way (an
+  EC2 key pair, an SSM document, an S3 bucket policy) is not named; the burst and new-place
+  detectors may still see the calls.
 - **Defences impaired** reads CloudTrail and the GitHub audit log. Removing Entra diagnostic
   settings is in the Azure Activity Log, which Sense doesn't read. A trail stopped by someone
   whose own records are in that trail is still seen: CloudTrail logs the `StopLogging` call.

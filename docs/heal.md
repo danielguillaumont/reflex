@@ -113,6 +113,7 @@ uv run reflex debt --state .reflex --cases cases --heal heal --max-age 90d
 | Child not cleaned up | v0.1 `case.json` children | Explain seeing it gone ("unknown" stays open) |
 | Past the maximum age | v0.1 `case.json` identity | Deletion, or DEAD |
 | Short-lived path available | `heal.json` migrations | The playbook closing |
+| Human step not done (v3.0) | React's `asks.json`: footholds, deploy keys, webhooks, tokens to remove | `reflex done` |
 
 It reads files only and makes no cloud call: run `reflex heal status` first for fresh
 inventory. Any folder it wasn't given is listed under "Not read": a gap is never a clean bill.

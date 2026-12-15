@@ -34,6 +34,10 @@ CHILD_ACTION = {
     "app-secret": "entra.disable_service_principal",
     "deploy-key": "github.remove_deploy_key",
     "webhook": "github.remove_webhook",
+    # v3.0: access that outlives the key. Removing it is a human's call (Tier 2).
+    "aws-foothold": "aws.remove_foothold",
+    "entra-foothold": "entra.remove_foothold",
+    "github-foothold": "github.remove_foothold",
 }
 LOOKBACK = timedelta(hours=1)
 
@@ -49,6 +53,9 @@ CHILD_SOURCE = {
     "app-secret": "entra:directoryAudits",
     "deploy-key": "github:audit-log",
     "webhook": "github:audit-log",
+    "aws-foothold": "cloudtrail",
+    "entra-foothold": "entra:directoryAudits",
+    "github-foothold": "github:audit-log",
 }
 
 

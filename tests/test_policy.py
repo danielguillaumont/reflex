@@ -111,7 +111,7 @@ def test_default_pack_is_valid_and_only_shadow() -> None:
 
 def test_action_catalog() -> None:
     actions = containment_actions()
-    assert len(actions) == 8  # v2.0 adds two GitHub asks for lineage
+    assert len(actions) == 11  # v2.0 adds two GitHub asks for lineage, v3.0 three foothold asks
     for a in actions.values():
         assert a.provider in ("aws", "entra", "github")
         assert a.tier in (1, 2)
@@ -123,6 +123,9 @@ def test_action_catalog() -> None:
             "token",
             "deploy-key",
             "webhook",
+            "aws-foothold",
+            "entra-foothold",
+            "github-foothold",
         }
         # v0.4 verifies a call (and builds its executor) before it can be made
         assert a.verified is (a.tier == 1)

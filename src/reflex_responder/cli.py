@@ -1006,13 +1006,32 @@ def react(
             why = f"  [unresolved: {a.unresolved}]" if a.unresolved else ""
             typer.echo(f"  {_show(a)}, due {a.due_at.strftime('%Y-%m-%d %H:%M:%S')} UTC{why}")
         from reflex_responder.catalogs import containment_actions
+        from reflex_responder.react.state import Ask
 
+        now = datetime.now(UTC)
         for d in decisions:
             if d.outcome == "would_ask":
-                typer.echo(f"  Needs a human: {d.action} on {short(d.credential)} ({d.policy})")
                 command = containment_actions()[d.action].command(d.credential, d.principal)
+                ask = Ask(
+                    id="RFX-K-" + d.id.removeprefix("RFX-D-"),
+                    decision=d.id,
+                    alert=d.alert,
+                    policy=d.policy,
+                    action=d.action,
+                    credential=d.credential,
+                    principal=d.principal,
+                    parent=d.parent,
+                    command=command,
+                    asked_at=now,
+                )
+                st.ask(ask, now)
+                typer.echo(
+                    f"  Needs a human: {d.action} on {short(d.credential)} ({d.policy}); "
+                    f"when done: reflex done {ask.id}"
+                )
                 if command:
                     typer.echo(f"    {command}")
+        st.save()
     if not apply_due:
         typer.echo("Nothing was carried out.")
         return
@@ -1088,6 +1107,23 @@ def veto(ident: IdArg, reason: ReasonOpt, state: StateOpt = DEFAULT_STATE) -> No
     """Cancel a pending action. It will never be carried out."""
     _one("veto", ident, state, reason)
     typer.echo(f"Vetoed {ident}.")
+
+
+@app.command()
+def done(
+    ident: Annotated[str, typer.Argument(help="The ask ID (RFX-K-…).")],
+    reason: ReasonOpt,
+    state: StateOpt = DEFAULT_STATE,
+) -> None:
+    """Mark a Tier 2 ask done: a human took the step. It leaves the debt page, and the ledger
+    records who said so and why."""
+    st = _state(state)
+    try:
+        st.done(ident, datetime.now(UTC), reason)
+    except (KeyError, ValueError) as exc:
+        _fail(str(exc).strip("'\""))
+    st.save()
+    typer.echo(f"Marked {ident} done.")
 
 
 @app.command()

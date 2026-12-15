@@ -70,8 +70,8 @@ def _shadow(tmp_path: Path, s: Scenario, *extra: str) -> tuple[list[Decision], l
 @pytest.mark.parametrize("s", SCENARIOS, ids=lambda s: s.name)
 def test_each_attack_yields_its_expected_decision(s: Scenario, tmp_path: Path) -> None:
     decisions, alerts, output = _shadow(tmp_path, s)
-    [alert] = alerts
-    [d] = [x for x in decisions if x.parent is None]
+    [alert] = [a for a in alerts if a.credential == s.credential]
+    [d] = [x for x in decisions if x.parent is None and x.credential == s.credential]
     action, outcome = EXPECTED[s.name]
     assert (d.action, d.outcome) == (action, outcome)
     assert d.credential == s.credential
@@ -397,5 +397,9 @@ def test_lineage_follows_what_the_leaked_key_made(tmp_path: Path) -> None:
     assert children == {
         (aws_burst.CHILD_KEY, "aws.deactivate_access_key", "would_act"),
         (aws_burst.SESSION_KEY, "aws.revoke_role_sessions", "would_act"),
+        # v3.0: the second key created an IAM user, which outlives both keys: a human removes it
+        ("iam:CreateUser:svc-backup", "aws.remove_foothold", "would_ask"),
     }
-    assert all(d.parent == s.credential for d in decisions if d.parent)
+    parents = {d.credential: d.parent for d in decisions if d.parent}
+    assert parents.pop("iam:CreateUser:svc-backup") == aws_burst.CHILD_KEY
+    assert set(parents.values()) == {s.credential}

@@ -46,6 +46,9 @@ uv run reflex actions --ledger
 uv run reflex veto RFX-X-1a2b3c4d5e --reason "the nightly export job"
 uv run reflex approve RFX-X-1a2b3c4d5e --reason "confirmed with the owner"
 
+# Tier 2 steps a human takes (removing a foothold, a deploy key): mark each done once taken.
+uv run reflex done RFX-K-1a2b3c4d5e --reason "deleted IAM user svc-backup"
+
 # On a schedule (cron, CI): carry out what is due.
 uv run reflex react --apply-due --execute --policy reflex.yaml --aws-profile reflex-contain
 
@@ -54,6 +57,10 @@ uv run reflex undo RFX-X-1a2b3c4d5e --execute --aws-profile reflex-contain
 ```
 
 Without `--execute`, `--apply-due` and `undo` are dry runs.
+
+React prints each Tier 2 step with the command to run, and records it in `asks.json` in the
+state folder (v3.0). It stays open, on the debt page too, until someone runs `reflex done`;
+the ledger records the ask and who closed it.
 
 ## The guards
 
