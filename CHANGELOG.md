@@ -25,6 +25,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   switches off the whole principal (`aws.deny_all_inline`, `entra.disable_service_principal`),
   with actions v0.4 already has. A race outcome now also counts as "ended" when no attacker
   credential works at the end.
+- `race.html` (v1.0 T4): every race also writes a replay on one clock, with the attacker's calls,
+  their records arriving and what Reflex did. It lists what the attacker got before containment
+  took effect and the fate of each credential it held, and loads nothing from the network.
+  `docs/race.md` gains the showcase race and what the race found; README and release notes
+  for v1.0.
 
 ### Changed
 
@@ -32,6 +37,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `reflex race run` reused React's state from an earlier race written to the same folder, so
+  the second race contained nothing. A race now refuses a folder that already holds one.
 - `RFX-S-003` switched off a benign CI role session when its calls arrived before the
   AssumeRole record that made it, as CloudTrail delivers records minutes apart. The race found
   it by polling the v0.2 benign fixtures as they would be delivered. A session whose issuing

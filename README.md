@@ -190,6 +190,23 @@ On held-out synthetic data, consumer-finding found 579 / 579 labelled consumers 
 extras. **Nothing has run against a real account yet.** See [docs/heal.md](docs/heal.md) and
 [docs/results-v0.5.md](docs/results-v0.5.md).
 
+## What v1.0 adds
+
+**The Race:** an emulated agentic attacker against Reflex, from the moment a credential leaks.
+It is a simulation. The attacker acts against an in-memory world, its log records reach
+Reflex after a delay, and Reflex runs its real pipeline on them.
+
+```bash
+uv run reflex race run --attacker aws-smash --contender react-15m --seed 111 --out showcase
+uv run reflex race bench --fixtures fixtures/sense/benign --out race-bench
+```
+
+Each race writes `race.html`, a replay on one clock. The benchmark publishes every race, losses
+included. The headline is a loss: at agentic speed the attacker reaches its objective in under
+a minute, before its logs arrive, in every race. What Reflex changes is how long the attacker
+keeps working access, and how much it gets. See [docs/race.md](docs/race.md) and
+[docs/results-v1.0.md](docs/results-v1.0.md).
+
 ## Roadmap
 
 | Version | Theme | What it adds |

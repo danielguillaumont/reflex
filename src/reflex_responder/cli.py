@@ -1371,7 +1371,8 @@ def race_run(
     out: Annotated[Path, typer.Option(help="Where race.json goes.")] = Path("race"),
 ) -> None:
     """Run one race. Nothing leaves this machine: the attacker, the cloud and the logs are all
-    simulated, and Reflex runs its real pipeline on them. Writes race.json."""
+    simulated, and Reflex runs its real pipeline on them. Writes race.json and race.html, a
+    replay of the race on one clock."""
     from reflex_responder.race import delivery
     from reflex_responder.race.engine import RACE_FILE, Settings
     from reflex_responder.race.engine import run as run_race
@@ -1408,7 +1409,7 @@ def race_run(
     typer.echo(f"  winner:   {o['winner']}")
     for reason in o["reasons"]:
         typer.echo(f"    {reason}")
-    typer.echo(f"Race: {out / RACE_FILE}")
+    typer.echo(f"Race: {out / RACE_FILE} and {out / 'race.html'}")
 
 
 def _seed_range(value: str) -> list[int]:

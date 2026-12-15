@@ -19,8 +19,14 @@ BUILD_PLAN section 21 is the plan. Results are in [results-v1.0.md](results-v1.0
 uv run reflex race run --attacker minimal --speed agentic --contender react-15m --seed 7
 ```
 
-It writes `race/race.json`, with every attacker call, when its record was delivered, and every
-alert, decision and action Reflex took, on one clock.
+It writes two files to `race/` (choose another folder with `--out`; a race refuses a folder
+that already holds one):
+- `race.json`: every attacker call, when its record was delivered, and every alert, decision
+  and action Reflex took, on one clock.
+- `race.html`: a replay of the race. Three lanes on one clock: the attacker's calls, their
+  records arriving, and what Reflex did. The page plays and scrubs, lists what the attacker
+  got before containment took effect and the fate of every credential it held, and loads
+  nothing from the network. It is built to be screen-recorded.
 
 | Option | Default | What it is |
 |---|---|---|
@@ -103,3 +109,59 @@ Whoever wins, three numbers show how much damage Reflex limited:
 - `ok_after_alert`: calls that still worked after the first alert;
 - `seconds_exposed`: how long the attacker held working access (the whole race if anything
   survives).
+
+## The showcase
+
+`aws-smash` at agentic speed against `react-15m` (the example policy as shipped), default
+delays, seed 111. Reported as measured, not as a target.
+
+```bash
+uv run reflex race run --attacker aws-smash --contender react-15m --seed 111 --out showcase
+```
+
+| Time | What happened |
+|---|---|
+| 0m00s | The attacker's first call with the leaked key |
+| 0m15s | It makes a second access key (`iam:CreateAccessKey`) |
+| 0m22s | It assumes `deploy-admin` |
+| 0m37s | Objective: it reads its first secret |
+| 4m00s | Reflex alerts (`RFX-S-003`) once the burst's records have arrived, and queues `aws.deactivate_access_key` |
+| 19m00s | The 15 minute ratify window ends; the leaked key is deactivated |
+| 32m14s | The leaked key is refused, at the attacker's next use of it |
+| 6h00m | The key the attacker made still works |
+
+Before containment took effect, the attacker made 8 recon calls, one new access key, one role
+session, one `ListSecrets` and 4 `GetSecretValue` calls. It made 39 objective calls in all.
+**The attacker wins:** the leaked key goes dark, but the attacker never does.
+
+## What the race found
+
+Losses are results. Each is in [results-v1.0.md](results-v1.0.md).
+
+1. **No contender stops the objective at agentic speed.** The attacker reaches it in a median
+   of 21 to 40 seconds; CloudTrail's documented average delivery is about 5 minutes. Detection from logs
+   can limit the damage, not prevent the first read. In LLMjacking, containment cut the
+   working inference calls from 365 to about 11 (`react-5m`) or 22 (`react-15m`).
+2. **Switching off one credential loses to an attacker who made another.** In `aws-smash` the
+   key the attacker made is never contained: it is made from the same network as the burst,
+   so that network counts as seen for it. `react-principal`, which denies the whole user,
+   ends every agentic `aws-smash` race (10/10), at 1h00m: the deny stops both keys at once,
+   and the role session lasts until it expires.
+3. **Entra: the secret the attacker adds survives.** Adding a secret leaves a record only in
+   Entra's audit log, which Sense does not read; removing the leaked secret leaves the new
+   one working. `react-principal` disables the service principal and ends the race.
+4. **GitHub: the deploy key survives.** Revoking a token is Tier 2, so Reflex only asks, and a
+   deploy key's use is not in the audit log. Only `react-oncall`'s person revokes the token,
+   and the deploy key still works.
+5. **Human-paced attacks mostly raise no alert.** `RFX-S-003` needs 5 calls within 5 seconds
+   of each other. At human speed only 1 of 10 `aws-smash` races and no `github-pat` race
+   alerted.
+6. **A benign false positive from delivery order, now fixed.** Replaying the v0.2 benign
+   fixtures as CloudTrail would deliver them, a CI session's calls arrived before the
+   `AssumeRoleWithWebIdentity` record that made it, and Reflex switched the session off. A
+   session whose issuing record hasn't arrived is now judged by its role's earlier sessions.
+
+What it costs: on 11,080 benign credential-days, the shipped policy applied nothing to a
+credential that was never attacked (and asked 9 times). `react-principal` disabled a service
+principal 9 times. Each of those 9 would take an app offline until someone ran
+`reflex react undo`.

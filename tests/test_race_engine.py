@@ -349,3 +349,10 @@ def test_the_race_graph_client_is_in_memory() -> None:
 
     client = SimulatedGraph(World(Logs(1))).client
     assert isinstance(client._transport, httpx.MockTransport)
+
+
+def test_a_race_refuses_a_folder_that_already_holds_one(tmp_path: Path) -> None:
+    """React's state would carry the first race's actions into the second."""
+    run(Settings(seed=1), tmp_path)
+    with pytest.raises(ValueError, match="already holds a race"):
+        run(Settings(seed=1), tmp_path)

@@ -161,6 +161,9 @@ class Race:
         self.reflex: list[dict[str, Any]] = []
         self.rules = policy_for(settings.contender, today=t0.date())
         self.ranges = self.rules.known_networks()
+        if (folder / "state").is_dir() and any((folder / "state").iterdir()):
+            # React's state would carry the last race's actions into this one.
+            raise ValueError(f"{folder} already holds a race. Give an empty or new --out folder.")
         self.state = State(folder / "state")
         self.ledger = Ledger()
         self.alerts_seen: dict[str, datetime] = {}
@@ -461,10 +464,13 @@ class Race:
 
 
 def run(settings: Settings, folder: Path) -> dict[str, Any]:
-    """Run one race and write ``race.json`` (and React's state folder) to ``folder``."""
+    """Run one race and write ``race.json``, ``race.html`` and React's state folder."""
     folder.mkdir(parents=True, exist_ok=True)
+    from reflex_responder.race.replay import REPLAY_FILE, render
+
     result = Race(settings, folder).run()
     (folder / RACE_FILE).write_text(dump(result), encoding="utf-8", newline="\n")
+    (folder / REPLAY_FILE).write_text(render(result), encoding="utf-8", newline="\n")
     return result
 
 
