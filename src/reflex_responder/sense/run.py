@@ -11,7 +11,7 @@ from reflex_responder.models import Event
 from reflex_responder.sense import detectors
 from reflex_responder.sense.baseline import Baseline, build
 from reflex_responder.sense.inputs import HoneyList, LeakReport
-from reflex_responder.sense.logs import Exposure, Issuance, LogFile, load_all
+from reflex_responder.sense.logs import Exposure, Impairment, Issuance, LogFile, load_all
 from reflex_responder.sense.networks import KnownNetworks
 from reflex_responder.sense.signals import Signal
 from reflex_responder.timeline import DEFAULT, Responders, is_responder
@@ -37,6 +37,9 @@ class SenseRun:
     responder: list[Event]
     issued: dict[str, Issuance] = field(default_factory=dict)
     exposures: list[Exposure] = field(default_factory=list)  # from CloudTrail (v2.0)
+    impairments: list[Impairment] = field(default_factory=list)  # v3.0
+    trail_buckets: set[str] = field(default_factory=set)  # v3.0
+    quiet: list[Quiet] = field(default_factory=list)  # v3.0: sources that stopped early
 
     @property
     def skipped(self) -> int:
@@ -76,6 +79,7 @@ def run(
     since: datetime | None = None,
     baseline: Baseline | None = None,
     own: Responders = DEFAULT,
+    trail_buckets: Iterable[str] = (),
 ) -> SenseRun:
     """Events before ``since`` (default: ``window`` before the newest event) are learned as
     normal; events from ``since`` on are examined. Reflex's own calls are set aside."""
@@ -96,7 +100,42 @@ def run(
         responder=[e for e in events if e.responder],
         issued={i.child: i for f in files for i in f.issued},
         exposures=[x for f in files for x in f.exposures],
+        impairments=[x for f in files for x in f.impairments],
+        trail_buckets={b for f in files for b in f.trail_buckets} | set(trail_buckets),
+        quiet=quiet_sources(events),
     )
+
+
+QUIET_AFTER = timedelta(hours=2)
+
+
+@dataclass(frozen=True)
+class Quiet:
+    """A log source whose records stop while the others go on (v3.0): a gap, never quiet."""
+
+    source: str
+    last: datetime
+    others_until: datetime
+
+    @property
+    def text(self) -> str:
+        return (
+            f"{self.source} has no records after {self.last.isoformat()}, while other logs go "
+            f"on to {self.others_until.isoformat()}. Anything after that is Unknown, not quiet: "
+            "check that its export or logging is still on."
+        )
+
+
+def quiet_sources(events: list[Event], after: timedelta = QUIET_AFTER) -> list[Quiet]:
+    last: dict[str, datetime] = {}
+    for e in events:
+        last[e.source] = max(last.get(e.source, e.time), e.time)
+    out = []
+    for source, t in sorted(last.items()):
+        others = [u for s, u in last.items() if s != source]
+        if others and max(others) - t > after:
+            out.append(Quiet(source, t, max(others)))
+    return out
 
 
 SIGNALS_FILE = "signals.jsonl"
@@ -118,6 +157,10 @@ def detect(
     signals += detectors.workload_new_network(result.window, result.baseline, ranges)
     signals += detectors.recon_sweep(result.window, result.baseline, ranges)
     signals += detectors.posing_as_reflex(result.window, own)
+    signals += detectors.defences_impaired(
+        result.impairments, result.baseline, result.trail_buckets, since=result.since
+    )
+    signals += detectors.github_defences_impaired(result.window)
     if honey is not None:
         signals += detectors.honey_touch(result.window, honey)
     if leaks is not None:
