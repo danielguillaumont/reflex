@@ -219,6 +219,7 @@ keeps working access, and how much it gets. See [docs/race.md](docs/race.md) and
 | v0.4 | React | Automatic, reversible containment with undo and human ratification |
 | v0.5 | Heal | Rotation, proof the old credential is dead, move to short-lived credentials |
 | v1.0 | The Race | Public benchmark: emulated agentic attacker against Reflex |
+| v2.0 | Ahead of the Leak | Act on the leak report, contain what the attacker made, catch slow attacks, shrink credentials |
 
 ## Development
 
