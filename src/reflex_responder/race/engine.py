@@ -367,6 +367,7 @@ class Race:
         objective = next((a.t for a in ok if a.stage == "objective"), None)
         stage = self.attacker.stage_reached()
         reflex_wins = stage != "objective" and not survived
+        exposed = (dark if dark is not None else self.end) - self.t0 if ok else timedelta(0)
         return {
             "winner": "reflex" if reflex_wins else "attacker",
             "reasons": [] if reflex_wins else self._reasons(alert, contain, objective, survived),
@@ -379,6 +380,10 @@ class Race:
             "seconds_to_dark": since_t0(dark),
             "seconds_to_objective": since_t0(objective),
             "survived": survived,
+            # How much the attacker got, whoever "won": the damage Reflex limited.
+            "objective_calls": sum(a.stage == "objective" for a in ok),
+            "ok_after_alert": sum(alert is not None and a.t >= alert for a in ok),
+            "seconds_exposed": int(exposed.total_seconds()),
         }
 
     def _reasons(
@@ -403,7 +408,15 @@ class Race:
                 else:
                     out.append("an alert, but no policy contained the credential")
             elif objective < contain:
-                out.append("objective reached while the action waited out its ratify window")
+                by_hand = any(
+                    n["what"] in ("oncall", "approved") and n["t"] == _iso(contain)
+                    for n in self.reflex
+                )
+                out.append(
+                    "objective reached before the on-call person acted"
+                    if by_hand
+                    else "objective reached while the action waited out its ratify window"
+                )
         for c in survived:
             out.append(f"{c} still works at the end: it was never contained")
         if self.s.contender == "unopposed" and not out:

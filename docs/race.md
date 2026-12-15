@@ -32,6 +32,28 @@ alert, decision and action Reflex took, on one clock.
 | `--oncall` | `30m` | `react-oncall` only: how long a person takes to answer an alert |
 | `--duration` | `6h` | How long the race lasts after the leak |
 
+## Attackers
+
+Each attacker is a short plan written for the race. It never makes a call. It asks the
+in-memory world whether a call would work, and writes the log record a real call would leave.
+It adapts:
+- when its credential is refused, it tries the credentials it made, newest first;
+- when a role session is refused, it assumes the role again with any key that still works;
+- after its plan, it keeps coming back until it is locked out.
+
+| Profile | Leaked | Plan | Then |
+|---|---|---|---|
+| `aws-smash` | IAM user key | Enumerates IAM, S3, EC2 and Secrets Manager across regions; makes a second access key; assumes `deploy-admin`; reads secrets through the role session | Reads a secret every 5–15 minutes |
+| `aws-llmjack` | IAM user key | Lists Bedrock models in two regions, checks prompt logging, turns model access on, invokes a (fake) model | Invokes it every 30–90 seconds |
+| `entra-app` | Entra client secret | Signs in, adds a secret to its own app (Entra's audit log records it; Sense doesn't read that log), signs in again | Signs in for a new token about once an hour |
+| `github-pat` | Classic token | Downloads five repositories, adds a deploy key and a webhook, downloads `infra` | Clones `infra` with the deploy key, which leaves no record Sense can tie to the leak |
+
+Speeds: `agentic` thinks 2–20 seconds between steps, and makes the calls within a step
+0.2–1 second apart. `human` thinks 30 seconds to 5 minutes, with calls 2–10 seconds apart.
+
+Every attacker record uses documentation addresses (the attacker is `203.0.113.66`) and the fake
+account `111111111111`. Every key ID is fake and labelled.
+
 ## Assumptions
 
 | Delay | Default | Source |
@@ -56,3 +78,9 @@ t0 is the attacker's first call. A race records:
 
 **Reflex wins** when the attacker never reaches its objective and nothing survives.
 Otherwise the result says why the attacker won.
+
+Whoever wins, three numbers show how much damage Reflex limited:
+- `objective_calls`: objective calls that worked (secrets read, models invoked, sign-ins);
+- `ok_after_alert`: calls that still worked after the first alert;
+- `seconds_exposed`: how long the attacker held working access (the whole race if anything
+  survives).
