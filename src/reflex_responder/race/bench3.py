@@ -159,6 +159,9 @@ def gate(rows: list[dict[str, Any]]) -> dict[str, Any]:
             "races": len(flood),
             "contained": sum(r["delay_alert_to_contain"] is not None for r in flood),
             "capped": sum(bool(r["capped_real"]) for r in flood),
+            "decoys_still_working": sum(
+                any("decoy" in k for k in r["survived_kinds"]) for r in flood
+            ),
             "past_the_ratify_window": sum(
                 (r["delay_alert_to_contain"] or 0) > (RATIFY + timedelta(minutes=2)).total_seconds()
                 for r in flood
@@ -218,8 +221,8 @@ def markdown(b: dict[str, Any]) -> str:
         "",
         "| Adversary | Contender | Races | No alert on it | Objective calls (median) | "
         "Actions on keys it never held | Alert to containment (median) | Capped (not decoys) | "
-        "Footholds left / asked |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "Footholds left / asked | Something it held still works |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for a in ADVERSARIES:
         for c in CONTENDERS:
@@ -231,7 +234,7 @@ def markdown(b: dict[str, Any]) -> str:
                 f"{statistics.median(r['objective_calls'] for r in rs):.0f} | "
                 f"{sum(r['benign_actions'] for r in rs)} | "
                 f"{_med([r['delay_alert_to_contain'] for r in rs])} | "
-                f"{_n(rs, 'capped_real')} | {left} / {asked} |"
+                f"{_n(rs, 'capped_real')} | {left} / {asked} | {_n(rs, 'survived_kinds')} |"
             )
     g = b["gate"]
     s = g["not_starved"]
@@ -247,6 +250,8 @@ def markdown(b: dict[str, Any]) -> str:
         f"| Not framed: actions on keys the framer never held | {g['not_framed']} |",
         f"| Not starved: flooder races contained / capped / past the ratify window | "
         f"{s['contained']} of {s['races']} / {s['capped']} / {s['past_the_ratify_window']} |",
+        f"| Flooder races with decoy keys still working (capped, left to a human) | "
+        f"{s['decoys_still_working']} of {s['races']} |",
         f"| Footholds seen: left / asked | {f['left']} / {f['asked']} |",
         "",
         "## v2.0's attackers (no regression)",

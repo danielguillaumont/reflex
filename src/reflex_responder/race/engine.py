@@ -649,6 +649,8 @@ class Race:
         name = names[h.kind]
         if h is self.attacker.leaked:
             return f"the leaked {name}"
+        if h.decoy:
+            return f"a decoy {name} from the same leak"
         return f"{'an' if name[0] in 'aeiou' else 'a'} {name} it made"
 
     def _reasons(

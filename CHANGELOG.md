@@ -49,13 +49,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The contested race (v3.0 C5):
   - Six adversaries who know Reflex (`camouflage`, `framer`, `flooder`, `blinder`, `sleeper`,
     `persister`) race `react-v2` (v2.0.0's behaviour, replayed) and `react-v3`;
-    `reflex race bench --release 3.0` writes the results (`docs/results-v3.0.md`).
+    `reflex race bench --release 3.0` writes the results (`docs/results-v3.0-races.md`).
   - Baseline maturity (`--maturity`, default 3 days): a network first seen lately with a tool
     the credential never used is young, not known.
   - Example policy: caps of 6 an hour and 12 a day with 3 kept for critical alerts; severity
     caps count actions on both sides of a decision's time; a critical foothold switches the key
     off (`aws-foothold-from-new-place`); a blinding call holds the whole user.
   - Fixed: the corpus scorer now feeds `RFX-S-010` and `RFX-S-011` the records they read.
+- Release hardening and the v3.0 gate (v3.0 C6):
+  - `.github/workflows/release.yml`: a published release's wheel and sdist are built from its
+    tag, tested, attested (SLSA build provenance through `actions/attest`) and attached with
+    `SHA256SUMS`. Every action is pinned by commit; nothing goes to PyPI.
+  - `docs/verify-release.md`: `gh attestation verify` for each file.
+  - The v3.0 gate (`tests/test_v3_gate.py`) and `docs/results-v3.0.md`.
+  - The race names a decoy key from the same leak as one, not as a key the attacker made.
 
 ## [2.0.0] - 2026-12-14
 

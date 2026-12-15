@@ -84,6 +84,7 @@ Checked against docs is not the same as checked against a live account. See
 | `intake.py` | v3.0: OpenAI key formats (project, service account, admin, the legacy `T3BlbkFJ` marker), Google API key length, Hugging Face token length |
 | `ai_keys.py` | v3.0: each vendor's console paths for revoking a key and reading its usage |
 | `mcp.py` | v3.0: the MCP protocol versions clients send, and the `initialize` and `tools/call` result shapes |
+| `.github/workflows/release.yml` | v3.0: `actions/attest` v4.2.2's inputs and permissions were read from its README and `action.yml` (2026-12-14); `gh attestation verify`'s flags from `gh` itself. Not yet run: the first attested build is v3.0.0's |
 | `sense/integrity.py` | v3.0: that a digest's `hashValue` covers the uncompressed log file, and the digest file's field names; the RSA signature is not checked |
 | `sense/inputs.py` | The AWS Health event type for an exposed key and where its key ID is: AWS documents neither; Reflex follows AWS's sample (`eventMetadata.publicKey`) |
 | Lab | How long Event history takes to show a call (AWS documents about 5 minutes only for trail delivery) |
