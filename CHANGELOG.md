@@ -38,6 +38,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     `reflex done` marks them taken; the ledger records both.
   - Held-out benign corpora (seeds 111 to 120): no false alert from `RFX-S-009` to `RFX-S-011`;
     95 false alerts in all, as in v2.0.
+- AI-era credentials (v3.0 C4):
+  - OpenAI, Google and Hugging Face API keys are identified at intake and fingerprinted;
+    `reflex explain` writes a rotation playbook for them (`ai-key.md`, `ai-key.json`). Use is
+    graded Unknown: Reflex reads no usage logs from these vendors.
+  - `RFX-S-012`, fan-out: one credential used from 5 or more new networks within an hour with
+    one tool. No false alert on the held-out benign corpora.
+  - `reflex mcp`: a read-only MCP server over stdio for a folder of Reflex output. Log text is
+    returned only inside `untrusted`, made inert.
 
 ## [2.0.0] - 2026-12-14
 

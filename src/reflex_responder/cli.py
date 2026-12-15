@@ -244,6 +244,16 @@ def explain(
     intake = read_input(stdin=stdin, from_file=from_file, aws_key_id=aws_key_id, app_id=app_id)
     ref = intake.ref
     typer.echo(f"Credential: {ref.label} {ref.display} ({ref.fingerprint})")
+    from reflex_responder.intake import AI_KINDS
+
+    if ref.kind in AI_KINDS:
+        from reflex_responder import ai_keys
+
+        data = ai_keys.report(ref, now=datetime.now(UTC), leaked_at=_parse_time(leaked_at))
+        md, _ = ai_keys.write(data, out / ai_keys.folder_name(ref))
+        typer.echo(str(data["why"]))
+        typer.echo(f"Playbook: {md}")
+        raise typer.Exit(EXIT_SIGNALS)  # use is Unknown
     if not ref.in_scope:
         _fail(f"{ref.label} isn't supported in v0.1.")
     try:
@@ -715,6 +725,25 @@ def verify(
     where = f" at line {result.first_bad_line}" if result.first_bad_line else ""
     typer.echo(f"BROKEN{where}: {result.reason}", err=True)
     raise typer.Exit(code=EXIT_ERROR)
+
+
+@app.command()
+def mcp(
+    folder: Annotated[
+        Path,
+        typer.Argument(
+            help="A folder of Reflex output: Sense or React files, case folders, a debt page.",
+            exists=True,
+            file_okay=False,
+        ),
+    ],
+) -> None:
+    """Serve FOLDER to an AI assistant over stdio, read-only (MCP). It can read alerts, cases
+    and debt; it can't run a provider call, write a file or reach containment. Log text is
+    returned marked untrusted."""
+    from reflex_responder.mcp import serve
+
+    serve(folder)
 
 
 logs_app = typer.Typer(help="Exported logs themselves (v3.0).", no_args_is_help=True)

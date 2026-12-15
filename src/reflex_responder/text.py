@@ -26,9 +26,12 @@ def one_line(value: object, limit: int = LIMIT) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
+def defanged(value: object, limit: int = LIMIT) -> str:
+    """``one_line``, and a URL in it no longer works as one (v3.0: for JSON read by tools)."""
+    return _WWW.sub("www[.]", _SCHEME.sub(r"\1[:]//", one_line(value, limit)))
+
+
 def md_text(value: object, limit: int = LIMIT) -> str:
     """``value`` as plain text inside Markdown: no link, image, HTML, heading, code span or
     table cell can come out of it, and a URL in it no longer works as one."""
-    text = _SCHEME.sub(r"\1[:]//", one_line(value, limit))
-    text = _WWW.sub("www[.]", text)
-    return _MARKUP.sub(r"\\\1", text)
+    return _MARKUP.sub(r"\\\1", defanged(value, limit))
