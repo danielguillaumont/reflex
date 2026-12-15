@@ -9,10 +9,12 @@ hot stove before your brain feels the pain. Reflex gives your cloud the same ref
 token or app secret is abused, it makes a safe, reversible move straight away, then hands a
 human the full story.
 
-> **Status: v0.5.0 (Heal) is released. It has never been run against a real account.** v0.4
-> can switch off a leaked credential on its own and undo it; v0.5 walks the owner through
-> replacing it and proves the old one is dead. Both have been tested only against stubbed and
-> fake APIs ([v0.4 results](docs/results-v0.4.md), [v0.5 results](docs/results-v0.5.md)).
+> **Status: v1.0.0 (The Race) is released. It has never been run against a real account.**
+> v0.4 can switch off a leaked credential on its own and undo it; v0.5 walks the owner through
+> replacing it and proves the old one is dead; v1.0 races Reflex against an emulated attacker
+> in a simulation and publishes every race, losses included. All of it has been tested only
+> against stubbed and fake APIs ([v0.4 results](docs/results-v0.4.md),
+> [v0.5 results](docs/results-v0.5.md), [v1.0 results](docs/results-v1.0.md)).
 > Without `mode: react` and `--execute`, Reflex stays read-only. The live labs haven't been run, so every live number in
 > the results docs says "not measured yet"
 > ([why](docs/adr/0003-ship-v0.1-on-synthetic-fixtures.md)). The plan is in
