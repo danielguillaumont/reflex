@@ -28,6 +28,10 @@ Especially welcome:
 - **Ahead of the leak adds no write** (v2.0). Lineage uses v0.4's Tier 1 actions, and GitHub
   deploy keys and webhooks are asks. Shrink prints policies and never applies one. Secrets in a
   secret scanning alert are hashed in memory and dropped, like any leak report's.
+- **v3.0 adds no write.** The allowlists are unchanged since v1.0.0 (pinned in a test).
+  Footholds are asks; `reflex mcp` serves read-only tools and fences log text off as untrusted.
+  Releases are built and attested by `.github/workflows/release.yml`; check one with
+  [docs/verify-release.md](docs/verify-release.md).
 - **Your credentials only.** Reflex is for investigating credentials that belong to your own
   organization, using a least-privilege responder identity.
 
