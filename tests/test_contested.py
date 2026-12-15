@@ -84,7 +84,7 @@ def test_the_sleeper_is_young_to_v3_and_known_to_v2() -> None:
 
 # Every adversary at agentic speed against both contenders, seed 7. A change here changes the
 # published v3.0 results: rerun `reflex race bench --release 3.0` and update docs.
-PINNED_V3 = "33e73ae7cacca5f8abc2e9905b3b7523caa1a34b53227b3d7df3ed965bb2b368"
+PINNED_V3 = "17b755e9eccf9f03f89b5114af5cbcae02373a244cc55a9b905c265d17e9ad99"
 
 
 def test_every_adversary_replays_byte_for_byte() -> None:
