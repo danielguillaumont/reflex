@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-14
+
 ### Added
 
 - BUILD_PLAN section 22: the v2.0 plan, Ahead of the Leak, and `docs/landscape.md`, the

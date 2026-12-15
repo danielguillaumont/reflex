@@ -116,6 +116,6 @@
     "programmatic_access_type": "Personal access token (classic)",
     "repo": "reflex-lab/app",
     "token_id": "987654",
-    "user_agent": "reflex/1.0.0 case/RFX-20261211-0b0b"
+    "user_agent": "reflex/2.0.0 case/RFX-20261211-0b0b"
   }
 ]
