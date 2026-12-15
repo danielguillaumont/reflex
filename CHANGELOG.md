@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The fake Bedrock model ID in test data and synthetic corpora is now
+  `example.fake-model-v1`. Nothing reads it; every published result is unchanged.
+
 ## [3.0.0] - 2026-12-14
 
 ### Added

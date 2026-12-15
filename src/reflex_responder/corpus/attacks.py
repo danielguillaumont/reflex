@@ -28,7 +28,7 @@ RECON = [
     ("organizations", "DescribeOrganization"),
     ("ses", "GetSendQuota"),
 ]
-MODEL = {"modelId": "anthropic.claude-fake-model-v1"}
+MODEL = {"modelId": "example.fake-model-v1"}
 
 # Detector IDs repeated here, not imported, so the corpus doesn't depend on Sense.
 HONEY, LEAK, BURST, SESSION, AI_SPEND, WORKLOAD = (f"RFX-S-00{i}" for i in range(1, 7))

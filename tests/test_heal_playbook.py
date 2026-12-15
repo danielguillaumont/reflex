@@ -117,7 +117,9 @@ def ipaddress_net(cidr: str) -> ipaddress.IPv4Network | ipaddress.IPv6Network:
 
 # sha256 of the log streams and attack labels of seed 7 over 14 days, from generator version 1.
 # Version 2 only adds consumer labels: v0.3's results still hold if this doesn't move.
-V1_LOGS = "1f5bf02cf0fb8ea262d04c9ed7c5082fefa45182ff4685714b4a500d7603f76a"
+# After v3.0.0 the fake Bedrock model ID was renamed to `example.fake-model-v1`; with the old ID
+# put back, the logs hash to 1f5bf02c...f76a, version 1's pin, byte for byte.
+V1_LOGS = "e6c2711ea0bd7b41ef8a470708299ecba0d0fc7e67e93ef57f88095e98dbe415"
 
 
 def test_corpus_logs_are_byte_identical_to_version_1(tmp_path: Path) -> None:
