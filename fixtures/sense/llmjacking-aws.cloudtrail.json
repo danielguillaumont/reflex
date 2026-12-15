@@ -202,7 +202,7 @@
       "eventVersion": "1.11",
       "recipientAccountId": "111111111111",
       "requestParameters": {
-        "modelId": "anthropic.claude-fake-model-v1"
+        "modelId": "example.fake-model-v1"
       },
       "sourceIPAddress": "203.0.113.120",
       "userAgent": "Boto3/1.35.0 md/Botocore#1.35.0 ua/2.0 os/linux",
@@ -243,7 +243,7 @@
       "eventVersion": "1.11",
       "recipientAccountId": "111111111111",
       "requestParameters": {
-        "modelId": "anthropic.claude-fake-model-v1"
+        "modelId": "example.fake-model-v1"
       },
       "sourceIPAddress": "203.0.113.120",
       "userAgent": "Boto3/1.35.0 md/Botocore#1.35.0 ua/2.0 os/linux",
@@ -265,7 +265,7 @@
       "eventVersion": "1.11",
       "recipientAccountId": "111111111111",
       "requestParameters": {
-        "modelId": "anthropic.claude-fake-model-v1"
+        "modelId": "example.fake-model-v1"
       },
       "sourceIPAddress": "203.0.113.120",
       "userAgent": "Boto3/1.35.0 md/Botocore#1.35.0 ua/2.0 os/linux",
@@ -306,7 +306,7 @@
       "eventVersion": "1.11",
       "recipientAccountId": "111111111111",
       "requestParameters": {
-        "modelId": "anthropic.claude-fake-model-v1"
+        "modelId": "example.fake-model-v1"
       },
       "sourceIPAddress": "203.0.113.120",
       "userAgent": "Boto3/1.35.0 md/Botocore#1.35.0 ua/2.0 os/linux",
@@ -347,7 +347,7 @@
       "eventVersion": "1.11",
       "recipientAccountId": "111111111111",
       "requestParameters": {
-        "modelId": "anthropic.claude-fake-model-v1"
+        "modelId": "example.fake-model-v1"
       },
       "sourceIPAddress": "203.0.113.120",
       "userAgent": "Boto3/1.35.0 md/Botocore#1.35.0 ua/2.0 os/linux",
@@ -388,7 +388,7 @@
       "eventVersion": "1.11",
       "recipientAccountId": "111111111111",
       "requestParameters": {
-        "modelId": "anthropic.claude-fake-model-v1"
+        "modelId": "example.fake-model-v1"
       },
       "sourceIPAddress": "203.0.113.120",
       "userAgent": "Boto3/1.35.0 md/Botocore#1.35.0 ua/2.0 os/linux",

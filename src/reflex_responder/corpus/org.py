@@ -356,7 +356,7 @@ class Org:
         who = user_identity(key, name)
         ip = hosts.take()
         ua = f"Boto3/1.35.0 md/Botocore#1.35.0 ua/2.0 app/{name}"
-        model = {"modelId": "anthropic.claude-fake-model-v1"}
+        model = {"modelId": "example.fake-model-v1"}
         self.add(
             Cred(key, who["arn"], "bedrock-app", "cloudtrail", {"identity": who},
                  [_agent(ua, f"the {name} service at {ip}")])
@@ -377,7 +377,7 @@ class Org:
         c.info["bedrock"] = True
         c.archetype = "person-new-to-bedrock"
         first = self.rng.randint(min(10, self.days - 5), self.days - 5)
-        model = {"modelId": "anthropic.claude-fake-model-v1"}
+        model = {"modelId": "example.fake-model-v1"}
         ua = "aws-cli/2.22.0 Python/3.12.6 Windows/11 exe/AMD64"
         for d in range(first, self.days):
             if not self.workday(d):

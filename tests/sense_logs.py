@@ -178,7 +178,7 @@ def ai_records() -> dict[str, Any]:
                 userIdentity=who,
             )
         )
-    model: dict[str, Any] = {"modelId": "anthropic.claude-fake-model-v1"}
+    model: dict[str, Any] = {"modelId": "example.fake-model-v1"}
     steps: list[tuple[str, str, dict[str, Any]]] = [
         ("sts", "GetCallerIdentity", {}),
         ("bedrock", "GetModelInvocationLoggingConfiguration", {}),
@@ -297,7 +297,7 @@ def benign_aws() -> dict[str, Any]:
                 AI_TEAM_NET,
                 "Boto3/1.35.0 support-bot",
                 userIdentity=who,
-                requestParameters={"modelId": "anthropic.claude-fake-model-v1"},
+                requestParameters={"modelId": "example.fake-model-v1"},
             )
         # Each CI run gets its own OIDC session and uses it only from the runner, plus once
         # through CloudFormation (an AWS service, so no IP to compare).
