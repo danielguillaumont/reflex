@@ -1490,7 +1490,10 @@ def race_run(
     speed: Annotated[str, typer.Option(help="agentic or human.")] = "agentic",
     contender: Annotated[
         str,
-        typer.Option(help="unopposed, shadow, react-15m, react-5m or react-oncall."),
+        typer.Option(
+            help="unopposed, shadow, react-15m, react-5m, react-oncall, react-principal, "
+            "react-v2 or react-v2-shrunk."
+        ),
     ] = "react-15m",
     seed: Annotated[int, typer.Option(help="The same seed gives the same race.")] = 7,
     log_delay: Annotated[
@@ -1504,6 +1507,15 @@ def race_run(
         str, typer.Option(help="react-oncall: how long a person takes to answer an alert.")
     ] = "30m",
     duration: Annotated[str, typer.Option(help="How long the race lasts after the leak.")] = "6h",
+    route: Annotated[
+        str, typer.Option(help="private (stolen, never reported) or public (pushed, reported).")
+    ] = "private",
+    report: Annotated[
+        str, typer.Option(help="public: from the push to the provider's report (an assumption).")
+    ] = "10s",
+    first_use: Annotated[
+        str, typer.Option(help="public: from the push to the attacker's first call.")
+    ] = "2m",
     out: Annotated[Path, typer.Option(help="Where race.json goes.")] = Path("race"),
 ) -> None:
     """Run one race. Nothing leaves this machine: the attacker, the cloud and the logs are all
@@ -1526,6 +1538,9 @@ def race_run(
         poll=_race_duration(poll, "--poll"),
         oncall=_race_duration(oncall, "--oncall"),
         duration=_race_duration(duration, "--duration"),
+        route=route,
+        expose_after=_race_duration(report, "--report"),
+        first_use=_race_duration(first_use, "--first-use"),
     )
     try:
         result = run_race(settings, out)
@@ -1573,16 +1588,27 @@ def race_bench(
     out: Annotated[Path, typer.Option(help="Where results.md and results.json go.")] = Path(
         "race-bench"
     ),
+    release: Annotated[
+        str, typer.Option(help="1.0 (v1.0's contenders) or 2.0 (v2.0's, both leak routes).")
+    ] = "1.0",
 ) -> None:
     """Run every attacker at both speeds against every contender, sweep the assumed delays, and
     measure the benign cost. Simulated: nothing leaves this machine."""
     from reflex_responder.race import bench as rb
+    from reflex_responder.race import bench2
 
+    if release not in ("1.0", "2.0"):
+        raise typer.BadParameter("--release: 1.0 or 2.0.")
     paths = sorted(fixtures.glob("*.json")) if fixtures else None
-    b = rb.bench(_seed_range(seeds), sweep_seeds=_seed_range(sweep_seeds), fixtures=paths)
+    if release == "2.0":
+        b = bench2.bench(_seed_range(seeds), sweep_seeds=_seed_range(sweep_seeds), fixtures=paths)
+        md = bench2.markdown(b)
+    else:
+        b = rb.bench(_seed_range(seeds), sweep_seeds=_seed_range(sweep_seeds), fixtures=paths)
+        md = rb.markdown(b)
     out.mkdir(parents=True, exist_ok=True)
     (out / "results.json").write_text(rb.dump(b), encoding="utf-8", newline="\n")
-    (out / "results.md").write_text(rb.markdown(b), encoding="utf-8", newline="\n")
+    (out / "results.md").write_text(md, encoding="utf-8", newline="\n")
     wins = sum(r["winner"] == "reflex" for r in b["matrix"])
     typer.echo(f"{len(b['matrix'])} races, {len(b['sweep'])} in the sweep. Reflex won {wins}.")
     typer.echo(f"Results: {out / 'results.md'} and {out / 'results.json'}")

@@ -37,6 +37,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   one log record shows: AWS's quarantine policy, an Entra app adding a credential, a GitHub deploy
   key or webhook, and decoy keys. It lists the detectors Sigma can't express, with the reason
   (`docs/interop.md`).
+- Race v2 and the v2.0 gate (v2.0 A6): leak routes (`reflex race run --route public`), where a
+  key is pushed to a public repository and the provider's report reaches Reflex before or after
+  the attacker's first call; contenders `react-v2` and `react-v2-shrunk`; `reflex race bench
+  --release 2.0`, which publishes every race on both routes, a sweep of the public route's
+  delays and the v2 policy's benign cost (`docs/results-v2.0-races.md`, `results-v2.0.json`).
+  The v2.0 gate runs in CI (`tests/test_v2_gate.py`). v1.0's benchmark still reproduces.
 
 ## [1.0.0] - 2026-12-14
 

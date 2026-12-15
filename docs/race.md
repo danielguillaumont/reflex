@@ -36,6 +36,9 @@ that already holds one):
 | `--poll` | `1m` | How often Reflex reads new logs |
 | `--oncall` | `30m` | `react-oncall` only: how long a person takes to answer an alert |
 | `--duration` | `6h` | How long the race lasts after the leak |
+| `--route` | `private` | v2.0: `private` (stolen, never reported) or `public` (pushed to a public repository and reported) |
+| `--report` | `10s` | `public` only: from the push to the provider's report |
+| `--first-use` | `2m` | `public` only: from the push to the attacker's first call |
 
 ## Attackers
 
@@ -81,6 +84,26 @@ uv run reflex race bench --fixtures fixtures/sense/benign --out race-bench
 About two minutes. It writes `results.md` and `results.json`; the published copies are
 [results-v1.0.md](results-v1.0.md) and `results-v1.0.json`.
 
+v2.0's benchmark races `react-v2` and `react-v2-shrunk` on both leak routes, and sweeps the
+public route's delays:
+
+```bash
+uv run reflex race bench --release 2.0 --sweep-seeds 111-120 --fixtures fixtures/sense/benign --out race-bench-v2
+```
+
+About fifteen minutes. The published copies are [results-v2.0-races.md](results-v2.0-races.md)
+and `results-v2.0.json`.
+
+## Leak routes (v2.0)
+
+- **`private`**: the key is stolen and nobody reports it. v1.0's race.
+- **`public`**: the key is pushed to a public repository at `--first-use` before the attacker's
+  first call. The provider's report is written `--report` after the push and reaches Reflex after
+  the log delay. AWS's report is its `AWSCompromisedKeyQuarantineV3` policy being attached, as
+  CloudTrail records it; GitHub's is a secret scanning alert; Entra sends nothing Reflex reads.
+  Reflex watches from the push. The race doesn't model what the quarantine policy itself denies
+  (TODO(verify): its actions), which favours the attacker.
+
 ## Assumptions
 
 | Delay | Default | Source |
@@ -89,6 +112,9 @@ About two minutes. It writes `results.md` and `results.json`; the published copi
 | Entra sign-in delivery | the same | An assumption: no figure found (TODO(verify)) |
 | GitHub audit log delivery | the same | An assumption: GitHub documents none (TODO(verify)) |
 | Containment takes effect | 30 s | An assumption: IAM says changes take time and gives no figure (TODO(verify)) |
+| Public push to the provider's report (v2.0) | 10 s, swept 10 s, 1 min, 5 min | Unit 42 (2023) saw AWS attach the quarantine policy 10 s after a push: one test |
+| The report reaching Reflex (v2.0) | the log delay, swept 1 min and 5 min | An assumption: no figure for AWS Health or alert delivery (TODO(verify)) |
+| Public push to the attacker's first call (v2.0) | 2 min, swept 45 s, 2 min, 5 min | Truffle Security 47 s; Orca about 2 min; Unit 42 about 5 min |
 
 World rules:
 - A key works while it is `Active` and its user has no Reflex deny policy.
