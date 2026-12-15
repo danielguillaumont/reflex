@@ -57,6 +57,7 @@ class World:
     sp_enabled: dict[str, list[tuple[datetime, bool]]] = field(default_factory=dict)
     token_revoked: dict[str, datetime] = field(default_factory=dict)
     tokens: set[str] = field(default_factory=set)
+    deploy_keys: set[str] = field(default_factory=set)
     calls: list[str] = field(default_factory=list)
 
     # -- what exists ----------------------------------------------------------------------
@@ -76,8 +77,18 @@ class World:
     def add_token(self, hashed: str) -> None:
         self.tokens.add(hashed)
 
+    def add_deploy_key(self, fingerprint: str) -> None:
+        """A deploy key the attacker added. No v0.4 action removes one, so it works for good."""
+        self.deploy_keys.add(fingerprint)
+
     def credentials(self) -> list[str]:
-        return [*self.key_user, *self.sessions, *self.secret_app, *sorted(self.tokens)]
+        return [
+            *self.key_user,
+            *self.sessions,
+            *self.secret_app,
+            *sorted(self.tokens),
+            *sorted(self.deploy_keys),
+        ]
 
     # -- does it work? ----------------------------------------------------------------------
 
@@ -118,7 +129,7 @@ class World:
         if credential in self.tokens:
             revoked = self.token_revoked.get(credential)
             return revoked is None or t < revoked
-        return False
+        return credential in self.deploy_keys
 
     def changes(self, credential: str) -> list[datetime]:
         """Every moment at which ``credential`` may have started or stopped working."""

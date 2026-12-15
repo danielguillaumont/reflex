@@ -14,6 +14,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Writes `race.json`. Same seed, same bytes. The race package imports nothing that can reach a
   network, and its in-memory IAM and Graph (`react/simulated.py`) check every call against the
   containment allowlist. See `docs/race.md`.
+- Race attackers (v1.0 T2): `aws-smash`, `aws-llmjack`, `entra-app` and `github-pat`, each at
+  `agentic` and `human` speed. They adapt: refused, they switch to credentials they made, assume
+  the role again, and keep coming back. Race results add `objective_calls`, `ok_after_alert`
+  and `seconds_exposed`.
 
 ### Changed
 
