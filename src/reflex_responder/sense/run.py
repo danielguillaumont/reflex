@@ -11,7 +11,7 @@ from reflex_responder.models import Event
 from reflex_responder.sense import detectors
 from reflex_responder.sense.baseline import Baseline, build
 from reflex_responder.sense.inputs import HoneyList, LeakReport
-from reflex_responder.sense.logs import Issuance, LogFile, load_all
+from reflex_responder.sense.logs import Exposure, Issuance, LogFile, load_all
 from reflex_responder.sense.networks import KnownNetworks
 from reflex_responder.sense.signals import Signal
 from reflex_responder.timeline import is_responder
@@ -36,6 +36,7 @@ class SenseRun:
     window: list[Event]
     responder: list[Event]
     issued: dict[str, Issuance] = field(default_factory=dict)
+    exposures: list[Exposure] = field(default_factory=list)  # from CloudTrail (v2.0)
 
     @property
     def skipped(self) -> int:
@@ -93,6 +94,7 @@ def run(
         window=[e for e in events if e.time >= start and not e.responder],
         responder=[e for e in events if e.responder],
         issued={i.child: i for f in files for i in f.issued},
+        exposures=[x for f in files for x in f.exposures],
     )
 
 
@@ -116,6 +118,11 @@ def detect(
         signals += detectors.honey_touch(result.window, honey)
     if leaks is not None:
         signals += detectors.known_leak(result.window, leaks)
+    exposures = result.exposures + (leaks.exposures if leaks is not None else [])
+    if exposures:
+        signals += detectors.reported_exposed(
+            result.window, result.baseline, exposures, since=result.since
+        )
     return sorted(signals, key=lambda s: (s.time, s.detector, s.credential))
 
 

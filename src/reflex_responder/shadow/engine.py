@@ -153,6 +153,11 @@ def _candidates(alerts: list[Alert], suppressed: list[Alert], policy: Policy) ->
     return sorted(out, key=lambda c: (c.fires_at, c.alert.id, c.rule.do))
 
 
+def window_of(rule: Rule, policy: Policy) -> timedelta:
+    """The rule's own ratify window (v2.0), or the policy's."""
+    return rule.ratify_window if rule.ratify_window is not None else policy.ratify_window
+
+
 def _id(alert: str, action: str) -> str:
     return "RFX-D-" + hashlib.sha256(f"{alert}|{action}".encode()).hexdigest()[:10]
 
@@ -220,7 +225,7 @@ def decide(
                 detectors=sorted({s.detector for s in c.signals}),
                 first_event=c.alert.first_event,
                 fires_at=t,
-                lands_at=t + policy.ratify_window if outcome == "would_act" else None,
+                lands_at=t + window_of(c.rule, policy) if outcome == "would_act" else None,
                 guard=guard,
                 blast_radius=blast_radius(
                     c.alert.credential,

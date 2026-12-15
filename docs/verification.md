@@ -75,4 +75,8 @@ Checked against docs is not the same as checked against a live account. See
 | `sense/detectors.py` | `PutFoundationModelEntitlement` as a CloudTrail event name: an IAM action, reported in logs only by third-party LLMjacking research |
 | `sense/detectors.py` | Whether a Bedrock API key call carries `additionalEventData.callWithBearerToken` on `bedrock.amazonaws.com` (documented only for `bedrock-mantle`) |
 | `sense/logs.py` | That `AssumeRoleWithWebIdentity` records carry `responseElements.credentials.accessKeyId` |
+| `sense/logs.py` | Entra directory audits: the activity name for a secret added to an app, and the `KeyDescription` property's shape (v2.0 lineage) |
+| `sense/logs.py` | GitHub audit-log fields naming a new deploy key (`fingerprint`) and webhook (`hook_id`) |
+| `sense/logs.py` | The identity that attaches `AWSCompromisedKeyQuarantineV3` in CloudTrail |
+| `sense/inputs.py` | The AWS Health event type for an exposed key and where its key ID is: AWS documents neither; Reflex follows AWS's sample (`eventMetadata.publicKey`) |
 | Lab | How long Event history takes to show a call (AWS documents about 5 minutes only for trail delivery) |

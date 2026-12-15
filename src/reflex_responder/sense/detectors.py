@@ -5,12 +5,12 @@ from __future__ import annotations
 
 import ipaddress
 from collections import defaultdict
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from reflex_responder.models import Event, Result, Severity
 from reflex_responder.sense.baseline import Baseline, CredentialBaseline, service
 from reflex_responder.sense.inputs import HoneyList, LeakReport
-from reflex_responder.sense.logs import Issuance
+from reflex_responder.sense.logs import Exposure, Issuance
 from reflex_responder.sense.networks import KnownNetworks
 from reflex_responder.sense.signals import Signal, evidence, networks, when
 
@@ -20,6 +20,7 @@ BURST = "RFX-S-003"
 SESSION = "RFX-S-004"
 AI_SPEND = "RFX-S-005"
 WORKLOAD = "RFX-S-006"
+EXPOSED = "RFX-S-007"
 
 # A workload identity needs this many earlier sign-ins before a new network means anything.
 WORKLOAD_MIN_HISTORY = 3
@@ -119,6 +120,78 @@ def known_leak(events: list[Event], leaks: LeakReport) -> list[Signal]:
                 first_event=first.time,
                 exposed_at=leak.found_at,
                 networks=nets,
+            )
+        )
+    return out
+
+
+# -- RFX-S-007 Credential reported exposed (v2.0) ---------------------------------------------
+
+
+def _user_key(arn: str | None) -> tuple[str, str] | None:
+    """(account, user name) of an IAM user ARN, ignoring any path."""
+    if not arn or ":user/" not in arn:
+        return None
+    head, _, rest = arn.partition(":user/")
+    parts = head.split(":")
+    return (parts[4] if len(parts) > 4 else "", rest.rsplit("/", 1)[-1])
+
+
+def reported_exposed(
+    window: list[Event],
+    baseline: Baseline,
+    exposures: list[Exposure],
+    *,
+    since: datetime | None = None,
+) -> list[Signal]:
+    """A provider reported the credential exposed: GitHub secret scanning in a public place, AWS
+    Health, or AWS attaching its quarantine policy. It fires on the report, before any use: the
+    one signal that can beat a fast attacker to the key. A report naming only an IAM user covers
+    every access key of that user seen in the logs."""
+    keys_of: dict[tuple[str, str], set[str]] = defaultdict(set)
+    principal_of: dict[str, str] = {}
+    sources = [(e.credential_id, e.principal) for e in window if e.credential_id]
+    sources += [(c.credential, c.principal) for c in baseline.credentials.values()]
+    for cred, principal in sources:
+        if cred and principal:
+            principal_of.setdefault(cred, principal)
+            if cred.startswith("AKIA") and (user := _user_key(principal)) is not None:
+                keys_of[user].add(cred)
+    first: dict[str, tuple[Exposure, list[str]]] = {}
+    for x in sorted(exposures, key=lambda x: x.at):
+        if since is not None and x.at < since:
+            continue
+        creds = {x.credential} if x.credential else set()
+        if not creds and (user := _user_key(x.principal)) is not None:
+            creds = keys_of.get(user, set())
+        for cred in creds:
+            if cred in first:
+                first[cred][1].append(x.by)
+            else:
+                first[cred] = (x, [x.by])
+    out = []
+    for cred, (x, by) in sorted(first.items(), key=lambda kv: (kv[1][0].at, kv[0])):
+        aws = cred.startswith(("AKIA", "ASIA"))
+        where = f" ({x.where})" if x.where else ""
+        also = f"; also {', '.join(sorted(set(by[1:]) - {by[0]}))}" if len(set(by)) > 1 else ""
+        if x.credential is None:
+            also += "; the report names the user, not the key, so every key of the user is covered"
+        out.append(
+            Signal(
+                detector=EXPOSED,
+                title="Credential reported exposed",
+                credential=cred,
+                principal=principal_of.get(cred) or x.principal,
+                source="cloudtrail" if aws else "github:audit-log",
+                time=x.at,
+                severity=Severity.CRITICAL,
+                reason=(
+                    f"{by[0]} reported this credential exposed{where} at {when(x.at)}{also}. "
+                    "Nothing has to use it first: switch it off now."
+                ),
+                evidence=[],
+                first_event=x.at,
+                exposed_at=x.at,
             )
         )
     return out

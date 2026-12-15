@@ -504,7 +504,8 @@ def sense(
     leaks: Annotated[
         list[Path] | None,
         typer.Option(
-            help="A gitleaks or TruffleHog JSON report. Raw secrets in it stay in memory.",
+            help="A leak report: gitleaks or TruffleHog JSON, GitHub secret scanning alerts, or "
+            "AWS Health events. Raw secrets in it stay in memory.",
             exists=True,
             dir_okay=False,
         ),
@@ -583,7 +584,8 @@ def shadow(
     leaks: Annotated[
         list[Path] | None,
         typer.Option(
-            help="A gitleaks or TruffleHog JSON report. Raw secrets in it stay in memory.",
+            help="A leak report: gitleaks or TruffleHog JSON, GitHub secret scanning alerts, or "
+            "AWS Health events. Raw secrets in it stay in memory.",
             exists=True,
             dir_okay=False,
         ),
@@ -867,7 +869,8 @@ def react(
     leaks: Annotated[
         list[Path] | None,
         typer.Option(
-            help="A gitleaks or TruffleHog JSON report. Raw secrets in it stay in memory.",
+            help="A leak report: gitleaks or TruffleHog JSON, GitHub secret scanning alerts, or "
+            "AWS Health events. Raw secrets in it stay in memory.",
             exists=True,
             dir_okay=False,
         ),

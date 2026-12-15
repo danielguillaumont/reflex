@@ -37,6 +37,7 @@ DETECTOR_PROVIDERS: dict[str, tuple[str, ...]] = {
     "RFX-S-004": ("aws",),
     "RFX-S-005": ("aws",),
     "RFX-S-006": ("entra",),
+    "RFX-S-007": ("aws", "github"),
 }
 MAX_RATIFY = timedelta(hours=24)
 
@@ -159,6 +160,19 @@ class Rule(BaseModel):
     name: str = Field(min_length=1)
     when: When
     do: str
+    # v2.0: this rule's own ratify window, for signals that leave no time to wait (a key
+    # reported exposed in public). Default: the policy's.
+    ratify_window: timedelta | None = None
+
+    @field_validator("ratify_window", mode="before")
+    @classmethod
+    def _rule_window(cls, value: Any) -> timedelta | None:
+        if value is None or isinstance(value, timedelta):
+            return value
+        window = _duration(value)
+        if window > MAX_RATIFY:
+            raise ValueError("can't be longer than 24h")
+        return window
 
     @field_validator("do")
     @classmethod

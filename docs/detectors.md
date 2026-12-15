@@ -13,6 +13,7 @@ pure function in `src/reflex_responder/sense/detectors.py`.
 | `RFX-S-004` | Session used from elsewhere | An AWS temporary key (`ASIA…`) is used from an IP other than the one its issuing STS call came from | high | the first call from elsewhere |
 | `RFX-S-005` | AI model use by a credential that never used it | A credential with no Bedrock history invokes a model, turns model access on or prompt logging off, or makes 2 distinct look-around calls | critical if prompt logging is turned off; high with a sign of abuse (checking prompt logging, turning model access on, a failed invocation) or from both a new network and a new user agent family; otherwise medium | the first Bedrock call |
 | `RFX-S-006` | App signed in from a new network | An Entra app secret with at least 3 earlier sign-ins signs in from a network it never used | medium | the first sign-in from it |
+| `RFX-S-007` | Credential reported exposed (v2.0) | A provider reports the credential exposed: an open GitHub secret scanning alert in a public place, an AWS Health exposed-key event, or AWS attaching its `AWSCompromisedKeyQuarantine` policy in CloudTrail. No use is needed. A report that names only an IAM user covers every key of that user in the logs. | critical | the report |
 
 ## Alerts
 
@@ -59,9 +60,21 @@ Neither ever silences `RFX-S-001`, `RFX-S-002` or `RFX-S-004`.
   entra_app_ids: [00000000-...]
   ```
 
-- **Leak reports:** a raw secret in a report stays in memory. Sense keeps the AWS key ID, or the
-  GitHub token's `hashed_token`, the same value the audit log records. Entra secrets can't be
-  tied to a sign-in, so they are counted as unmatchable.
+- **Leak reports** (`--leaks`, any number):
+  - gitleaks JSON or TruffleHog JSON lines;
+  - GitHub secret scanning alerts, as `GET /orgs/{org}/secret-scanning/alerts` returns them
+    (v2.0). An open alert is a leak for `RFX-S-002`; one in a public repository, or marked
+    `publicly_leaked`, is also an exposure for `RFX-S-007`. Resolved alerts, false positives
+    included, are skipped. An alert fetched with `hide_secret=true` can't be tied to logs and
+    counts as unmatchable;
+  - AWS Health events as EventBridge delivers them (v2.0). An exposed-key event
+    (`AWS_RISK_CREDENTIALS_EXPOSED`) is an exposure. The key ID's place in the event isn't
+    documented by AWS, so Sense reads AWS's own sample's `eventMetadata.publicKey`, then
+    `affectedEntities` and `resources` (marked to verify).
+
+  A raw secret in a report stays in memory. Sense keeps the AWS key ID, or the GitHub token's
+  `hashed_token`, the same value the audit log records. Entra secrets can't be tied to a
+  sign-in, so they are counted as unmatchable.
 
 ## What each detector can't see
 
@@ -79,5 +92,8 @@ Neither ever silences `RFX-S-001`, `RFX-S-002` or `RFX-S-004`.
 - **New network for apps** needs 3 earlier sign-ins. A freshly rotated secret has no history
   and isn't judged.
 - People's own sign-ins (Entra user sign-ins) are out of scope for v0.2.
+- **Reported exposed** only sees the reports it is given: Reflex doesn't poll GitHub or AWS
+  Health (v2.0 non-goal). A private repository's alert is a leak, not an exposure, because
+  nobody outside can read it. Entra has no exposure report Reflex reads.
 
 Event names and formats were checked on 2026-12-11; see [verification.md](verification.md).
