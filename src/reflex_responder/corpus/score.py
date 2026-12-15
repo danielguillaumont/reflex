@@ -153,8 +153,10 @@ def score(
     policy: Policy | None = None,
     policy_name: str | None = None,
     detectors: frozenset[str] | None = None,
+    maturity: timedelta | None = None,
 ) -> Score:
-    """``detectors`` limits Sense to those detectors, to replay an earlier release's results."""
+    """``detectors`` limits Sense to those detectors, to replay an earlier release's results.
+    ``maturity`` is v3.0's baseline maturity (off by default, as before v3.0)."""
     meta = json.loads((folder / META_FILE).read_text(encoding="utf-8"))
     seed = int(meta["seed"])
     start = datetime.fromisoformat(meta["start"])
@@ -171,6 +173,10 @@ def score(
     times = [e.time for e in events]
     issued = {i.child: i for f in files for i in f.issued}
     made = [m for f in files for m in f.made]
+    # v3.0: what Sense reads beside events. Each day sees only its own.
+    impairments = [x for f in files for x in f.impairments]
+    footholds = [x for f in files for x in f.footholds]
+    buckets = {b for f in files for b in f.trail_buckets}
     acted: list[Decision] = []
     attack_refs = {ref for lb in labels for ref in lb.events}
     attacked_from = {
@@ -193,10 +199,13 @@ def score(
         run = SenseRun(
             files=[],
             since=day0,
-            baseline=build(events[:lo], until=day0),
+            baseline=build(events[:lo], until=day0, maturity=maturity),
             window=window,
             responder=[],
             issued=issued,
+            impairments=[x for x in impairments if day0 <= x.at < day0 + DAY],
+            trail_buckets=buckets,
+            footholds=[x for x in footholds if day0 <= x.at < day0 + DAY],
         )
         ranges = policy.known_networks() if policy else None
         raw = detect(run, honey=honey, leaks=leaks, ranges=ranges)

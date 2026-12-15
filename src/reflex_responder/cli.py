@@ -417,6 +417,10 @@ def _with_children(decisions: list[Any], rules: Any, result: Any) -> list[Any]:
     return decisions + follow(decisions, made, rules, result.baseline)
 
 
+# v3.0: networks and agents first seen this lately are learned but not trusted (baseline.py).
+DEFAULT_MATURITY = "3d"
+
+
 def _sense_core(
     paths: list[Path],
     *,
@@ -430,11 +434,13 @@ def _sense_core(
     policy_name: str | None,
     responder: list[str] | None = None,
     trail_buckets: list[str] | None = None,
+    maturity: str = DEFAULT_MATURITY,
 ) -> tuple[SenseRun, list[Alert], list[Alert]]:
     """Run Sense as ``reflex sense`` does and save its files. Returns the run, the alerts, and
     alerts built from the signals the policy suppressed."""
     try:
         span = parse_since(window)
+        young = None if maturity in ("0", "off") else parse_since(maturity)
     except ValueError as exc:
         _fail(str(exc))
     start = _parse_time(since)
@@ -450,6 +456,7 @@ def _sense_core(
             baseline=saved,
             own=own,
             trail_buckets=trail_buckets or [],
+            maturity=young,
         )
     except (LogFormatError, InputError, ValueError) as exc:
         _fail(str(exc))
@@ -557,6 +564,13 @@ def sense(
             "user agent from anyone else raise RFX-S-009.",
         ),
     ] = None,
+    maturity: Annotated[
+        str,
+        typer.Option(
+            help="Baseline maturity: a network or user agent first seen this lately, with a "
+            "tool the credential never used before, isn't trusted yet. 0 turns it off.",
+        ),
+    ] = DEFAULT_MATURITY,
     trail_bucket: Annotated[
         list[str] | None,
         typer.Option(
@@ -584,6 +598,7 @@ def sense(
         policy_name=policy.name if policy else None,
         responder=responder,
         trail_buckets=trail_bucket,
+        maturity=maturity,
     )
     if fmt == "ocsf":
         from reflex_responder.sense import interop
@@ -1728,7 +1743,11 @@ def race_bench(
         "race-bench"
     ),
     release: Annotated[
-        str, typer.Option(help="1.0 (v1.0's contenders) or 2.0 (v2.0's, both leak routes).")
+        str,
+        typer.Option(
+            help="1.0 (v1.0's contenders), 2.0 (v2.0's, both leak routes) or 3.0 (the contested "
+            "race: six adversaries against react-v2 and react-v3)."
+        ),
     ] = "1.0",
 ) -> None:
     """Run every attacker at both speeds against every contender, sweep the assumed delays, and
@@ -1736,9 +1755,19 @@ def race_bench(
     from reflex_responder.race import bench as rb
     from reflex_responder.race import bench2
 
-    if release not in ("1.0", "2.0"):
-        raise typer.BadParameter("--release: 1.0 or 2.0.")
+    if release not in ("1.0", "2.0", "3.0"):
+        raise typer.BadParameter("--release: 1.0, 2.0 or 3.0.")
     paths = sorted(fixtures.glob("*.json")) if fixtures else None
+    if release == "3.0":
+        from reflex_responder.race import bench3
+
+        b3 = bench3.bench(_seed_range(seeds), fixtures=paths)
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "results.json").write_text(rb.dump(b3), encoding="utf-8", newline="\n")
+        (out / "results.md").write_text(bench3.markdown(b3), encoding="utf-8", newline="\n")
+        typer.echo(f"{len(b3['contested'])} contested races, {len(b3['profiles'])} v2.0 races.")
+        typer.echo(f"Results: {out / 'results.md'} and {out / 'results.json'}")
+        return
     if release == "2.0":
         b = bench2.bench(_seed_range(seeds), sweep_seeds=_seed_range(sweep_seeds), fixtures=paths)
         md = bench2.markdown(b)

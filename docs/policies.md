@@ -66,8 +66,13 @@ Accepted.
 - **`caps.order`** and **`caps.reserve_critical`** (v3.0): with `order: severity`, due actions
   are tried critical first, then by due time; `reserve_critical` actions an hour (and a day)
   are kept for critical alerts. Without them an attacker could trip alerts on cheap
-  credentials first and use up the caps before the real one. Defaults: `time` and `0`, as
-  before v3.0; the default pack and the example react policy set `severity` and `1`.
+  credentials first and use up the caps before the real one. With `order: severity` a
+  decision also counts actions on both sides of its time, since decisions don't come in event
+  order (logs arrive late). Defaults: `time` and `0`, as before v3.0; the default pack and the
+  example react policy set `severity` and `3`, with `per_hour: 6` and `per_day: 12`, so
+  non-critical alerts keep v2.0's 3 an hour and a critical incident (a key, what it made, a
+  role session) still has room after a flood. The contested race chose these numbers
+  ([results-v3.0-races.md](results-v3.0-races.md)).
 - **`never`**, **`caps`** and **`ratify_window`** guard decisions in [`reflex shadow`](shadow.md), and
   later the real actions in v0.4.
 

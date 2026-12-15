@@ -9,7 +9,7 @@ from __future__ import annotations
 import heapq
 import json
 import random
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -19,7 +19,7 @@ from reflex_responder.corpus.records import Logs
 from reflex_responder.models import Event
 from reflex_responder.race.attack import SPEEDS, STAGES, Attacker
 from reflex_responder.race.delivery import CLOUDTRAIL, ENTRA, GITHUB, Delay, fmt
-from reflex_responder.race.scenarios import ORG, SCENARIOS, Scenario
+from reflex_responder.race.scenarios import ADVERSARIES, ORG, SCENARIOS, Scenario
 from reflex_responder.race.world import ACCOUNT, TENANT, World
 from reflex_responder.react.executors import available
 from reflex_responder.react.queue import apply_due, approve, enqueue
@@ -29,7 +29,14 @@ from reflex_responder.sense.alerts import Alert
 from reflex_responder.sense.alerts import group as group_alerts
 from reflex_responder.sense.baseline import Baseline, build
 from reflex_responder.sense.detectors import UP_TO_V1, UP_TO_V2
-from reflex_responder.sense.logs import Exposure, Issuance, Made, from_records
+from reflex_responder.sense.logs import (
+    Exposure,
+    Foothold,
+    Impairment,
+    Issuance,
+    Made,
+    from_records,
+)
 from reflex_responder.sense.run import SenseRun, detect
 from reflex_responder.shadow.engine import Decision, Ledger, decide
 from reflex_responder.shadow.lineage import follow
@@ -47,7 +54,11 @@ V2_POLICY = Path(__file__).resolve().parent / "policy-v2.yaml"
 V1_CONTENDERS = ("unopposed", "shadow", "react-15m", "react-5m", "react-oncall", "react-principal")
 # react-v2: the example policy as v2.0 ships it (lineage on).
 V2_CONTENDERS = ("react-v2", "react-v2-shrunk")
-CONTENDERS = (*V1_CONTENDERS, *V2_CONTENDERS)
+# v3.0: the example policy as shipped, every detector, baseline maturity, and Reflex's own calls
+# known by identity, not by user agent alone.
+V3_CONTENDERS = ("react-v3",)
+CONTENDERS = (*V1_CONTENDERS, *V2_CONTENDERS, *V3_CONTENDERS)
+MATURITY = timedelta(days=3)
 # Contenders that race an earlier release as it shipped: its policy, detectors and trust.
 LEGACY = frozenset((*V1_CONTENDERS, *V2_CONTENDERS))
 ROUTES = ("private", "public")
@@ -139,6 +150,8 @@ class Settings:
 def policy_for(contender: str, *, today: date) -> Policy:
     """The contender's policy: v1.0's example policy for the v1.0 contenders, with their ratify
     window or actions; the example policy as shipped for ``react-v2``."""
+    if contender in V3_CONTENDERS:
+        return load(EXAMPLE, today=today)
     rules = load(V2_POLICY if contender.startswith("react-v2") else V1_POLICY, today=today)
     if contender == "react-5m":
         rules = rules.model_copy(update={"ratify_window": timedelta(minutes=5)})
@@ -207,6 +220,9 @@ class Race:
         self.events: list[Event] = []
         self.issued: dict[str, Issuance] = {}
         self.made: list[Made] = []
+        self.impairments: list[Impairment] = []
+        self.footholds: list[Foothold] = []
+        self.trail_buckets: set[str] = set()
         self.delivered: dict[str, datetime] = {}
         self.reflex: list[dict[str, Any]] = []
         self.rules = policy_for(settings.contender, today=t0.date())
@@ -228,6 +244,8 @@ class Race:
             self.logs,
             random.Random(f"{settings.seed}:attacker"),  # noqa: S311 - a reproducible simulation, not a secret
             SPEEDS[settings.speed],
+            ua=self.scenario.ua,
+            decoys=self.scenario.decoys,
         )
         self.executors = available(
             self.state,
@@ -263,7 +281,8 @@ class Race:
             self.world.shrunk = {
                 arn.rsplit("/", 1)[-1]: u for arn, u in used.items() if ":user/" in arn
             }
-        return build(events, until=self.since)
+        young = MATURITY if self.s.contender in V3_CONTENDERS else None
+        return build(events, until=self.since, maturity=young)
 
     def _report(self, t: datetime) -> None:
         """The provider's report that the leaked credential is public (v2.0). AWS attaches its
@@ -326,6 +345,9 @@ class Race:
         for source in SOURCES:
             records = getattr(self.logs, source)
             for r in records[self.counts[source] :]:
+                stopped = self.world.trail_stopped
+                if source == "cloudtrail" and stopped and self._time(source, r) > stopped:
+                    continue  # v3.0 blinder: the trail is off, so CloudTrail writes nothing
                 self._schedule(source, r)
             self.counts[source] = len(records)
 
@@ -371,8 +393,13 @@ class Race:
                 e.responder = is_responder(e, trust_mark=self.s.contender in LEGACY)
             self.events += f.events
             self.issued.update({i.child: i for i in f.issued})
-            self.made += f.made
-            self.exposures += f.exposures
+            legacy = self.s.contender in LEGACY
+            # Earlier releases followed no foothold, and trusted any quarantine attachment.
+            self.made += [m for m in f.made if not (legacy and m.kind.endswith("-foothold"))]
+            self.exposures += [replace(x, confirmed=True) if legacy else x for x in f.exposures]
+            self.impairments += f.impairments
+            self.footholds += f.footholds
+            self.trail_buckets |= f.trail_buckets
             self.dirty = True
         if self.s.contender == "unopposed":
             return
@@ -399,6 +426,9 @@ class Race:
             responder=[e for e in self.events if e.responder],
             issued=self.issued,
             exposures=self.exposures,
+            impairments=self.impairments,
+            trail_buckets=self.trail_buckets,
+            footholds=self.footholds,
         )
         found = detect(run, ranges=self.ranges)
         if self.s.contender in V1_CONTENDERS:
@@ -542,6 +572,11 @@ class Race:
                 else {}
             ),
             **(
+                {"contested": self._contested(mine, alert)}
+                if self.scenario.name in ADVERSARIES
+                else {}
+            ),
+            **(
                 {
                     # Ahead of the leak: the leaked credential no longer worked when the attacker
                     # made its first call.
@@ -552,6 +587,54 @@ class Race:
                 if self.push is not None
                 else {}
             ),
+        }
+
+    def _contested(self, mine: set[str], alert: datetime | None) -> dict[str, Any]:
+        """v3.0 scores (BUILD_PLAN 23.4): hidden, framed, delayed, footholds left."""
+        leaked = self.scenario.leaked.credential
+
+        def first(*what: str) -> datetime | None:
+            return min(
+                (
+                    datetime.fromisoformat(str(n["t"]).replace("Z", "+00:00"))
+                    for n in self.reflex
+                    if n["credential"] == leaked and n["what"] in what
+                ),
+                default=None,
+            )
+
+        raised, contained = first("alert"), first("applied", "oncall")
+        never_held = sorted(
+            {n["credential"] for n in self.reflex if n["what"] == "applied"} - mine
+            - {c for c in self.world.credentials() if c.startswith("ASIA" + "REFLEX")}
+        )  # fmt: skip
+        asks = [
+            d for d in self.decisions.values()
+            if d.outcome == "would_ask" and d.action.endswith("remove_foothold")
+        ]  # fmt: skip
+        return {
+            "hidden": alert is None,
+            "benign_actions": len(never_held),
+            "benign_credentials": never_held,
+            "leaked_alerted_after": None
+            if raised is None
+            else int((raised - self.t0).total_seconds()),
+            "delay_alert_to_contain": (
+                None
+                if raised is None or contained is None
+                else int((contained - raised).total_seconds())
+            ),
+            "capped": sorted(
+                d.credential for d in self.decisions.values() if d.outcome == "capped"
+            ),
+            # Capped decisions on what the attack cares about, not on the decoys it spent.
+            "capped_real": sorted(
+                {d.credential for d in self.decisions.values() if d.outcome == "capped"}
+                - {h.credential for h in self.scenario.decoys}
+            ),
+            "trail_stopped": _iso(self.world.trail_stopped),
+            "footholds_left": sorted(self.world.footholds),
+            "footholds_asked": sorted(d.credential for d in asks),
         }
 
     def _kind(self, credential: str) -> str:

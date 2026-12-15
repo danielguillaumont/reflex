@@ -62,6 +62,9 @@ class World:
     calls: list[str] = field(default_factory=list)
     # v2.0 Shrink: an IAM user limited to what it used before the leak (BUILD_PLAN 22.2).
     shrunk: dict[str, Usage] = field(default_factory=dict)
+    # v3.0: when the trail was stopped (nothing is logged after), and footholds left behind.
+    trail_stopped: datetime | None = None
+    footholds: dict[str, datetime] = field(default_factory=dict)
 
     # -- what exists ----------------------------------------------------------------------
 

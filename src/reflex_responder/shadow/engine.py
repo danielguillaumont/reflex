@@ -195,8 +195,8 @@ def decide(
             outcome = "would_ask"
             guard = "Tier 2: irreversible, so a human decides."
         else:
-            hour = sum(1 for x in ledger.acted if t - HOUR < x <= t)
-            day = sum(1 for x in ledger.acted if t - DAY < x <= t)
+            hour = policy.caps.used(ledger.acted, t, HOUR)
+            day = policy.caps.used(ledger.acted, t, DAY)
             per_hour, per_day = policy.caps.limits(c.alert.severity == "critical")
             if hour >= per_hour:
                 outcome = "capped"

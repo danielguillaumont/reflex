@@ -105,6 +105,15 @@ class Caps(BaseModel):
             raise ValueError("reserve_critical must be lower than per_hour")
         return self
 
+    def used(self, acted: list[datetime], t: datetime, span: timedelta) -> int:
+        """Actions already counted against a cap for a decision at ``t``. Decisions don't come
+        in event order (logs arrive late, and some sources later than others), so with
+        ``order: severity`` (v3.0) an action on either side of ``t`` counts: decoys whose
+        events came first can't each find an emptier hour than the one they share."""
+        if self.order == "severity":
+            return sum(1 for x in acted if abs(x - t) < span)
+        return sum(1 for x in acted if t - span < x <= t)
+
     def limits(self, critical: bool) -> tuple[int, int]:
         """The hourly and daily caps for an alert of this severity."""
         keep = 0 if critical else self.reserve_critical

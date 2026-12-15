@@ -190,7 +190,7 @@ def _caps(tmp_path: Path, per_hour: int, per_day: int) -> Policy:
         _policy(tmp_path)
         .read_text("utf-8")
         .replace(
-            "caps: {per_hour: 3, per_day: 10, order: severity, reserve_critical: 1}",
+            "caps: {per_hour: 6, per_day: 12, order: severity, reserve_critical: 3}",
             f"caps: {{per_hour: {per_hour}, per_day: {per_day}}}",
         )
     )

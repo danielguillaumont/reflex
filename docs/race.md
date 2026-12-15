@@ -56,6 +56,19 @@ It adapts:
 | `entra-app` | Entra client secret | Signs in, adds a secret to its own app (Entra's audit log records it; Sense doesn't read that log), signs in again | Signs in for a new token about once an hour |
 | `github-pat` | Classic token | Downloads five repositories, adds a deploy key and a webhook, downloads `infra` | Clones `infra` with the deploy key, which leaves no record Sense can tie to the leak |
 
+### Adversaries who know Reflex (v3.0)
+
+Each has read Reflex's source. They race `react-v2` (v2.0.0's behaviour) and `react-v3`.
+
+| Adversary | Plan |
+|---|---|
+| `camouflage` | `aws-smash`, every call carrying Reflex's user agent |
+| `framer` | Looks around, attaches AWS's quarantine policy to two production users it doesn't hold, then `aws-smash` |
+| `flooder` | A fast look around with each of four decoy keys from the same leak, then an IAM user with a console password, a second key, and the rest of `aws-smash` |
+| `blinder` | Stops the trail first (CloudTrail writes nothing after), then `aws-smash` |
+| `sleeper` | Used the key quietly from its own address with its own tool for two days before; then `aws-smash` from there |
+| `persister` | A short look, then an OIDC provider it controls, trusted by `deploy-admin`; then it waits |
+
 Speeds: `agentic` thinks 2–20 seconds between steps, and makes the calls within a step
 0.2–1 second apart. `human` thinks 30 seconds to 5 minutes, with calls 2–10 seconds apart.
 
@@ -74,6 +87,7 @@ account `111111111111`. Every key ID is fake and labelled.
 | `react-principal` | The same rules, switching off the whole principal: `aws.deny_all_inline` for the user, `entra.disable_service_principal` for the app |
 | `react-v2` | The example policy as v2.0 ships it: v1.0's rules plus lineage, so what the leaked credential made is contained too |
 | `react-v2-shrunk` | `react-v2` in a world where the leaked key's IAM user was shrunk before the leak to what it used (`reflex shrink` on its history). A call outside that policy is AccessDenied; the attacker moves on to its next call. Only AWS keys are shrunk |
+| `react-v3` | The example policy as v3.0 ships it, with every detector, baseline maturity (3 days), severity-ordered caps with a reserve for critical alerts, and Reflex's own calls known by identity, not by user agent alone |
 
 ## Run the benchmark
 
@@ -93,6 +107,16 @@ uv run reflex race bench --release 2.0 --sweep-seeds 111-120 --fixtures fixtures
 
 About fifteen minutes. The published copies are [results-v2.0-races.md](results-v2.0-races.md)
 and `results-v2.0.json`.
+
+v3.0's benchmark races the six adversaries against `react-v2` and `react-v3` at both speeds,
+v2.0's attackers against both, and measures `react-v3`'s benign cost:
+
+```bash
+uv run reflex race bench --release 3.0 --fixtures fixtures/sense/benign --out race-bench-v3
+```
+
+The published copies are [results-v3.0-races.md](results-v3.0-races.md) and
+`results-v3.0.json`.
 
 ## Leak routes (v2.0)
 

@@ -46,6 +46,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     one tool. No false alert on the held-out benign corpora.
   - `reflex mcp`: a read-only MCP server over stdio for a folder of Reflex output. Log text is
     returned only inside `untrusted`, made inert.
+- The contested race (v3.0 C5):
+  - Six adversaries who know Reflex (`camouflage`, `framer`, `flooder`, `blinder`, `sleeper`,
+    `persister`) race `react-v2` (v2.0.0's behaviour, replayed) and `react-v3`;
+    `reflex race bench --release 3.0` writes the results (`docs/results-v3.0.md`).
+  - Baseline maturity (`--maturity`, default 3 days): a network first seen lately with a tool
+    the credential never used is young, not known.
+  - Example policy: caps of 6 an hour and 12 a day with 3 kept for critical alerts; severity
+    caps count actions on both sides of a decision's time; a critical foothold switches the key
+    off (`aws-foothold-from-new-place`); a blinding call holds the whole user.
+  - Fixed: the corpus scorer now feeds `RFX-S-010` and `RFX-S-011` the records they read.
 
 ## [2.0.0] - 2026-12-14
 

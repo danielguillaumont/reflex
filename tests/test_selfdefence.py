@@ -187,11 +187,11 @@ def test_the_provider_s_report_leads_when_both_arrive() -> None:
 
 def test_the_reserve_keeps_room_for_a_critical_alert(tmp_path: Path) -> None:
     text = _policy(tmp_path).read_text("utf-8")
-    assert "reserve_critical: 1" in text
+    assert "reserve_critical: 3" in text
     rules = load(_policy(tmp_path), today=T0.date())
     decoys = [
         _alert(n, T0 + timedelta(minutes=n)).model_copy(update={"severity": Severity.HIGH})
-        for n in range(1, 4)
+        for n in range(1, 5)
     ]
     real = _alert(9, T0 + timedelta(minutes=5))
     ledger = ShadowLedger()
@@ -199,7 +199,7 @@ def test_the_reserve_keeps_room_for_a_critical_alert(tmp_path: Path) -> None:
     acted = {x.credential for x in decisions if x.outcome == "would_act"}
     capped = {x.credential for x in decisions if x.outcome == "capped"}
     assert real.credential in acted
-    assert decoys[2].credential in capped  # two decoys act, the third would take the reserve
+    assert decoys[3].credential in capped  # three decoys act, the fourth would take the reserve
 
 
 def test_caps_refuse_a_reserve_as_big_as_the_cap() -> None:
