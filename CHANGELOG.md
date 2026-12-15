@@ -15,6 +15,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and webhooks are asks (`github.remove_deploy_key`, `github.remove_webhook`). Sense reads Entra
   directory audits for credentials added to apps. The default pack and the example react policy
   turn lineage on. The race gains `react-v2`; v1.0's contenders race v1.0's policy, frozen.
+- Leak watch (v2.0 A2): `RFX-S-007` "credential reported exposed" fires on a provider's report,
+  before any use. `--leaks` now also reads GitHub secret scanning alerts and AWS Health events,
+  and Sense reads AWS attaching its `AWSCompromisedKeyQuarantine` policy in CloudTrail.
+  Resolved alerts are skipped and secrets stay in memory. A policy rule can set its own
+  `ratify_window`; the example policy acts on `RFX-S-007` at once (`0m`).
 
 ## [1.0.0] - 2026-12-14
 

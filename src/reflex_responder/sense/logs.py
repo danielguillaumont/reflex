@@ -82,6 +82,20 @@ class Made:
     owner: str | None
 
 
+@dataclass(frozen=True)
+class Exposure:
+    """A provider's report that a credential was exposed (v2.0 leak watch, ``RFX-S-007``): the
+    earliest signal there is, before anyone uses it. ``credential`` is an AWS key ID or a GitHub
+    ``hashed_token``; when a report names only an IAM user, ``principal`` is its ARN and the
+    detector looks up that user's keys."""
+
+    credential: str | None
+    principal: str | None
+    at: datetime
+    by: str
+    where: str | None = None
+
+
 @dataclass
 class LogFile:
     path: Path
@@ -90,6 +104,7 @@ class LogFile:
     skipped: int = 0
     issued: list[Issuance] = field(default_factory=list)
     made: list[Made] = field(default_factory=list)
+    exposures: list[Exposure] = field(default_factory=list)
 
 
 def read_bytes(path: Path) -> str:
@@ -167,6 +182,8 @@ def _records(path: Path, fmt: str, records: list[Any]) -> LogFile:
         if kind is None:
             raise LogFormatError(f"{path.name}: record {n} isn't a log format Sense reads.")
         kinds.add(kind)
+        if kind == "cloudtrail" and (exposed := quarantined(r)) is not None:
+            out.exposures.append(exposed)
         if kind == "cloudtrail" and (issued := issuance(r)) is not None:
             out.issued.append(issued)
             out.made.append(_made_by_aws(issued, r))
@@ -240,6 +257,27 @@ def issuance(r: dict[str, Any]) -> Issuance | None:
         ip=r.get("sourceIPAddress"),
         role_arn=role,
     )
+
+
+# AWS attaches this managed policy to a user whose key it found exposed (AWS managed policy
+# reference; Datadog's and Elastic's rules key on AttachUserPolicy with it). V3 is current;
+# the prefix also matches earlier and later versions. TODO(verify): the attaching identity.
+QUARANTINE = "AWSCompromisedKeyQuarantine"
+
+
+def quarantined(r: dict[str, Any]) -> Exposure | None:
+    if r.get("eventName") != "AttachUserPolicy" or r.get("errorCode"):
+        return None
+    req = r.get("requestParameters") or {}
+    if QUARANTINE not in str(req.get("policyArn") or ""):
+        return None
+    user = req.get("userName")
+    account = r.get("recipientAccountId") or (r.get("userIdentity") or {}).get("accountId")
+    if not user or not account:
+        return None
+    at = datetime.fromisoformat(str(r["eventTime"]).replace("Z", "+00:00"))
+    policy = str(req["policyArn"]).rsplit("/", 1)[-1]
+    return Exposure(None, f"arn:aws:iam::{account}:user/{user}", at, f"AWS ({policy} attached)")
 
 
 def _made_by_aws(i: Issuance, r: dict[str, Any]) -> Made:

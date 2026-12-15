@@ -114,6 +114,8 @@ def follow(
                 continue
             action = actions[do]
             t = max(parent.fires_at, child.at)
+            # A child waits as long as its parent was given: the same incident.
+            window = parent.lands_at - parent.fires_at if parent.lands_at else policy.ratify_window
             guard = None
             if policy.never.matches(child.credential, principal):
                 outcome = "blocked_by_never_list"
@@ -146,7 +148,7 @@ def follow(
                 detectors=parent.detectors,
                 first_event=parent.first_event,
                 fires_at=t,
-                lands_at=t + policy.ratify_window if outcome == "would_act" else None,
+                lands_at=t + window if outcome == "would_act" else None,
                 guard=guard,
                 parent=parent.credential,
                 blast_radius=blast_radius(

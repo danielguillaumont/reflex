@@ -67,7 +67,8 @@ def enqueue(
             fires_at=d.fires_at,
             first_event=d.first_event,
             queued_at=now,
-            due_at=now + policy.ratify_window,
+            # The decision's window: a rule may set its own (v2.0); lands_at - fires_at is it.
+            due_at=now + (d.lands_at - d.fires_at if d.lands_at else policy.ratify_window),
         )
         a.log(now, "queued", f"due {a.due_at.isoformat()}")
         state.actions[ident] = a

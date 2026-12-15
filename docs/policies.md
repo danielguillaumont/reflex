@@ -60,6 +60,9 @@ Accepted.
 
   Children of children are followed too, and every child passes the never-list and the caps.
   Default `false`; the default pack and the example react policy turn it on.
+- **A rule's `ratify_window`** (v2.0) overrides the policy's for that rule alone, with the same
+  0m to 24h limit. The example policy acts on `RFX-S-007` with `0m`: a key reported exposed in
+  public is found by attackers within minutes, and the action is reversible.
 - **`never`**, **`caps`** and **`ratify_window`** guard decisions in [`reflex shadow`](shadow.md), and
   later the real actions in v0.4.
 

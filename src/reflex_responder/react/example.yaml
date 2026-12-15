@@ -21,6 +21,12 @@ never:
   credentials: []
 networks: []
 policies:
+  # v2.0 leak watch: a provider reported the key exposed in public. Act at once: attackers find
+  # public keys within minutes (docs/landscape.md), and the action is reversible.
+  - name: aws-key-reported-exposed
+    when: {detectors: [RFX-S-007], provider: aws}
+    do: aws.deactivate_access_key
+    ratify_window: 0m
   - name: aws-decoy-or-leaked-key
     when: {detectors: [RFX-S-001, RFX-S-002], provider: aws}
     do: aws.deactivate_access_key
@@ -40,6 +46,6 @@ policies:
     when: {detectors: [RFX-S-006]}
     do: entra.remove_client_secret
   - name: github-decoy-or-leaked-token
-    when: {detectors: [RFX-S-001, RFX-S-002, RFX-S-003], provider: github}
+    when: {detectors: [RFX-S-001, RFX-S-002, RFX-S-003, RFX-S-007], provider: github}
     do: github.revoke_token
 suppress: []
