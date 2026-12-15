@@ -166,6 +166,14 @@ def new_place_burst(
         nets = known_networks(cred, baseline, issued)
         fresh_session = known is None and cred in issued
         principal = _principal(evs) or (known.principal if known else None)
+        role = None
+        if known is None and cred not in issued:
+            # A session whose issuing record isn't here (yet: CloudTrail delivers each record on
+            # its own, minutes apart) is judged by its role's earlier sessions (v1.0, found by
+            # the race). With no such history it is still a credential with no history.
+            role = baseline.role_sessions(principal)
+            if role is not None:
+                known, nets = role, set(role.networks)
         for g in bursts(evs):
             ip = g[0].ip
             agents = {e.user_agent for e in g if e.user_agent}
@@ -192,6 +200,8 @@ def new_place_burst(
                 novelty.append(f"new user agent {new_agents[0]!r}")
             if known is None and not fresh_session:
                 novelty = ["the credential has no history in these logs"]
+            elif role is not None and new_net:
+                novelty[0] = f"{ip} was never seen for this role's sessions"
             if new_services:
                 novelty.append(f"new service(s) {', '.join(new_services)}")
             # Only a burst that also does something new is worth switching a key off for.

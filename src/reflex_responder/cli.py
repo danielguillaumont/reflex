@@ -1409,3 +1409,43 @@ def race_run(
     for reason in o["reasons"]:
         typer.echo(f"    {reason}")
     typer.echo(f"Race: {out / RACE_FILE}")
+
+
+def _seed_range(value: str) -> list[int]:
+    """'111-120' or '7' or '7,9'."""
+    out: list[int] = []
+    try:
+        for part in value.split(","):
+            lo, _, hi = part.partition("-")
+            out += list(range(int(lo), int(hi or lo) + 1))
+    except ValueError:
+        raise typer.BadParameter("--seeds: use 111-120, 7 or 7,9.") from None
+    return out
+
+
+@race_app.command("bench")
+def race_bench(
+    seeds: Annotated[str, typer.Option(help="Seeds for the matrix, such as 111-120.")] = "111-120",
+    sweep_seeds: Annotated[
+        str, typer.Option(help="Seeds for the delay and propagation sweep.")
+    ] = "111-115",
+    fixtures: Annotated[
+        Path | None,
+        typer.Option(help="A folder of benign log fixtures to replay through the race loop."),
+    ] = None,
+    out: Annotated[Path, typer.Option(help="Where results.md and results.json go.")] = Path(
+        "race-bench"
+    ),
+) -> None:
+    """Run every attacker at both speeds against every contender, sweep the assumed delays, and
+    measure the benign cost. Simulated: nothing leaves this machine."""
+    from reflex_responder.race import bench as rb
+
+    paths = sorted(fixtures.glob("*.json")) if fixtures else None
+    b = rb.bench(_seed_range(seeds), sweep_seeds=_seed_range(sweep_seeds), fixtures=paths)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "results.json").write_text(rb.dump(b), encoding="utf-8", newline="\n")
+    (out / "results.md").write_text(rb.markdown(b), encoding="utf-8", newline="\n")
+    wins = sum(r["winner"] == "reflex" for r in b["matrix"])
+    typer.echo(f"{len(b['matrix'])} races, {len(b['sweep'])} in the sweep. Reflex won {wins}.")
+    typer.echo(f"Results: {out / 'results.md'} and {out / 'results.json'}")

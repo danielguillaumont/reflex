@@ -1343,6 +1343,20 @@ T1 note: the race's in-memory IAM and Graph live in `react/simulated.py`, not `r
 and `safety.py` may touch the containment allowlist (ADR-0004), and these clients check every
 call against it, as a live client's guard does.
 
+T3 notes:
+- **Ended.** At agentic speed no contender stops the objective: the attacker reaches it in under a
+  minute, and its logs take minutes to arrive. So the results also count races that **ended**,
+  where no attacker credential works when the race does.
+- **`react-principal`.** The race showed that switching off one credential loses to an attacker
+  who made a second. A sixth contender runs the same rules, but switches off the principal
+  with actions v0.4 already has: `aws.deny_all_inline` and `entra.disable_service_principal`.
+  Its benign cost is published next to the shipped policy's. The shipped example policy is
+  unchanged.
+- **A Sense fix.** Polling the v0.2 benign fixtures as CloudTrail would deliver them, the race
+  switched off a benign CI session: its calls arrived before the AssumeRole that made it. A
+  session whose issuing record hasn't arrived is now judged by its role's earlier sessions.
+  v0.3's held-out results are unchanged.
+
 ### 21.7 v1.0 release gate
 
 | Gate | Target |

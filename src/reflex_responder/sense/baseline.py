@@ -48,6 +48,14 @@ class CredentialBaseline(BaseModel):
         return agent is None or agent in self.agents
 
 
+def role_of(principal: str | None) -> str | None:
+    """``arn:aws:sts::A:assumed-role/ROLE/`` for an assumed-role ARN, else None."""
+    if not principal or ":assumed-role/" not in principal:
+        return None
+    head, rest = principal.split(":assumed-role/", 1)
+    return f"{head}:assumed-role/{rest.split('/', 1)[0]}/"
+
+
 class Baseline(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -57,6 +65,30 @@ class Baseline(BaseModel):
 
     def get(self, credential: str | None) -> CredentialBaseline | None:
         return self.credentials.get(credential) if credential else None
+
+    def role_sessions(self, principal: str | None) -> CredentialBaseline | None:
+        """Every earlier session of the role behind ``principal`` (an assumed-role ARN), merged
+        into one: where and how that role's sessions have been used. None for anything else, or
+        a role with no history."""
+        role = role_of(principal)
+        if role is None:
+            return None
+        mine = [cb for cb in self.credentials.values() if role_of(cb.principal) == role]
+        if not mine:
+            return None
+        return CredentialBaseline(
+            credential=role,
+            principal=role,
+            source=mine[0].source,
+            first_seen=min(cb.first_seen for cb in mine),
+            last_seen=max(cb.last_seen for cb in mine),
+            events=sum(cb.events for cb in mine),
+            networks=sorted({n for cb in mine for n in cb.networks}),
+            agents=sorted({a for cb in mine for a in cb.agents}),
+            services=sorted({s for cb in mine for s in cb.services}),
+            regions=sorted({r for cb in mine for r in cb.regions}),
+            days=sorted({d for cb in mine for d in cb.days}),
+        )
 
     def merge(self, other: Baseline) -> Baseline:
         """Union of two baselines: sets are joined, counts added, times widened."""

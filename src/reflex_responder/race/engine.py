@@ -39,7 +39,13 @@ T0 = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
 HISTORY = timedelta(days=14)
 WINDOW = timedelta(hours=24)  # Sense examines the last day; the weeks before are its baseline
 EXAMPLE = Path(__file__).resolve().parents[1] / "react" / "example.yaml"
-CONTENDERS = ("unopposed", "shadow", "react-15m", "react-5m", "react-oncall")
+CONTENDERS = ("unopposed", "shadow", "react-15m", "react-5m", "react-oncall", "react-principal")
+# react-principal: the same rules, switching off the whole principal instead of one credential,
+# with actions v0.4 already has (both Tier 1, both undone by reflex react undo).
+PRINCIPAL_ACTIONS = {
+    "aws.deactivate_access_key": "aws.deny_all_inline",
+    "entra.remove_client_secret": "entra.disable_service_principal",
+}
 SOURCES = {"cloudtrail": "aws", "signins": "entra", "audit": "github"}
 
 
@@ -95,6 +101,11 @@ def policy_for(contender: str, *, today: date) -> Policy:
     rules = load(EXAMPLE, today=today)
     if contender == "react-5m":
         rules = rules.model_copy(update={"ratify_window": timedelta(minutes=5)})
+    if contender == "react-principal":
+        raw = rules.model_dump()
+        for rule in raw["policies"]:
+            rule["do"] = PRINCIPAL_ACTIONS.get(rule["do"], rule["do"])
+        rules = Policy.model_validate(raw)
     return rules
 
 
@@ -120,14 +131,24 @@ def _ref(source: str, r: dict[str, Any]) -> str:
 
 
 class Race:
-    def __init__(self, settings: Settings, folder: Path) -> None:
-        settings.check()
+    def __init__(
+        self,
+        settings: Settings,
+        folder: Path,
+        *,
+        scenario: Scenario | None = None,
+        t0: datetime = T0,
+    ) -> None:
+        """``scenario`` and ``t0`` replace the named attacker and the usual start, for replays
+        of recorded traffic with no attacker (the benchmark's benign cost)."""
+        if scenario is None:
+            settings.check()
         self.s = settings
         self.folder = folder
-        self.scenario: Scenario = SCENARIOS[settings.attacker]()
-        self.t0 = T0
-        self.since = T0 - WINDOW
-        self.end = T0 + settings.duration
+        self.scenario: Scenario = scenario or SCENARIOS[settings.attacker]()
+        self.t0 = t0
+        self.since = t0 - WINDOW
+        self.end = t0 + settings.duration
         self.logs = Logs(settings.seed)
         self.world = World(self.logs, propagation=settings.propagation)
         self.delivery_rng = random.Random(f"{settings.seed}:delivery")  # noqa: S311 - a reproducible simulation, not a secret
@@ -138,7 +159,7 @@ class Race:
         self.issued: dict[str, Issuance] = {}
         self.delivered: dict[str, datetime] = {}
         self.reflex: list[dict[str, Any]] = []
-        self.rules = policy_for(settings.contender, today=T0.date())
+        self.rules = policy_for(settings.contender, today=t0.date())
         self.ranges = self.rules.known_networks()
         self.state = State(folder / "state")
         self.ledger = Ledger()
@@ -380,11 +401,26 @@ class Race:
             "seconds_to_dark": since_t0(dark),
             "seconds_to_objective": since_t0(objective),
             "survived": survived,
+            "survived_kinds": [self._kind(c) for c in survived],
             # How much the attacker got, whoever "won": the damage Reflex limited.
             "objective_calls": sum(a.stage == "objective" for a in ok),
             "ok_after_alert": sum(alert is not None and a.t >= alert for a in ok),
             "seconds_exposed": int(exposed.total_seconds()),
         }
+
+    def _kind(self, credential: str) -> str:
+        names = {
+            "aws_key": "access key",
+            "session": "role session",
+            "entra_secret": "app secret",
+            "github_token": "token",
+            "deploy_key": "deploy key",
+        }
+        h = next(h for h in self.attacker.held if h.credential == credential)
+        name = names[h.kind]
+        if h is self.attacker.leaked:
+            return f"the leaked {name}"
+        return f"{'an' if name[0] in 'aeiou' else 'a'} {name} it made"
 
     def _reasons(
         self,

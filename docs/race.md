@@ -11,8 +11,7 @@ An emulated agentic attacker races Reflex from the moment a credential leaks. Th
 - Containment changes the same world through the containment allowlist, after a propagation
   delay.
 
-BUILD_PLAN section 21 is the plan. Results are in [results-v1.0.md](results-v1.0.md) once the
-benchmark has run.
+BUILD_PLAN section 21 is the plan. Results are in [results-v1.0.md](results-v1.0.md).
 
 ## Run one race
 
@@ -25,7 +24,7 @@ alert, decision and action Reflex took, on one clock.
 
 | Option | Default | What it is |
 |---|---|---|
-| `--contender` | `react-15m` | `unopposed`, `shadow`, `react-15m`, `react-5m` or `react-oncall` |
+| `--contender` | `react-15m` | `unopposed`, `shadow`, `react-15m`, `react-5m`, `react-oncall` or `react-principal` |
 | `--log-delay` | `5m` | Mean delivery delay for every log source |
 | `--propagation` | `30s` | How long containment takes to take effect |
 | `--poll` | `1m` | How often Reflex reads new logs |
@@ -53,6 +52,26 @@ Speeds: `agentic` thinks 2–20 seconds between steps, and makes the calls withi
 
 Every attacker record uses documentation addresses (the attacker is `203.0.113.66`) and the fake
 account `111111111111`. Every key ID is fake and labelled.
+
+## Contenders
+
+| Contender | What it is |
+|---|---|
+| `unopposed` | No Reflex: how far the attacker gets |
+| `shadow` | Detect and decide, change nothing |
+| `react-15m` | The example react policy as shipped (15 minute ratify window) |
+| `react-5m` | The same, with a 5 minute window |
+| `react-oncall` | The same, plus a person who answers each alert after `--oncall` (30 minutes): they approve what is queued and carry out what Reflex only asks for |
+| `react-principal` | The same rules, switching off the whole principal: `aws.deny_all_inline` for the user, `entra.disable_service_principal` for the app |
+
+## Run the benchmark
+
+```bash
+uv run reflex race bench --fixtures fixtures/sense/benign --out race-bench
+```
+
+About two minutes. It writes `results.md` and `results.json`; the published copies are
+[results-v1.0.md](results-v1.0.md) and `results-v1.0.json`.
 
 ## Assumptions
 

@@ -18,10 +18,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `agentic` and `human` speed. They adapt: refused, they switch to credentials they made, assume
   the role again, and keep coming back. Race results add `objective_calls`, `ok_after_alert`
   and `seconds_exposed`.
+- `reflex race bench` (v1.0 T3): every attacker at both speeds against every contender on
+  held-out seeds 111 to 120 (480 races), a sweep over log delay and propagation (540 races), and
+  the benign cost of each policy. Results in `docs/results-v1.0.md`, every race in
+  `docs/results-v1.0.json`. A new contender, `react-principal`, runs the same rules but
+  switches off the whole principal (`aws.deny_all_inline`, `entra.disable_service_principal`),
+  with actions v0.4 already has. A race outcome now also counts as "ended" when no attacker
+  credential works at the end.
 
 ### Changed
 
 - The contributor rules file is now `AGENTS.md`.
+
+### Fixed
+
+- `RFX-S-003` switched off a benign CI role session when its calls arrived before the
+  AssumeRole record that made it, as CloudTrail delivers records minutes apart. The race found
+  it by polling the v0.2 benign fixtures as they would be delivered. A session whose issuing
+  record isn't in the logs yet is now judged by its role's earlier sessions. On held-out seeds
+  111 to 120 the v0.3 results are unchanged (94 false alerts, 0 wrong containments, 60/60).
 
 ## [0.5.0] - 2026-12-12
 
