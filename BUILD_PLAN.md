@@ -1504,3 +1504,141 @@ As v1.0 (21.5), plus two numbers:
 | **Deterministic, sealed, honest** | As v1.0 (21.7). Every race published, losses included. |
 | **Secret hygiene** | A secret scanning alert's secret is hashed in memory and dropped; no file, log or output holds it (test). |
 | **Live** | Not measured until a lab exists. The release notes say so. |
+
+## 23. v3.0 Contested
+
+**One line:** v2.0 assumed an attacker who doesn't know Reflex is there. v3.0 assumes one who
+has read Reflex's source, which is public: it hides as Reflex, frames innocent credentials,
+floods the caps, turns the logs off, plants persistence that outlives the key, and attacks
+Reflex's own release. v3.0 closes each of those, and the race measures every one.
+
+The research and a red team of v2.0.0's own code are in `docs/landscape-v3.md`. The red team
+found:
+
+| Weakness in v2.0.0 | v3.0 answer |
+|---|---|
+| An event whose user agent contains `reflex/` is never examined (tested: a burst goes silent) | **Self-defence:** Reflex's own calls are those from Reflex's own identities *and* user agent. The user agent from anyone else is an alert, `RFX-S-009` |
+| A quarantine policy attached by anyone counts as AWS's report, and the example policy acts on it at once | **Self-defence:** only AWS's own attachment is a confirmed report; any other is a lower-severity alert that waits out the ratify window |
+| Caps are first come, first served | **Self-defence:** pending actions go by severity, and part of each cap is kept for critical alerts |
+| The ledger can be rewritten whole | **Self-defence:** `reflex ledger head` and `verify --expect` seal the head outside the folder |
+| A sleeper's network becomes known | **Self-defence:** baseline maturity: a network or agent first seen in the last days of the baseline doesn't count as known |
+| Attacker text reaches Markdown pages unescaped | **Self-defence:** one function renders all log-derived text; JSON marks it |
+| No detector for turning logging off or down | **Blind spots:** `RFX-S-010`, defences impaired; a source that goes quiet is reported |
+| Logs are trusted as given | **Blind spots:** `reflex logs verify` checks CloudTrail digest files |
+| Persistence beyond keys, sessions and app secrets isn't seen | **Footholds:** `RFX-S-011` and a foothold sweep |
+| Releases have no provenance | **Release hardening:** built and attested in CI |
+
+v3.0 stays a simulation and fakes: there is still no lab account. The live rows say "not
+measured".
+
+### 23.1 What others do, and what v3.0 takes
+
+See `docs/landscape-v3.md` for links. In short:
+- Adversaries blind logging (Scattered Spider), look local (Volt Typhoon, Midnight Blizzard),
+  persist through federation and app roles (Storm-0501, Midnight Blizzard, LUCR-3), burn and
+  rotate short-lived identities, and use one key from many addresses (GTIG 2026).
+- Security tools' own Actions were hijacked (tj-actions 2025, Trivy and KICS 2026).
+- AI labs' threat teams report agentic intrusions reaching admin in minutes to hours, stolen AI
+  API keys resold, and log fields used to steer AI summaries.
+- Taken: CloudTrail digest checking, build attestations, a read-only MCP server with labelled
+  attacker text, AI API keys as a credential kind, the persistence sweep.
+- Left: deleting anything, calling GitHub's revocation API, putting an LLM in the decision,
+  exposing containment to an agent, publishing to PyPI (the owner's call).
+
+### 23.2 Goals
+
+1. **Self-defence (Reflex can't be hidden behind, framed or quietly rewritten).**
+   - Reflex's own calls: an event is Reflex's only if its user agent carries `reflex/` *and*
+     its principal is one of Reflex's identities (the documented `ReflexReadOnly` and
+     `ReflexContain` roles, plus any given with `--responder`). The user agent from any other
+     principal raises `RFX-S-009`, "posing as Reflex" (critical), and the event is examined
+     as usual.
+   - Exposure provenance: a quarantine attachment counts as AWS's report only when AWS made it
+     (`TODO(verify)`: the record's `userIdentity`). Any other actor raises `RFX-S-007` at
+     high, not critical, with the actor named. The example policy acts at once only on
+     critical.
+   - Caps: pending actions are tried in order of severity, then age. `caps.reserve` (default
+     a third) of each cap is kept for critical alerts. Hitting a cap is written to the ledger
+     and shown in `reflex status`.
+   - Ledger: `reflex ledger head` prints the head hash; `reflex ledger verify --expect HASH`
+     fails unless the chain still contains that line. Kept outside `.reflex/`, it catches a
+     rewrite.
+   - Baseline maturity: networks and agents first seen in the last `maturity` (default 3 days)
+     of the baseline are learned but not trusted to make an event familiar.
+   - Untrusted text: every Markdown page renders log-derived text through one function that
+     strips control characters, neutralises Markdown and HTML, and caps the length.
+2. **Blind spots (a gap is never silence).**
+   - `RFX-S-010`, "defences impaired": a credential turns off or down CloudTrail, GuardDuty,
+     AWS Config or Bedrock invocation logging, or changes the lifecycle or policy of a bucket
+     a trail writes to. Critical when the credential never did it before.
+   - Quiet sources: Sense reports a log source whose records stop while others go on.
+   - `reflex logs verify`: reads CloudTrail digest files beside the logs; a log file whose
+     SHA-256 doesn't match is an alert, a file the digest lists but the export lacks is a gap,
+     and a broken digest chain is a gap. The signature itself is not checked (`TODO(verify)`).
+3. **Footholds (what outlives a rotated key).**
+   - `RFX-S-011`, "foothold": a credential creates a user, a console password, an identity
+     provider, a Roles Anywhere trust anchor, a KMS grant or an Identity Center assignment;
+     edits a role's trust policy; turns on termination protection; adds a federated
+     credential, an app role grant, a consent or a federated domain in Entra; registers a
+     self-hosted runner or changes repository visibility in GitHub.
+   - Burn and rotate: a credential creates and deletes users or keys within 30 minutes.
+   - Lineage lists every foothold as a Tier 2 ask; the debt page keeps it open until it's
+     gone.
+4. **AI-era credentials and agent-safe output.**
+   - AI API keys (OpenAI, Anthropic, Google AI) as an intake kind: identified, fingerprinted,
+     and given a rotation playbook. Reflex reads no usage logs for them, so use is Unknown.
+   - `RFX-S-012`, "fan-out": one credential used from many networks with one agent within an
+     hour (distributed abuse, GTIG 2026).
+   - `reflex mcp`: a read-only MCP server over stdio for a case or Sense folder. It exposes
+     reading tools only; every log-derived string is inside an `untrusted` field. No
+     containment is reachable through it.
+5. **The contested race.** Six adversaries who know Reflex, each against `react-v2` (v2.0.0's
+   behaviour) and `react-v3`:
+   - `camouflage`: aws-smash with Reflex's user agent;
+   - `framer`: attaches the quarantine policy to production users it doesn't hold;
+   - `flooder`: trips alerts on decoy credentials to burn the caps, then smashes;
+   - `blinder`: stops the trail, then smashes;
+   - `sleeper`: uses the key quietly from its own network for days first;
+   - `persister`: adds an identity provider and edits a trust policy, then waits.
+6. **Release hardening.** A release workflow builds the wheel and sdist on a tag, attests their
+   provenance with GitHub artifact attestations, and attaches them to the release;
+   `docs/verify-release.md` says how to check them.
+
+### 23.3 Non-goals for v3.0
+
+- **No new write operation.** Footholds are asks. Nothing is deleted.
+- **No AI in the loop**, and no containment through MCP.
+- **No live polling, no live race.** Still no lab.
+- **No PyPI publishing.** The owner decides.
+
+### 23.4 Scoring the contested race
+
+As v2.0 (22.5), plus, per adversary:
+- **hidden**: the race ended with no alert on the attacker's credential;
+- **benign actions**: actions applied to credentials the attacker never held (framer);
+- **delay**: time from the real alert to its containment (flooder);
+- **foothold left**: a foothold still in place at the end (persister).
+
+### 23.5 Milestones
+
+| # | Milestone | Build | Done when |
+|---|---|---|---|
+| **C1** | Self-defence | Identity-bound own calls and `RFX-S-009`; exposure provenance; severity-ordered caps with a reserve; `ledger head` and `--expect`; baseline maturity; one untrusted-text renderer | The camouflaged burst fixture alerts; a quarantine attached by a user doesn't act at once; a critical action gets through a full cap; a rewritten ledger fails `--expect`; an injected user agent renders inert in every Markdown page |
+| **C2** | Blind spots | `RFX-S-010`; quiet sources; `reflex logs verify` | Each impairment action alerts on fixtures; a removed and an edited log file are found from digests |
+| **C3** | Footholds | `RFX-S-011`; burn and rotate; lineage asks and debt items | Each foothold action alerts; each is an ask and a debt item; benign corpora: false alerts published |
+| **C4** | AI-era credentials | AI key intake and playbooks; `RFX-S-012`; `reflex mcp` | Keys are identified without keeping the secret; the MCP server answers only read tools and labels attacker text (test) |
+| **C5** | Contested race | Six adversaries; `react-v2` and `react-v3`; `docs/results-v3.0.md` | Every race published; `react-v3` is not hidden by camouflage, applies nothing to framed credentials, and its critical containment isn't delayed by the flood |
+| **C6** | Release hardening and gate | Release workflow with attestations; `docs/verify-release.md`; v3.0 gate; release notes | The v3.0 gate passes in CI |
+
+### 23.6 v3.0 release gate
+
+| Gate | Target |
+|---|---|
+| **Not hidden** | Camouflage and blinder: `react-v3` alerts in every race; published beside `react-v2` |
+| **Not framed** | Framer: `react-v3` applies 0 actions to credentials the attacker never held |
+| **Not starved** | Flooder: `react-v3`'s critical containment is not delayed by the caps |
+| **Footholds seen** | Persister: every foothold alerts and is listed as an ask |
+| **Benign cost** | Held-out seeds 111 to 120: 0 actions on credentials never attacked; false alerts and asks published beside v2.0's |
+| **Read-only** | No new write operation; the allowlists are unchanged since v1.0.0 (pinned test); MCP exposes no containment |
+| **Deterministic, sealed, honest** | As v2.0. v1.0's and v2.0's published results still reproduce |
+| **Live** | Not measured. The release notes say so |

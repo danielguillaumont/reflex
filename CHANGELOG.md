@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- BUILD_PLAN section 23: the v3.0 plan, Contested, and `docs/landscape-v3.md`, the research
+  and the red team of v2.0.0 behind it.
+
 ## [2.0.0] - 2026-12-14
 
 ### Added
