@@ -35,6 +35,7 @@ unverified in code with `# TODO(verify):`. The results of the docs check on 2026
 | v0.4 | React | Tier 1 reversible containment, undo, ratify window, never-list, caps | The key goes dark seconds into the burst |
 | v0.5 | Heal | Rotation playbooks, prove-dead, short-lived migration, revocation-debt dashboard | Old key retested and refused |
 | v1.0 | The Race | Public benchmark: emulated agentic attacker vs Reflex | Race video and write-up |
+| v2.0 | Ahead of the Leak | Leak watch, lineage containment, slow-burn detection, Shrink, Sigma and OCSF | Contained before the attacker's first call |
 
 **Why Explain ships first:** it is read-only, useful on its own, and everything later depends
 on it. React can't be trusted until Explain can show exactly what a credential is and did.
@@ -1368,4 +1369,138 @@ T3 notes:
 | **Showcase** | `aws-smash` at agentic speed against `react-15m`, with default delays: the replay shows the key going dark and lists exactly what the attacker got first. This is reported as measured, not a target. |
 | **Benign cost** | On the v0.2 benign fixtures, the race applies no action. On held-out benign corpus traffic, the count of actions applied is published. |
 | **Secret hygiene** | Unchanged. The race holds no real or working secret. |
+| **Live** | Not measured until a lab exists. The release notes say so. |
+
+## 22. v2.0 Ahead of the Leak
+
+**One line:** v1.0 proved that a responder reading logs loses the first minute to a fast
+attacker. v2.0 moves Reflex ahead of that minute: it acts on the leak report itself, contains
+every credential the attacker makes, shrinks what a credential can do before it ever leaks, and
+catches the attacker who goes slowly.
+
+The race (section 21) found four losses, each with a cause:
+
+| Loss in v1.0 | Cause | v2.0 answer |
+|---|---|---|
+| The objective was reached in every race | Logs take minutes; the attacker takes seconds | **Leak watch:** act when the leak is *reported* (GitHub secret scanning, AWS's exposed-key event and quarantine policy), not when it is *used*. And **Shrink**: a credential that can only do what it did last month turns the attacker's objective into denied calls. |
+| Keys and secrets the attacker made survived | React contained only what alerted | **Lineage:** containing a credential contains what it made during the incident |
+| The Entra secret the attacker added survived | Sense didn't read Entra's audit log | **Lineage** reads the audit log's credential changes |
+| Human-paced attacks raised no alert | `RFX-S-003` needs machine speed | **Slow burn:** `RFX-S-008`, a recon sweep at any speed |
+
+v2.0 stays a simulation and fakes, like v0.4 to v1.0: there is still no lab account. Every
+number is measured in the race and on the synthetic corpus, and the live rows say "not
+measured".
+
+### 22.1 What others do, and what v2.0 takes
+
+Researched 2026-12-14. The full notes, with links, are in `docs/landscape.md`.
+
+| Project or service | What it does | Taken | Left |
+|---|---|---|---|
+| AWS's own response to exposed keys | When AWS finds a key in a public place, it attaches `AWSCompromisedKeyQuarantineV3` within seconds (Unit 42 measured 10 s), sends the AWS Health event `AWS_RISK_CREDENTIALS_EXPOSED` and opens a support case. The quarantine denies some actions and doesn't switch the key off. | Both as exposure signals for `RFX-S-007`, the earliest signal anyone gets | Treating the quarantine as containment: it isn't |
+| `aws-samples/notify-and-remediate-exposed-access-key`, AWSKeyLockdown, GSSAR, KeyNuker | Disable or delete keys that AWS or GitHub reported | Acting on the report, not on use | Deleting keys (not reversible); acting without scope, caps or undo |
+| GitHub secret scanning alerts (`GET /orgs/{org}/secret-scanning/alerts`) | Alerts on secrets pushed to the org's repositories | A third scanner format for `RFX-S-002` and `RFX-S-007` (read from a file) | Live polling: needs an org admin and a lab to test against; a later version |
+| Elastic, Datadog, Microsoft guidance on Entra | Treat "Update application – Certificates and secrets management" as persistence | Read Entra directory audits for credentials added to apps | |
+| IAM Access Analyzer policy generation, Repokid, iamlive | Least privilege from observed activity | **Shrink**: the same idea, computed offline from the logs Reflex already reads, printed for a human to apply | Applying policies (a write Reflex doesn't make); probing permissions live |
+| TruffleHog Analyze | Maps a leaked key's permissions by calling APIs with the leaked key | | Using the leaked credential: Reflex uses its own identity (v0.1) |
+| Stratus Red Team, Grimoire | Detonate real attack techniques and record their CloudTrail | Each race plan is labelled with the closest Stratus technique, so the plans can be replaced by recorded logs once a lab exists | Real detonation: no lab, and AGENTS.md allows only short emulators |
+| Sigma | Vendor-neutral detection rules | **Export:** the detectors that a single-record rule can express, as Sigma | Pretending stateful detectors (baselines, bursts) fit one rule: they don't, and the export says so |
+| OCSF | A common schema for findings (Security Hub, Security Lake) | Alerts as OCSF Detection Findings, field names marked to verify | |
+| AI-decided response (an n8n workflow) | An LLM decides whether to revoke | | Non-deterministic decisions on containment |
+
+Published timings for a key pushed to public GitHub: first use after 47 seconds (Truffle
+Security), about 2 minutes (Orca, 2023), about 5 minutes (Unit 42, 2023). AWS attached its
+quarantine policy in 10 seconds in Unit 42's test. These set the race's new delays (22.4).
+
+### 22.2 Goals
+
+1. **Lineage containment.** When React applies an action to a credential, it also queues the
+   matching action for every credential that credential made during the incident:
+   - AWS: access keys it created (`CreateAccessKey`, already tracked by Sense) are
+     deactivated; roles it assumed get their sessions revoked.
+   - Entra: a secret added to the app (from the directory audit log) means the app is
+     persisted on: the service principal is disabled (Tier 1), because removing one secret
+     leaves the other.
+   - GitHub: a deploy key or webhook the token created is listed as an ask (Tier 2): removing
+     it isn't reversible.
+
+   Children go through the same guards, caps and ratify window. A policy turns it on with
+   `follow_children: true`. Entra directory audits become a fourth log format.
+2. **Leak watch.** `RFX-S-007`, "credential reported exposed", fires on the report, with no use
+   needed:
+   - a GitHub secret scanning alert (a file of the API's JSON);
+   - an AWS Health `AWS_RISK_CREDENTIALS_EXPOSED` event (a file of EventBridge events);
+   - CloudTrail showing AWS attach an `AWSCompromisedKeyQuarantine*` policy.
+
+   A rule may set its own, shorter `ratify_window`. The example policy acts on `RFX-S-007` at
+   once: a key reported in public is an incident, and the action is reversible.
+3. **Slow burn.** `RFX-S-008`, "recon sweep": a credential calls at least N distinct
+   enumeration actions it never called before, within a day, at any speed. Tuned on dev seeds,
+   measured on held-out seeds 111 to 120, false alerts published.
+4. **Shrink.** `reflex shrink logs/*.json`: for each credential, what it used in the baseline
+   window (services, actions, regions), and the least-privilege policy that would allow
+   exactly that. Read-only: Reflex prints it, a human applies it. With a Reach case folder,
+   it also lists what is granted and unused.
+5. **Interop.**
+   - `reflex sense export --format sigma`: Sigma rules for the detectors a single-record rule
+     can express (`RFX-S-007`'s quarantine-policy signal, the Entra credential-added record).
+     A list of the ones it can't, with the reason.
+   - `reflex sense --format ocsf`: alerts as OCSF Detection Findings.
+6. **Race v2.** Every attack gets two leak routes:
+   - `private`: stolen, never reported (v1.0's race).
+   - `public`: pushed to a public repository. The exposure report reaches Reflex after a
+     delay, and the attacker's first call comes after another.
+
+   Two new contenders: `react-v2` (the v2 example policy) and `react-v2-shrunk` (the same,
+   against a world where each credential was shrunk to its baseline). Every race is published
+   again, beside v1.0's.
+
+### 22.3 Non-goals for v2.0
+
+- **No live polling.** GitHub alerts and AWS Health events are read from files. Polling needs
+  an org admin, a Business support plan for the Health API, and a lab to test against.
+- **No new write operation.** Lineage uses v0.4's actions. Shrink prints policies; it never
+  applies one.
+- **No deletion.** A deploy key or a secret is removed only by a human (Tier 2), as before.
+- **No AI in the loop.** Decisions stay rule-based and reproducible.
+- **No live race.** Still no lab.
+
+### 22.4 Delays added to the race
+
+| Delay | Default | Source |
+|---|---|---|
+| Public push to AWS's exposure signal | 10 s | Unit 42 (2023): quarantine policy attached 10 s after the push. One test, so an assumption, swept (10 s, 1 min, 5 min) |
+| Exposure signal to Reflex | the log delay | AWS Health reaches EventBridge as an event; CloudTrail as above. TODO(verify): no figure for Health event latency |
+| Public push to the attacker's first call | 2 min | Truffle Security 47 s; Orca about 2 min; Unit 42 about 5 min. Swept (45 s, 2 min, 5 min) |
+
+### 22.5 Scoring
+
+As v1.0 (21.5), plus two numbers:
+- **contained before first use**: the leaked credential was switched off before the attacker's
+  first call (public route only);
+- **objective calls denied**: calls the attacker needed that the credential wasn't allowed to
+  make (Shrink).
+
+### 22.6 Milestones
+
+| # | Milestone | Build | Done when |
+|---|---|---|---|
+| **A1** | Lineage | Entra directory audits as a log format; React follows children (`follow_children`); race world and attackers emit the records | In the race, no AWS key and no Entra secret the attacker made survives `react-v2`. Every child action passes the guards and the containment allowlist. |
+| **A2** | Leak watch | `RFX-S-007`; GitHub secret scanning alerts, AWS Health events, the quarantine policy in CloudTrail; per-rule `ratify_window` | Each of the three sources raises `RFX-S-007` on fixtures, no raw secret is kept, resolved or false-positive alerts are skipped, and the example policy contains on it. |
+| **A3** | Slow burn | `RFX-S-008`; tuned on dev seeds | Human-paced `aws-smash` and `github-pat` alert in the race. On held-out seeds 111 to 120, false alerts are published and the example policy makes 0 wrong containments. |
+| **A4** | Shrink | `reflex shrink`; the race's shrunk world | Policies are valid JSON with only documented keys; a credential's own baseline calls are all allowed by its shrunk policy; the race publishes objective calls denied. |
+| **A5** | Interop | Sigma export; OCSF findings | Every exported rule parses with Sigma's required keys; OCSF output parses and carries every alert. |
+| **A6** | Race v2 and gate | Leak routes; new contenders; `docs/results-v2.0.md`; write-up; release notes | The v2.0 gate passes in CI. |
+
+### 22.7 v2.0 release gate
+
+| Gate | Target |
+|---|---|
+| **Ahead of the leak** | Public route, agentic speed: the share of races where `react-v2` contains the leaked credential before the attacker's first call is published, at every swept delay. Reported as measured, not a target. |
+| **Lineage** | No AWS key or Entra secret the attacker makes survives `react-v2`, at either speed. |
+| **Slow burn** | Human-paced attacks: alerts are published per attacker. |
+| **Benign cost** | Held-out seeds 111 to 120: the v2 example policy applies 0 actions to credentials that were never attacked; asks and false alerts are published beside v0.3's. The race over the v0.2 benign fixtures applies nothing. |
+| **Read-only** | No new write operation: the allowlists are unchanged except for reads, each in `docs/permissions.md` with a test. Shrink never applies a policy. |
+| **Deterministic, sealed, honest** | As v1.0 (21.7). Every race published, losses included. |
+| **Secret hygiene** | A secret scanning alert's secret is hashed in memory and dropped; no file, log or output holds it (test). |
 | **Live** | Not measured until a lab exists. The release notes say so. |
