@@ -88,6 +88,7 @@ def run(
     baseline: Baseline | None = None,
     own: Responders = DEFAULT,
     trail_buckets: Iterable[str] = (),
+    maturity: timedelta | None = None,
 ) -> SenseRun:
     """Events before ``since`` (default: ``window`` before the newest event) are learned as
     normal; events from ``since`` on are examined. Reflex's own calls are set aside."""
@@ -97,7 +98,7 @@ def run(
         e.responder = is_responder(e, own)
     newest = events[-1].time if events else datetime.now(UTC)
     start = since or newest - window
-    learned = build([e for e in events if e.time < start], until=start)
+    learned = build([e for e in events if e.time < start], until=start, maturity=maturity)
     if baseline is not None:
         learned = baseline.merge(learned)
     return SenseRun(

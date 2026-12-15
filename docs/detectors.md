@@ -38,6 +38,17 @@ Output goes to `--out` (default `sense/`):
 
 The exit code is **5** when any alert was raised.
 
+## Baseline maturity (v3.0)
+
+A network or user agent first seen in the last 3 days of the baseline (`--maturity`, `0` turns
+it off) is learned as young, not known, unless it came with a tool the credential used before
+then: a laptop on a new network runs the same tools, an attacker who used a stolen key quietly
+for a day or two brings its own. A credential with no older history is learned as before.
+
+Limits: an attacker who waits longer than the maturity is learned as usual; Entra sign-ins carry
+no user agent, so there maturity changes nothing. On the held-out corpora it added no false
+alert.
+
 ## Known networks and suppressions
 
 `reflex sense --policy reflex.yaml` reads two parts of a [policy file](policies.md):

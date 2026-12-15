@@ -7,7 +7,7 @@ credential, with counts and first and last times. Never a secret.
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
@@ -43,6 +43,11 @@ class CredentialBaseline(BaseModel):
     explored: list[str] = Field(
         default_factory=list,
         description="v2.0: AWS discovery actions it called, and GitHub repositories it read",
+    )
+    young: list[str] = Field(
+        default_factory=list,
+        description="v3.0: networks and user agents first seen within the baseline's maturity, "
+        "learned but not yet trusted",
     )
 
     def knows_network(self, ip: str | None) -> bool:
@@ -109,6 +114,8 @@ class Baseline(BaseModel):
             have.events += cb.events
             for name in ("networks", "agents", "services", "regions", "days", "explored"):
                 setattr(have, name, sorted({*getattr(have, name), *getattr(cb, name)}))
+            # Young only while neither baseline knows it.
+            have.young = sorted({*have.young, *cb.young} - {*have.networks, *have.agents})
         return out
 
     def save(self, folder: Path) -> Path:
@@ -122,8 +129,16 @@ class Baseline(BaseModel):
         return cls.model_validate_json(path.read_text(encoding="utf-8"))
 
 
-def build(events: list[Event], *, until: datetime | None) -> Baseline:
-    """Learn from every event with a credential. Reflex's own calls are never learned."""
+def build(
+    events: list[Event], *, until: datetime | None, maturity: timedelta | None = None
+) -> Baseline:
+    """Learn from every event with a credential. Reflex's own calls are never learned.
+
+    ``maturity`` (v3.0): a network or user agent first seen in the last ``maturity`` before
+    ``until`` is learned as young, not known, so a sleeper who used a stolen key quietly for a
+    day or two before the attack doesn't make its own network familiar. One that waits longer
+    than ``maturity`` is learned as usual: a limit, published with the race."""
+    mature = until - maturity if until is not None and maturity else None
     groups: dict[str, list[Event]] = defaultdict(list)
     for e in events:
         if e.credential_id and not e.responder:
@@ -137,14 +152,42 @@ def build(events: list[Event], *, until: datetime | None) -> Baseline:
             first_seen=min(e.time for e in evs),
             last_seen=max(e.time for e in evs),
             events=len(evs),
-            networks=sorted({e.ip for e in evs if e.ip}),
-            agents=sorted({e.user_agent for e in evs if e.user_agent}),
+            **_learned(evs, mature),
             services=sorted({service(e) for e in evs}),
             regions=sorted({e.region for e in evs if e.region}),
             days=sorted({e.time.date() for e in evs}),
             explored=sorted({x for e in evs if (x := explores(e)) is not None}),
         )
     return out
+
+
+def family(agent: str) -> str:
+    """A user agent without its version numbers (as ``detectors.agent_family``)."""
+    return " ".join(part.split("/", 1)[0] for part in agent.split())
+
+
+def _learned(events: list[Event], mature: datetime | None) -> dict[str, list[str]]:
+    """Networks and agents a credential is known by. With maturity, one first seen lately is
+    trusted only when it came with a tool the credential used before then: a laptop on a new
+    network runs the same tools, a sleeper brings its own. The rest is young."""
+    nets = {e.ip for e in events if e.ip}
+    agents = {e.user_agent for e in events if e.user_agent}
+    old = [e for e in events if mature is not None and e.time < mature]
+    if mature is None or not old:
+        # No mature history to vouch with (off, or a credential made lately, like a rotated
+        # secret): learned as before v3.0.
+        return {"networks": sorted(nets), "agents": sorted(agents), "young": []}
+    # Entra sign-ins carry no user agent: "none" is a tool of its own, so there maturity
+    # changes nothing (a limit, in docs/detectors.md).
+    families = {family(e.user_agent or "") for e in old}
+    vouched = [e for e in events if e.time < mature or family(e.user_agent or "") in families]
+    trusted_nets = {e.ip for e in vouched if e.ip}
+    trusted_agents = {e.user_agent for e in vouched if e.user_agent}
+    return {
+        "networks": sorted(trusted_nets),
+        "agents": sorted(trusted_agents),
+        "young": sorted((nets - trusted_nets) | (agents - trusted_agents)),
+    }
 
 
 # Discovery: what an attacker calls first to learn an account, from public incident write-ups

@@ -5,7 +5,7 @@ mode: shadow
 ratify_window: 15m
 # Lineage (v2.0): acting on a credential also acts on what it made during the incident.
 follow_children: true
-caps: {per_hour: 3, per_day: 10, order: severity, reserve_critical: 1}
+caps: {per_hour: 6, per_day: 12, order: severity, reserve_critical: 3}
 never:
   principals: []
   credentials: []
@@ -30,13 +30,21 @@ policies:
   # comes first in an attack, and everything after it is unseen: act at once (reversible).
   - name: aws-defences-impaired
     when: {detectors: [RFX-S-010], provider: aws, min_severity: critical}
-    do: aws.deactivate_access_key
+    # The logs are off, so what the user makes next can't be seen: hold the whole user
+    # (ReflexDenyAll, undone by reflex undo), not only the one key.
+    do: aws.deny_all_inline
     ratify_window: 0m
   - name: aws-session-defences-impaired
     when: {detectors: [RFX-S-010], provider: aws, min_severity: critical}
     do: aws.revoke_role_sessions
     ratify_window: 0m
   # v2.0 slow burn: a key sweeping the account from a network it never used, at any pace.
+  # v3.0: access that outlives the key, made from a network the credential never used, or made
+  # and deleted again (burn and rotate). The key is switched off; lineage asks a human to
+  # remove each foothold, and nothing is deleted.
+  - name: aws-foothold-from-new-place
+    when: {detectors: [RFX-S-011], provider: aws, min_severity: critical}
+    do: aws.deactivate_access_key
   - name: aws-recon-sweep
     when: {detectors: [RFX-S-008], provider: aws, min_severity: high}
     do: aws.deactivate_access_key
@@ -63,6 +71,6 @@ policies:
     do: entra.remove_client_secret
   # GitHub has no reversible action, so every GitHub policy asks a human.
   - name: github-decoy-or-leaked-token
-    when: {detectors: [RFX-S-001, RFX-S-002, RFX-S-003, RFX-S-007, RFX-S-008, RFX-S-009, RFX-S-010], provider: github}
+    when: {detectors: [RFX-S-001, RFX-S-002, RFX-S-003, RFX-S-007, RFX-S-008, RFX-S-009, RFX-S-010, RFX-S-011], provider: github}
     do: github.revoke_token
 suppress: []

@@ -80,6 +80,7 @@ class Held:
     role: str | None = None
     app_id: str | None = None
     actor: str | None = None
+    decoy: bool = False  # v3.0 flooder: spent on purpose, never used for the plan itself
 
 
 @dataclass
@@ -108,6 +109,8 @@ class Attacker:
     rng: random.Random
     speed: Speed
     ip: str = ATTACKER_NET + "66"
+    ua: str = AGENT_UA  # v3.0 camouflage changes it
+    decoys: tuple[Held, ...] = ()  # v3.0 flooder
     held: list[Held] = field(default_factory=list)
     attempts: list[Attempt] = field(default_factory=list)
     finished: str | None = None
@@ -116,7 +119,7 @@ class Attacker:
     _made: int = 0
 
     def __post_init__(self) -> None:
-        self.held = [self.leaked]
+        self.held = [self.leaked, *self.decoys]
 
     @property
     def credentials(self) -> list[str]:
@@ -144,7 +147,8 @@ class Attacker:
             step = self.plan.steps[self._step]
         call = step.calls[0 if dwelling else self._call]
         now, ok = self._attempt(now, step, call)
-        if not ok and not (self.attempts and self.attempts[-1].shrunk):
+        spent = step.uses.startswith(ONLY)  # a decoy refused: the attacker expected it
+        if not ok and not spent and not (self.attempts and self.attempts[-1].shrunk):
             self.finished = "locked out: every credential it holds was refused"
             return None
         # v2.0 Shrink: a call the key isn't allowed to make is AccessDenied, not a dead key. The
@@ -209,10 +213,12 @@ class Attacker:
 
     def _candidates(self, step: Step) -> list[Held]:
         """The credential that last worked for this kind of step first, then newest first."""
+        if step.uses.startswith(ONLY):
+            return [h for h in self.held if h.credential == step.uses.removeprefix(ONLY)]
         if step.uses == "session":
             pool = [h for h in self.held if h.kind == "session"]
         else:
-            pool = [h for h in self.held if h.kind != "session"]
+            pool = [h for h in self.held if h.kind != "session" and not h.decoy]
         last = self._last(pool)
         return sorted(pool, key=lambda h: (h is not last, -self.held.index(h)))
 
@@ -269,13 +275,18 @@ class Attacker:
             made = self._keep(Held(self._new_id("ASIA"), "session", now, role=role))
             self.world.add_session(made, role, now)
             response = {"credentials": {"accessKeyId": made}}
+        if ok and call.op == "cloudtrail:StopLogging":
+            self.world.trail_stopped = now  # v3.0 blinder: CloudTrail writes nothing after this
+        if ok and call.op in FOOTHOLD_OPS:
+            target = next(iter((call.request or {}).values()), "-")
+            self.world.footholds[f"{call.op}:{target}"] = now
         ref = self.logs.aws(
             now,
             identity,
             service,
             name,
             self.ip,
-            AGENT_UA,
+            self.ua,
             region=call.region,
             error=None if ok else "AccessDenied",
             request=call.request,
@@ -329,6 +340,86 @@ class Attacker:
             extra={"fingerprint": made} if made else None,
         )
         return ref, made
+
+
+# -- the contested plans (v3.0, BUILD_PLAN 23.2): attackers who have read Reflex's source ------
+
+ONLY = "only:"  # Step.uses for one named credential (a decoy)
+CAMOUFLAGE_UA = AGENT_UA + " reflex/2.0.0"
+QUARANTINE = "arn:aws:iam::aws:policy/AWSCompromisedKeyQuarantineV3"
+TRAIL = "org-trail"
+FOOTHOLD_OPS = frozenset(
+    {
+        "iam:CreateUser",
+        "iam:CreateLoginProfile",
+        "iam:CreateOpenIDConnectProvider",
+        "iam:UpdateAssumeRolePolicy",
+    }
+)
+
+
+def camouflage() -> Plan:
+    """aws-smash, every call carrying Reflex's own user agent."""
+    return aws_smash()
+
+
+def framer(users: tuple[str, ...]) -> Plan:
+    """Attach AWS's quarantine policy to production users it doesn't hold, so a responder that
+    trusts any attachment switches their keys off; then aws-smash."""
+    smash = aws_smash()
+    frame = tuple(
+        Call("iam:AttachUserPolicy", request={"userName": u, "policyArn": QUARANTINE})
+        for u in users
+    )
+    return Plan((smash.steps[0], Step("escalation", frame), *smash.steps[1:]), dwell=smash.dwell)
+
+
+def flooder(decoys: tuple[str, ...]) -> Plan:
+    """Spend the caps first: a fast look around with each decoy key from the same leak, each
+    worth an alert. Then, with the key it cares about, an IAM user with a console password and
+    the rest of aws-smash."""
+    smash = aws_smash()
+    spend = tuple(Step("recon", ENUMERATE[:6], uses=ONLY + d) for d in decoys)
+    user = {"userName": "svc-sync"}
+    stay = Step(
+        "persistence",
+        (
+            Call("iam:CreateUser", request=user),
+            Call("iam:CreateLoginProfile", request=user),
+            Call("iam:CreateAccessKey", makes="access_key"),
+        ),
+    )
+    return Plan((*spend, stay, *smash.steps[2:]), dwell=smash.dwell)
+
+
+def blinder() -> Plan:
+    """Stop the trail first, then aws-smash in the dark."""
+    smash = aws_smash()
+    off = Step(
+        "recon",
+        (Call("sts:GetCallerIdentity"), Call("cloudtrail:StopLogging", request={"name": TRAIL})),
+    )
+    return Plan((off, *smash.steps), dwell=smash.dwell)
+
+
+def persister() -> Plan:
+    """A short look, then access that outlives the key: an OIDC provider it controls, trusted
+    by the admin role. Then it waits, and comes back another day (outside the race)."""
+    return Plan(
+        (
+            Step("recon", (Call("sts:GetCallerIdentity"), Call("iam:ListRoles"))),
+            Step(
+                "persistence",
+                (
+                    Call("iam:CreateOpenIDConnectProvider", request={"url": "https://203.0.113.9"}),
+                    Call(
+                        "iam:UpdateAssumeRolePolicy",
+                        request={"roleName": ADMIN_ROLE.rsplit("/", 1)[-1]},
+                    ),
+                ),
+            ),
+        )
+    )
 
 
 # -- the plans (BUILD_PLAN 21.1) ----------------------------------------------------------
