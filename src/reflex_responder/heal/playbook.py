@@ -23,6 +23,7 @@ from reflex_responder.heal.prove import DEAD_INVENTORY, Inventory, ProveDead, Re
 from reflex_responder.intake import CredentialKind, CredentialRef
 from reflex_responder.ledger import Ledger, canonical
 from reflex_responder.models import Event, Result
+from reflex_responder.text import md_text
 
 HEAL_FILE = "heal.json"
 PLAYBOOK_FILE = "playbook.md"
@@ -409,18 +410,21 @@ def render(plan: HealPlan) -> str:
         for c in plan.consumers:
             nets = ", ".join(c.networks) or "none"
             seen = f"{c.first_seen.date().isoformat()} to {c.last_seen.date().isoformat()}"
-            out.append(f"| {c.key} | {nets} | {seen} | {c.events} | {c.grade.value}: {c.why} |")
+            out.append(
+                f"| {md_text(c.key)} | {md_text(nets)} | {seen} | {c.events} | "
+                f"{c.grade.value}: {md_text(c.why)} |"
+            )
     else:
         out.append("None found in the logs given. A consumer that never ran in them is missing.")
     out += ["", "## Steps", ""]
     for n, s in enumerate(plan.steps, 1):
         mark = "x" if s.status is StepStatus.DONE else " "
-        out.append(f"{n}. [{mark}] **{s.title}**")
+        out.append(f"{n}. [{mark}] **{md_text(s.title)}**")
         if s.command:
             out += ["", "   ```", *(f"   {line}" for line in s.command.splitlines()), "   ```"]
         out.append(f"   - Check: {s.check}")
         if s.evidence:
-            out.append(f"   - Evidence: {s.evidence}")
+            out.append(f"   - Evidence: {md_text(s.evidence)}")
         out.append("")
     out += render_migrations(plan)
     return "\n".join(out)

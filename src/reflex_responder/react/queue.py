@@ -57,6 +57,7 @@ def enqueue(
             id=ident,
             decision=d.id,
             alert=d.alert,
+            severity=d.severity,
             policy=d.policy,
             action=d.action,
             tier=d.tier,
@@ -88,7 +89,7 @@ def apply_due(
 ) -> list[tuple[PendingAction, str]]:
     """Try every due action once. Returns each action tried and what happened to it."""
     out = []
-    for a in sorted(state.actions.values(), key=lambda x: (x.due_at, x.id)):
+    for a in sorted(state.actions.values(), key=lambda x: _order(x, policy)):
         if not a.due(now):
             continue
         refusal = guards.check(a, policy, state, execute=execute, now=now, env=env)
@@ -103,6 +104,16 @@ def apply_due(
             continue
         out.append((a, _carry_out(a, executors[a.action], state, now)))
     return out
+
+
+RANK = {"critical": 0, "high": 1, "medium": 2}
+
+
+def _order(a: PendingAction, policy: Policy) -> tuple[int, datetime, str]:
+    """Due order: by severity first (v3.0, ``caps.order: severity``), so decoy alerts queued
+    earlier can't use up the caps before a critical one; otherwise by due time."""
+    rank = RANK.get(a.severity or "", 3) if policy.caps.order == "severity" else 0
+    return rank, a.due_at, a.id
 
 
 def _carry_out(a: PendingAction, ex: Executor, state: State, now: datetime) -> str:

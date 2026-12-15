@@ -82,6 +82,7 @@ class Decision(BaseModel):
         None, description="Lineage (v2.0): the credential that made this one, when followed"
     )
     blast_radius: BlastRadius
+    severity: str | None = Field(None, description="The alert's severity (v3.0)")
 
 
 @dataclass
@@ -196,10 +197,11 @@ def decide(
         else:
             hour = sum(1 for x in ledger.acted if t - HOUR < x <= t)
             day = sum(1 for x in ledger.acted if t - DAY < x <= t)
-            if hour >= policy.caps.per_hour:
+            per_hour, per_day = policy.caps.limits(c.alert.severity == "critical")
+            if hour >= per_hour:
                 outcome = "capped"
                 guard = f"Cap reached: {hour} action(s) in the hour before."
-            elif day >= policy.caps.per_day:
+            elif day >= per_day:
                 outcome = "capped"
                 guard = f"Cap reached: {day} action(s) in the day before."
             else:
@@ -216,6 +218,7 @@ def decide(
                 id=_id(c.alert.id, c.rule.do),
                 policy=c.rule.name,
                 alert=c.alert.id,
+                severity=str(c.alert.severity),
                 credential=c.alert.credential,
                 principal=c.alert.principal,
                 source=c.alert.source,

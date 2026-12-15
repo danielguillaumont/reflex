@@ -14,7 +14,7 @@ from reflex_responder.sense.inputs import HoneyList, LeakReport
 from reflex_responder.sense.logs import Exposure, Issuance, LogFile, load_all
 from reflex_responder.sense.networks import KnownNetworks
 from reflex_responder.sense.signals import Signal
-from reflex_responder.timeline import is_responder
+from reflex_responder.timeline import DEFAULT, Responders, is_responder
 
 
 @dataclass
@@ -75,13 +75,14 @@ def run(
     window: timedelta,
     since: datetime | None = None,
     baseline: Baseline | None = None,
+    own: Responders = DEFAULT,
 ) -> SenseRun:
     """Events before ``since`` (default: ``window`` before the newest event) are learned as
     normal; events from ``since`` on are examined. Reflex's own calls are set aside."""
     files = load_all(paths)
     events = sorted(dedupe(e for f in files for e in f.events), key=lambda e: e.time)
     for e in events:
-        e.responder = is_responder(e)
+        e.responder = is_responder(e, own)
     newest = events[-1].time if events else datetime.now(UTC)
     start = since or newest - window
     learned = build([e for e in events if e.time < start], until=start)
@@ -107,6 +108,7 @@ def detect(
     honey: HoneyList | None = None,
     leaks: LeakReport | None = None,
     ranges: KnownNetworks | None = None,
+    own: Responders = DEFAULT,
 ) -> list[Signal]:
     """Run every detector over the window. Signals come back in log-time order. ``ranges``
     (a policy's known networks) count as known places for the burst and new-network rules."""
@@ -115,6 +117,7 @@ def detect(
     signals += detectors.ai_spend(result.window, result.baseline)
     signals += detectors.workload_new_network(result.window, result.baseline, ranges)
     signals += detectors.recon_sweep(result.window, result.baseline, ranges)
+    signals += detectors.posing_as_reflex(result.window, own)
     if honey is not None:
         signals += detectors.honey_touch(result.window, honey)
     if leaks is not None:

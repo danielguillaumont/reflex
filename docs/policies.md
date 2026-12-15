@@ -63,6 +63,11 @@ Accepted.
 - **A rule's `ratify_window`** (v2.0) overrides the policy's for that rule alone, with the same
   0m to 24h limit. The example policy acts on `RFX-S-007` with `0m`: a key reported exposed in
   public is found by attackers within minutes, and the action is reversible.
+- **`caps.order`** and **`caps.reserve_critical`** (v3.0): with `order: severity`, due actions
+  are tried critical first, then by due time; `reserve_critical` actions an hour (and a day)
+  are kept for critical alerts. Without them an attacker could trip alerts on cheap
+  credentials first and use up the caps before the real one. Defaults: `time` and `0`, as
+  before v3.0; the default pack and the example react policy set `severity` and `1`.
 - **`never`**, **`caps`** and **`ratify_window`** guard decisions in [`reflex shadow`](shadow.md), and
   later the real actions in v0.4.
 

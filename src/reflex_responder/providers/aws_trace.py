@@ -115,6 +115,7 @@ def to_event(raw: dict[str, Any], region: str, key_id: str) -> RawEvent:
         user_agent=raw.get("userAgent"),
         region=raw.get("awsRegion", region),
         credential_id=key_id,
+        principal=(raw.get("userIdentity") or {}).get("arn"),
         raw_ref=f"cloudtrail:{raw.get('awsRegion', region)}:{raw.get('eventID', '')}",
     )
     return RawEvent(event, name, params, raw.get("responseElements") or {})

@@ -94,6 +94,9 @@ class Exposure:
     at: datetime
     by: str
     where: str | None = None
+    # v3.0: False when the report's source can't be trusted to be the provider (anyone with
+    # iam:AttachUserPolicy can attach AWS's quarantine policy).
+    confirmed: bool = True
 
 
 @dataclass
@@ -277,7 +280,22 @@ def quarantined(r: dict[str, Any]) -> Exposure | None:
         return None
     at = datetime.fromisoformat(str(r["eventTime"]).replace("Z", "+00:00"))
     policy = str(req["policyArn"]).rsplit("/", 1)[-1]
-    return Exposure(None, f"arn:aws:iam::{account}:user/{user}", at, f"AWS ({policy} attached)")
+    target = f"arn:aws:iam::{account}:user/{user}"
+    if by_aws(r):
+        return Exposure(None, target, at, f"AWS ({policy} attached)")
+    who = r.get("userIdentity") or {}
+    actor = who.get("arn") or who.get("principalId") or "an unknown identity"
+    return Exposure(None, target, at, f"{actor} ({policy} attached, not by AWS)", confirmed=False)
+
+
+def by_aws(r: dict[str, Any]) -> bool:
+    """AWS itself made the call, not a user or role in the account. Until v3.0 any attachment
+    counted, so anyone allowed iam:AttachUserPolicy could frame a user.
+    TODO(verify): the userIdentity AWS writes when it attaches the quarantine policy; taken here
+    as an AWS service identity (``type`` AWSService, or ``invokedBy`` an AWS service)."""
+    who = r.get("userIdentity") or {}
+    invoked = str(who.get("invokedBy") or r.get("invokedBy") or "")
+    return who.get("type") == "AWSService" or invoked.endswith(".amazonaws.com")
 
 
 def _made_by_aws(i: Issuance, r: dict[str, Any]) -> Made:

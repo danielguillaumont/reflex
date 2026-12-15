@@ -8,13 +8,14 @@ import re
 from datetime import UTC, date, datetime, timedelta
 from fnmatch import fnmatchcase
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    NonNegativeInt,
     PositiveInt,
     ValidationError,
     ValidationInfo,
@@ -39,6 +40,7 @@ DETECTOR_PROVIDERS: dict[str, tuple[str, ...]] = {
     "RFX-S-006": ("entra",),
     "RFX-S-007": ("aws", "github"),
     "RFX-S-008": ("aws", "github"),
+    "RFX-S-009": ("aws", "entra", "github"),
 }
 MAX_RATIFY = timedelta(hours=24)
 
@@ -86,12 +88,24 @@ class Caps(BaseModel):
 
     per_hour: PositiveInt = 3
     per_day: PositiveInt = 10
+    # v3.0: "severity" tries critical alerts first; "time" (the default before v3.0) goes in
+    # order of arrival, which lets decoy alerts use up the caps first.
+    order: Literal["time", "severity"] = "time"
+    # v3.0: actions an hour (and a day) that only a critical alert may use.
+    reserve_critical: NonNegativeInt = 0
 
     @model_validator(mode="after")
     def _order(self) -> Caps:
         if self.per_day < self.per_hour:
             raise ValueError("per_day can't be lower than per_hour")
+        if self.reserve_critical >= self.per_hour:
+            raise ValueError("reserve_critical must be lower than per_hour")
         return self
+
+    def limits(self, critical: bool) -> tuple[int, int]:
+        """The hourly and daily caps for an alert of this severity."""
+        keep = 0 if critical else self.reserve_critical
+        return self.per_hour - keep, self.per_day - keep
 
 
 class Never(BaseModel):

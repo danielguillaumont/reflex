@@ -14,7 +14,8 @@ pure function in `src/reflex_responder/sense/detectors.py`.
 | `RFX-S-005` | AI model use by a credential that never used it | A credential with no Bedrock history invokes a model, turns model access on or prompt logging off, or makes 2 distinct look-around calls | critical if prompt logging is turned off; high with a sign of abuse (checking prompt logging, turning model access on, a failed invocation) or from both a new network and a new user agent family; otherwise medium | the first Bedrock call |
 | `RFX-S-006` | App signed in from a new network | An Entra app secret with at least 3 earlier sign-ins signs in from a network it never used | medium | the first sign-in from it |
 | `RFX-S-008` | Recon sweep (v2.0) | At any pace, within 24 hours: at least 5 AWS discovery actions (account, IAM, bucket, instance, secret and model listings) the credential never called before, across at least 3 services; or at least 5 GitHub repositories the token never downloaded, cloned or fetched before. A session is compared with its role's earlier sessions. | high if it also comes from a network the credential never used (outside the policy's `networks`); otherwise medium, and always medium for a credential with no history | the call that completes the sweep |
-| `RFX-S-007` | Credential reported exposed (v2.0) | A provider reports the credential exposed: an open GitHub secret scanning alert in a public place, an AWS Health exposed-key event, or AWS attaching its `AWSCompromisedKeyQuarantine` policy in CloudTrail. No use is needed. A report that names only an IAM user covers every key of that user in the logs. | critical | the report |
+| `RFX-S-007` | Credential reported exposed (v2.0) | A provider reports the credential exposed: an open GitHub secret scanning alert in a public place, an AWS Health exposed-key event, or AWS attaching its `AWSCompromisedKeyQuarantine` policy in CloudTrail. No use is needed. A report that names only an IAM user covers every key of that user in the logs. | critical; high when the quarantine policy was attached by anyone but AWS itself (v3.0), since anyone allowed `iam:AttachUserPolicy` can attach it | the report |
+| `RFX-S-009` | Posing as Reflex (v3.0) | A call carries Reflex's user agent (`reflex/`) but comes from an identity that isn't Reflex's: not the `ReflexReadOnly` or `ReflexContain` role, nor one given with `--responder`. Until v3.0 such calls were set aside unread, so copying Reflex's public user agent hid an attacker from every detector. The calls are now also examined by every other detector. | high for one call (Reflex's own `heal verify --probe` retest with the old secret looks like this, and its ledger shows it); critical for more | the first call |
 
 ## Alerts
 
@@ -93,6 +94,9 @@ Neither ever silences `RFX-S-001`, `RFX-S-002` or `RFX-S-004`.
 - **New network for apps** needs 3 earlier sign-ins. A freshly rotated secret has no history
   and isn't judged.
 - People's own sign-ins (Entra user sign-ins) are out of scope for v0.2.
+- **Posing as Reflex** knows Reflex's GitHub and Entra identities only when they are given
+  with `--responder`. `reflex explain` still sets such calls aside for the person reading it,
+  and notes any that didn't come from one of Reflex's identities.
 - **Reported exposed** only sees the reports it is given: Reflex doesn't poll GitHub or AWS
   Health (v2.0 non-goal). A private repository's alert is a leak, not an exposure, because
   nobody outside can read it. Entra has no exposure report Reflex reads.

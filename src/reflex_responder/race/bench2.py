@@ -35,6 +35,7 @@ from reflex_responder.race.bench import (
 )
 from reflex_responder.race.engine import EXAMPLE, Race, Settings, policy_for, run
 from reflex_responder.race.scenarios import PROFILES
+from reflex_responder.sense.detectors import UP_TO_V2
 
 SCHEMA = 1
 CONTENDERS = ("react-v2", "react-v2-shrunk")
@@ -162,7 +163,7 @@ def benign_corpus(seeds: Iterable[int]) -> list[dict[str, Any]]:
         with tempfile.TemporaryDirectory() as d:
             generate(seed, Path(d))
             rules = policy_for("react-v2", today=FIXTURE_T0.date())
-            s = score(Path(d), policy=rules, policy_name=EXAMPLE.name)
+            s = score(Path(d), policy=rules, policy_name=EXAMPLE.name, detectors=UP_TO_V2)
             benign = [x for x in s.decisions if x.verdict == "benign"]
             applied = [x for x in benign if x.decision.outcome == "would_act"]
             asked = [x for x in benign if x.decision.outcome == "would_ask"]
