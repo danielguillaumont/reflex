@@ -1,0 +1,423 @@
+"""The race loop (BUILD_PLAN 21.1): attacker calls, log delivery and Reflex's polls on one clock.
+
+The Reflex side calls the same functions the CLI does: Sense's ``detect``, the policy's
+suppressions, alert grouping, Shadow's ``decide``, React's ``enqueue``, ``approve`` and
+``apply_due`` with React's real executors. Nothing here is a race-only detector or shortcut."""
+
+from __future__ import annotations
+
+import heapq
+import json
+import random
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from reflex_responder.corpus.records import Logs
+from reflex_responder.models import Event
+from reflex_responder.race.attack import SPEEDS, STAGES, Attacker
+from reflex_responder.race.delivery import CLOUDTRAIL, ENTRA, GITHUB, Delay, fmt
+from reflex_responder.race.scenarios import SCENARIOS, Scenario
+from reflex_responder.race.world import TENANT, World
+from reflex_responder.react.executors import available
+from reflex_responder.react.queue import apply_due, approve, enqueue
+from reflex_responder.react.simulated import SimulatedGraph, SimulatedIam
+from reflex_responder.react.state import State
+from reflex_responder.sense.alerts import Alert
+from reflex_responder.sense.alerts import group as group_alerts
+from reflex_responder.sense.baseline import Baseline, build
+from reflex_responder.sense.logs import Issuance, from_records
+from reflex_responder.sense.run import SenseRun, detect
+from reflex_responder.shadow.engine import Decision, Ledger, decide
+from reflex_responder.shadow.policy import Policy, load, split_suppressed
+from reflex_responder.timeline import is_responder
+
+SCHEMA = 1
+RACE_FILE = "race.json"
+T0 = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
+HISTORY = timedelta(days=14)
+WINDOW = timedelta(hours=24)  # Sense examines the last day; the weeks before are its baseline
+EXAMPLE = Path(__file__).resolve().parents[1] / "react" / "example.yaml"
+CONTENDERS = ("unopposed", "shadow", "react-15m", "react-5m", "react-oncall")
+SOURCES = {"cloudtrail": "aws", "signins": "entra", "audit": "github"}
+
+
+@dataclass(frozen=True)
+class Settings:
+    """Everything a race depends on. The same settings give the same race, byte for byte."""
+
+    seed: int
+    attacker: str = "minimal"
+    speed: str = "agentic"
+    contender: str = "react-15m"
+    cloudtrail: Delay = CLOUDTRAIL
+    entra: Delay = ENTRA
+    github: Delay = GITHUB
+    propagation: timedelta = timedelta(seconds=30)
+    poll: timedelta = timedelta(minutes=1)
+    oncall: timedelta = timedelta(minutes=30)
+    duration: timedelta = timedelta(hours=6)
+
+    def check(self) -> None:
+        if self.attacker not in SCENARIOS:
+            raise ValueError(f"no attacker {self.attacker!r}; try {', '.join(SCENARIOS)}")
+        if self.speed not in SPEEDS:
+            raise ValueError(f"no speed {self.speed!r}; try {', '.join(SPEEDS)}")
+        if self.contender not in CONTENDERS:
+            raise ValueError(f"no contender {self.contender!r}; try {', '.join(CONTENDERS)}")
+        if self.poll <= timedelta(0) or self.duration <= timedelta(0):
+            raise ValueError("the poll interval and the duration must be positive")
+
+    def delay(self, source: str) -> Delay:
+        return {"cloudtrail": self.cloudtrail, "signins": self.entra, "audit": self.github}[source]
+
+    def describe(self) -> dict[str, Any]:
+        return {
+            "seed": self.seed,
+            "attacker": self.attacker,
+            "speed": self.speed,
+            "contender": self.contender,
+            "delays": {
+                "cloudtrail": self.cloudtrail.describe(),
+                "entra_signins": self.entra.describe(),
+                "github_audit": self.github.describe(),
+                "containment_propagation": fmt(self.propagation) + " (assumption: no figure found)",
+            },
+            "poll": fmt(self.poll),
+            "oncall": fmt(self.oncall) if self.contender == "react-oncall" else None,
+            "duration": fmt(self.duration),
+        }
+
+
+def policy_for(contender: str, *, today: date) -> Policy:
+    """The example react policy as shipped, with the contender's ratify window."""
+    rules = load(EXAMPLE, today=today)
+    if contender == "react-5m":
+        rules = rules.model_copy(update={"ratify_window": timedelta(minutes=5)})
+    return rules
+
+
+@dataclass(order=True)
+class _Pending:
+    deliver_at: datetime
+    seq: int
+    source: str = field(compare=False)
+    record: dict[str, Any] = field(compare=False)
+    ref: str = field(compare=False)
+
+
+def _iso(t: datetime | None) -> str | None:
+    return None if t is None else t.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _ref(source: str, r: dict[str, Any]) -> str:
+    if source == "cloudtrail":
+        return f"cloudtrail:{r['awsRegion']}:{r['eventID']}"
+    if source == "signins":
+        return f"signin:{r['id']}"
+    return f"audit:{r['_document_id']}"
+
+
+class Race:
+    def __init__(self, settings: Settings, folder: Path) -> None:
+        settings.check()
+        self.s = settings
+        self.folder = folder
+        self.scenario: Scenario = SCENARIOS[settings.attacker]()
+        self.t0 = T0
+        self.since = T0 - WINDOW
+        self.end = T0 + settings.duration
+        self.logs = Logs(settings.seed)
+        self.world = World(self.logs, propagation=settings.propagation)
+        self.delivery_rng = random.Random(f"{settings.seed}:delivery")  # noqa: S311 - a reproducible simulation, not a secret
+        self.pending: list[_Pending] = []
+        self.counts = dict.fromkeys(SOURCES, 0)
+        self.seq = 0
+        self.events: list[Event] = []
+        self.issued: dict[str, Issuance] = {}
+        self.delivered: dict[str, datetime] = {}
+        self.reflex: list[dict[str, Any]] = []
+        self.rules = policy_for(settings.contender, today=T0.date())
+        self.ranges = self.rules.known_networks()
+        self.state = State(folder / "state")
+        self.ledger = Ledger()
+        self.alerts_seen: dict[str, datetime] = {}
+        self.decisions: dict[str, Decision] = {}
+        self.handled: set[str] = set()
+        self.dirty = False
+        self.baseline = self._history()
+        self.attacker = Attacker(
+            self.scenario.plan,
+            self.scenario.leaked,
+            self.world,
+            self.logs,
+            random.Random(f"{settings.seed}:attacker"),  # noqa: S311 - a reproducible simulation, not a secret
+            SPEEDS[settings.speed],
+        )
+        self.executors = available(
+            self.state,
+            iam=SimulatedIam(self.world),
+            graph=SimulatedGraph(self.world),
+            clock=lambda: self.world.now,
+        )
+
+    # -- before the leak ------------------------------------------------------------------
+
+    def _history(self) -> Baseline:
+        """Weeks of normal use. Records older than Sense's window are what its baseline was
+        learned from; the last day is delivered as usual and examined."""
+        start = self.t0 - HISTORY
+        self.scenario.setup(self.world, start)
+        self.scenario.history(self.logs, random.Random(f"{self.s.seed}:history"), start, self.t0)  # noqa: S311 - a reproducible simulation, not a secret
+        old: list[dict[str, Any]] = []
+        for source in SOURCES:
+            records = getattr(self.logs, source)
+            for r in records:
+                if self._time(source, r) < self.since:
+                    old.append(r)
+                else:
+                    self._schedule(source, r)
+            self.counts[source] = len(records)
+        events = from_records("history", old).events if old else []
+        return build(events, until=self.since)
+
+    @staticmethod
+    def _time(source: str, r: dict[str, Any]) -> datetime:
+        if source == "cloudtrail":
+            raw = str(r["eventTime"])
+        elif source == "signins":
+            raw = str(r["createdDateTime"])
+        else:
+            return datetime.fromtimestamp(int(r["@timestamp"]) / 1000, tz=UTC)
+        return datetime.fromisoformat(raw.replace("Z", "+00:00"))
+
+    def _schedule(self, source: str, r: dict[str, Any]) -> None:
+        t = self._time(source, r)
+        delay = self.s.delay(source).draw(self.delivery_rng)
+        self.seq += 1
+        heapq.heappush(self.pending, _Pending(t + delay, self.seq, source, r, _ref(source, r)))
+
+    def _collect(self) -> None:
+        """Schedule every record written since the last call."""
+        for source in SOURCES:
+            records = getattr(self.logs, source)
+            for r in records[self.counts[source] :]:
+                self._schedule(source, r)
+            self.counts[source] = len(records)
+
+    # -- the race -------------------------------------------------------------------------
+
+    def run(self) -> dict[str, Any]:
+        attacker_next: datetime | None = self.t0
+        poll_next = self.t0
+        while True:
+            if attacker_next is not None and attacker_next <= poll_next:
+                if attacker_next > self.end:
+                    attacker_next = None
+                    continue
+                self.world.now = attacker_next
+                attacker_next = self.attacker.act(attacker_next)
+                self._collect()
+                continue
+            if poll_next > self.end:
+                break
+            self.world.now = poll_next
+            self._poll(poll_next)
+            self._collect()  # Reflex's own containment calls are logged too
+            poll_next += self.s.poll
+        self.state.save()
+        return self._result()
+
+    def _poll(self, now: datetime) -> None:
+        arrived = []
+        while self.pending and self.pending[0].deliver_at <= now:
+            arrived.append(heapq.heappop(self.pending))
+        for p in arrived:
+            self.delivered[p.ref] = p.deliver_at
+            f = from_records(p.source, [p.record])
+            for e in f.events:
+                e.responder = is_responder(e)
+            self.events += f.events
+            self.issued.update({i.child: i for i in f.issued})
+            self.dirty = True
+        if self.s.contender == "unopposed":
+            return
+        if self.dirty:
+            self.dirty = False
+            self._sense(now)
+        if self.s.contender == "shadow":
+            return
+        if self.s.contender == "react-oncall":
+            self._oncall(now)
+        for a, what in apply_due(self.rules, self.state, self.executors, execute=True, now=now):
+            self._note(now, what if what in ("applied", "noop") else "held", a.credential, a.action)
+
+    def _sense(self, now: datetime) -> None:
+        window = sorted(
+            (e for e in self.events if e.time >= self.since and not e.responder),
+            key=lambda e: (e.time, e.raw_ref or ""),
+        )
+        run = SenseRun(
+            files=[],
+            since=self.since,
+            baseline=self.baseline,
+            window=window,
+            responder=[e for e in self.events if e.responder],
+            issued=self.issued,
+        )
+        signals, quiet = split_suppressed(detect(run, ranges=self.ranges), self.rules)
+        raised = group_alerts(signals)
+        for alert in raised:
+            if alert.id not in self.alerts_seen:
+                self.alerts_seen[alert.id] = now
+                self._note(now, "alert", alert.credential, self._alert_detail(alert))
+        new = decide(
+            raised, self.rules, self.baseline, suppressed=group_alerts(quiet), ledger=self.ledger
+        )
+        for d in new:
+            if d.id in self.decisions:
+                continue
+            self.decisions[d.id] = d
+            self._note(now, d.outcome, d.credential, d.action)
+        if self.s.contender != "shadow":
+            for a in enqueue(new, self.rules, self.state, now=now, entra_tenant=TENANT):
+                self._note(now, "queued", a.credential, f"{a.action}, due {_iso(a.due_at)}")
+
+    @staticmethod
+    def _alert_detail(alert: Alert) -> str:
+        return ", ".join(sorted({s.detector for s in alert.signals}))
+
+    def _oncall(self, now: datetime) -> None:
+        """A person answers each alert ``oncall`` after Reflex raised it: they approve what is
+        queued for it, and carry out by hand what Reflex could only ask for (Tier 2)."""
+        for d in self.decisions.values():
+            raised = self.alerts_seen.get(d.alert)
+            if raised is None or now < raised + self.s.oncall or d.id in self.handled:
+                continue
+            self.handled.add(d.id)
+            if d.outcome == "would_ask":
+                if d.action == "github.revoke_token":
+                    self.world.revoke_token(d.credential, now)
+                elif d.action == "entra.remove_client_secret":
+                    self.world.remove_secret(d.credential, now)
+                else:
+                    continue
+                self._note(now, "oncall", d.credential, f"{d.action}, by hand")
+                continue
+            for a in self.state.actions.values():
+                if a.decision == d.id and a.status == "pending" and a.approved_at is None:
+                    approve(self.state, a.id, now=now, reason="race: on-call approved")
+                    self._note(now, "approved", a.credential, a.action)
+
+    def _note(self, t: datetime, what: str, credential: str, detail: str) -> None:
+        self.reflex.append({"t": _iso(t), "what": what, "credential": credential, "detail": detail})
+
+    # -- the score (BUILD_PLAN 21.5) ------------------------------------------------------
+
+    def _result(self) -> dict[str, Any]:
+        mine = set(self.attacker.credentials)
+        steps = [
+            {
+                "t": _iso(a.t),
+                "credential": a.credential,
+                "op": a.op,
+                "ok": a.ok,
+                "stage": a.stage,
+                "made": a.made,
+                "delivered": _iso(self.delivered.get(a.ref)) if a.ref else None,
+            }
+            for a in self.attacker.attempts
+        ]
+        return {
+            "schema": SCHEMA,
+            "settings": self.s.describe(),
+            "t0": _iso(self.t0),
+            "end": _iso(self.end),
+            "leaked": self.scenario.leaked.credential,
+            "attacker": {
+                "credentials": sorted(mine),
+                "steps": steps,
+                "finished": self.attacker.finished,
+            },
+            "reflex": self.reflex,
+            "outcome": self._outcome(mine),
+        }
+
+    def _outcome(self, mine: set[str]) -> dict[str, Any]:
+        def since_t0(t: datetime | None) -> int | None:
+            return None if t is None else int((t - self.t0).total_seconds())
+
+        def first(what: tuple[str, ...]) -> datetime | None:
+            times = [
+                datetime.fromisoformat(str(n["t"]).replace("Z", "+00:00"))
+                for n in self.reflex
+                if n["what"] in what and n["credential"] in mine
+            ]
+            return min(times) if times else None
+
+        alert = first(("alert",))
+        contain = first(("applied", "oncall"))
+        survived = sorted(c for c in mine if self.world.works(c, self.end))
+        dark = None
+        if not survived:
+            stops = [self.world.dark_since(c, self.end) for c in mine]
+            dark = max((s for s in stops if s is not None), default=None)
+        ok = [a for a in self.attacker.attempts if a.ok]
+        objective = next((a.t for a in ok if a.stage == "objective"), None)
+        stage = self.attacker.stage_reached()
+        reflex_wins = stage != "objective" and not survived
+        return {
+            "winner": "reflex" if reflex_wins else "attacker",
+            "reasons": [] if reflex_wins else self._reasons(alert, contain, objective, survived),
+            "stage_reached": stage,
+            "stages": list(STAGES),
+            "steps_ok": len(ok),
+            "steps_tried": len(self.attacker.attempts),
+            "seconds_to_alert": since_t0(alert),
+            "seconds_to_contain": since_t0(contain),
+            "seconds_to_dark": since_t0(dark),
+            "seconds_to_objective": since_t0(objective),
+            "survived": survived,
+        }
+
+    def _reasons(
+        self,
+        alert: datetime | None,
+        contain: datetime | None,
+        objective: datetime | None,
+        survived: list[str],
+    ) -> list[str]:
+        out = []
+        if objective is not None:
+            if alert is None:
+                out.append("no alert: no detector fired on the attacker's calls")
+            elif objective < alert:
+                out.append("objective reached before the first alert: its logs were in transit")
+            elif contain is None:
+                asked = any(d.outcome == "would_ask" for d in self.decisions.values())
+                if self.s.contender == "shadow":
+                    out.append("shadow mode: Reflex only records what it would do")
+                elif asked:
+                    out.append("Reflex could only ask (Tier 2), and nobody acted in time")
+                else:
+                    out.append("an alert, but no policy contained the credential")
+            elif objective < contain:
+                out.append("objective reached while the action waited out its ratify window")
+        for c in survived:
+            out.append(f"{c} still works at the end: it was never contained")
+        if self.s.contender == "unopposed" and not out:
+            out.append("unopposed")
+        return out
+
+
+def run(settings: Settings, folder: Path) -> dict[str, Any]:
+    """Run one race and write ``race.json`` (and React's state folder) to ``folder``."""
+    folder.mkdir(parents=True, exist_ok=True)
+    result = Race(settings, folder).run()
+    (folder / RACE_FILE).write_text(dump(result), encoding="utf-8", newline="\n")
+    return result
+
+
+def dump(result: dict[str, Any]) -> str:
+    return json.dumps(result, indent=2, sort_keys=True) + "\n"

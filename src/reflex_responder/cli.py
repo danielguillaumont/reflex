@@ -12,7 +12,7 @@ Exit codes:
 """
 
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Any, NoReturn
 
@@ -1329,3 +1329,83 @@ def debt_cmd(
         raise typer.Exit(EXIT_ALIVE)
     if found.items:
         raise typer.Exit(EXIT_SIGNALS)
+
+
+# -- v1.0 The Race ----------------------------------------------------------------------------
+
+race_app = typer.Typer(
+    help="The Race: an emulated agentic attacker against Reflex, in a simulation (v1.0).",
+    no_args_is_help=True,
+)
+app.add_typer(race_app, name="race")
+
+
+def _race_duration(value: str, what: str) -> timedelta:
+    """'30s', '5m', '6h' or '1d'."""
+    units = {"s": "seconds", "m": "minutes", "h": "hours", "d": "days"}
+    if len(value) < 2 or value[-1] not in units or not value[:-1].isdigit():
+        raise typer.BadParameter(f"{what}: use a number and a unit, such as 30s, 5m or 6h.")
+    return timedelta(**{units[value[-1]]: int(value[:-1])})
+
+
+@race_app.command("run")
+def race_run(
+    attacker: Annotated[str, typer.Option(help="The attacker's plan.")] = "minimal",
+    speed: Annotated[str, typer.Option(help="agentic or human.")] = "agentic",
+    contender: Annotated[
+        str,
+        typer.Option(help="unopposed, shadow, react-15m, react-5m or react-oncall."),
+    ] = "react-15m",
+    seed: Annotated[int, typer.Option(help="The same seed gives the same race.")] = 7,
+    log_delay: Annotated[
+        str, typer.Option(help="Mean delay for every log source (CloudTrail's is about 5m).")
+    ] = "5m",
+    propagation: Annotated[
+        str, typer.Option(help="How long containment takes to take effect (an assumption).")
+    ] = "30s",
+    poll: Annotated[str, typer.Option(help="How often Reflex reads new logs.")] = "1m",
+    oncall: Annotated[
+        str, typer.Option(help="react-oncall: how long a person takes to answer an alert.")
+    ] = "30m",
+    duration: Annotated[str, typer.Option(help="How long the race lasts after the leak.")] = "6h",
+    out: Annotated[Path, typer.Option(help="Where race.json goes.")] = Path("race"),
+) -> None:
+    """Run one race. Nothing leaves this machine: the attacker, the cloud and the logs are all
+    simulated, and Reflex runs its real pipeline on them. Writes race.json."""
+    from reflex_responder.race import delivery
+    from reflex_responder.race.engine import RACE_FILE, Settings
+    from reflex_responder.race.engine import run as run_race
+
+    mean = _race_duration(log_delay, "--log-delay")
+    settings = Settings(
+        seed=seed,
+        attacker=attacker,
+        speed=speed,
+        contender=contender,
+        cloudtrail=delivery.scaled(mean, delivery.CLOUDTRAIL.source),
+        entra=delivery.scaled(mean, delivery.ENTRA.source),
+        github=delivery.scaled(mean, delivery.GITHUB.source),
+        propagation=_race_duration(propagation, "--propagation"),
+        poll=_race_duration(poll, "--poll"),
+        oncall=_race_duration(oncall, "--oncall"),
+        duration=_race_duration(duration, "--duration"),
+    )
+    try:
+        result = run_race(settings, out)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from None
+    o = result["outcome"]
+
+    def ago(seconds: int | None) -> str:
+        return "never" if seconds is None else f"{seconds // 60}m{seconds % 60:02d}s"
+
+    typer.echo(f"Race: {attacker} ({speed}) against {contender}, seed {seed}. Simulated.")
+    reached = o["stage_reached"] or "nothing"
+    typer.echo(f"  attacker: {o['steps_ok']} of {o['steps_tried']} calls worked, reached "
+               f"{reached}; objective at {ago(o['seconds_to_objective'])}")  # fmt: skip
+    typer.echo(f"  reflex:   alert at {ago(o['seconds_to_alert'])}, contained at "
+               f"{ago(o['seconds_to_contain'])}, dark at {ago(o['seconds_to_dark'])}")  # fmt: skip
+    typer.echo(f"  winner:   {o['winner']}")
+    for reason in o["reasons"]:
+        typer.echo(f"    {reason}")
+    typer.echo(f"Race: {out / RACE_FILE}")

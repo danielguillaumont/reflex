@@ -105,6 +105,12 @@ def load_all(paths: list[Path]) -> list[LogFile]:
     return [load(p) for p in paths]
 
 
+def from_records(name: str, records: list[Any]) -> LogFile:
+    """Read records already in memory, exactly as ``load`` reads a file of them. The race uses
+    it to hand Sense each record as it is delivered."""
+    return _records(Path(name), "records", records)
+
+
 def _json_lines(text: str, path: Path) -> list[Any]:
     out = []
     for n, line in enumerate(text.splitlines(), start=1):
