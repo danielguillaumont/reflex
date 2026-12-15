@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The contributor rules file is now `AGENTS.md`.
+
 ## [0.5.0] - 2026-12-12
 
 ### Added
@@ -276,5 +280,5 @@ for 0.1.1 (ADR-0003). Lab Terraform now has a provider lock file.
   actions and Python.
 - `reflex` CLI with `--version` and the v0.1 command shape (`explain`, `replay`, `doctor`,
   `verify`). Unbuilt commands exit with code 2 and name their milestone.
-- BUILD_PLAN.md, CLAUDE.md, SECURITY.md, ADR-0001 (read-only by construction),
+- BUILD_PLAN.md, AGENTS.md, SECURITY.md, ADR-0001 (read-only by construction),
   ADR-0002 (package naming).

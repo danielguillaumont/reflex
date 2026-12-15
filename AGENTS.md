@@ -1,4 +1,6 @@
-# CLAUDE.md
+# AGENTS.md
+
+Rules for anyone working in this repository, by hand or with tools.
 
 Reflex is an open-source responder for leaked and stolen cloud credentials.
 `BUILD_PLAN.md` is the source of truth. Read the section for the current milestone before

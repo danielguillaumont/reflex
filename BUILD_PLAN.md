@@ -200,7 +200,7 @@ reflex/
     findings/              one page per finding ID
     adr/
   .github/workflows/       ci.yml  release.yml  pages.yml
-  BUILD_PLAN.md  CLAUDE.md  README.md  SECURITY.md  CHANGELOG.md  LICENSE (MIT)
+  BUILD_PLAN.md  AGENTS.md  README.md  SECURITY.md  CHANGELOG.md  LICENSE (MIT)
 ```
 
 ---
@@ -531,7 +531,7 @@ and a clean stop point. If the build stops after M5, it's still a finished portf
 
 | # | Milestone | Build | Done when |
 |---|---|---|---|
-| **M0** | Repo and guardrails | uv project, ruff, mypy, pytest, pre-commit, gitleaks in CI, Typer skeleton, `CLAUDE.md`, ADR-0001 (read-only by construction) | CI green; `reflex --version` |
+| **M0** | Repo and guardrails | uv project, ruff, mypy, pytest, pre-commit, gitleaks in CI, Typer skeleton, `AGENTS.md`, ADR-0001 (read-only by construction) | CI green; `reflex --version` |
 | **M1** | Intake | Secret intake (stdin and file), classification table, fingerprints, `hashed_token`, redaction filter, argv refusal | Secret-hygiene test passes; every pattern has positive and negative tests |
 | **M2** | Case, ledger, report | Models, case folder, hash-chained ledger, `reflex verify`, HTML and Markdown report from a hand-written fixture | Snapshot test of the report; tampering with one ledger line fails `verify` |
 | **M3** | AWS Identify and Reach | Source layer (live and replay), safety hook, GetAccessKeyInfo through SimulatePrincipalPolicy, assumable roles, Tier-0 catalog | A blocked write op is proven in tests; Reach fixture matches its expected grants |
@@ -983,7 +983,7 @@ Sources:
 
 | # | Milestone | Build | Done when |
 |---|---|---|---|
-| **R1** | Write rails | `mode: react` and `scope` in policies; the write allowlist and its botocore and HTTP guards; `react/` package; kill switch; `PendingAction`, the state folder and the hash-chained ledger; `reflex react` that queues and dry-runs; ADR-0004 and a CLAUDE.md rule update | No write is possible without `mode: react`, a matching `scope` and `--execute`, and the kill switch stops everything (tests). The ledger chain verifies and detects tampering. Writes outside the allowlist raise before sending. |
+| **R1** | Write rails | `mode: react` and `scope` in policies; the write allowlist and its botocore and HTTP guards; `react/` package; kill switch; `PendingAction`, the state folder and the hash-chained ledger; `reflex react` that queues and dry-runs; ADR-0004 and a AGENTS.md rule update | No write is possible without `mode: react`, a matching `scope` and `--execute`, and the kill switch stops everything (tests). The ledger chain verifies and detects tampering. Writes outside the allowlist raise before sending. |
 | **R2** | AWS actions | The three AWS Tier 1 actions: before-state read, idempotency, verify-after, undo; the `ReflexContain` policy in `docs/permissions.md` | Each action and its undo round-trip on stubbed IAM with exactly the documented parameters. A failure is recorded and never retried blindly. A no-op is recorded as `noop`. |
 | **R3** | Entra action and the queue | `entra.disable_service_principal` and its undo; `--apply-due`, `veto`, `approve`, `undo`, `actions` | A veto before `due_at` prevents the action. A due action applies exactly once across repeated runs. Undo restores the before-state. A stopped run applies nothing. |
 | **R4** | Gate | End to end on the v0.2 attack fixtures with fake clients; `docs/react.md`; results and release notes draft | v0.4 gate passes in CI. |
