@@ -69,7 +69,7 @@ def test_too_short_is_refused(tmp_path: Path) -> None:
 
 
 def test_everything_is_fake(month: Path) -> None:
-    """CLAUDE.md: fake keys ending in EXAMPLE, documentation addresses, account 111111111111."""
+    """AGENTS.md: fake keys ending in EXAMPLE, documentation addresses, account 111111111111."""
     for r in _records(month):
         who = r["userIdentity"]
         if "accessKeyId" in who:
