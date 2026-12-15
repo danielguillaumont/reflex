@@ -41,6 +41,7 @@ uv run reflex --help
 ## Workflow
 
 - One milestone per pull request, in the order of BUILD_PLAN.md section 12 (v0.1),
-  section 17.5 (v0.2), section 18.7 (v0.3), section 19.6 (v0.4) and section 20.6 (v0.5).
+  section 17.5 (v0.2), section 18.7 (v0.3), section 19.6 (v0.4), section 20.6 (v0.5) and
+  section 21.6 (v1.0).
 - Each milestone ends with its "Done when" check passing in CI.
 - Update CHANGELOG.md under "Unreleased" in the same PR.

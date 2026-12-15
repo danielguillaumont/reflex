@@ -1196,3 +1196,158 @@ Sources:
 | **Read-only** | No Heal code path can make a write call (tests). The only calls made with the old secret are the three retests, each behind `--probe` and in the ledger. |
 | **Secret hygiene** | Unchanged, plus: a token returned by a successful Entra retest never reaches any file, log or report. |
 | **Live** | Not measured until a lab exists. The release notes say so. |
+
+---
+
+## 21. v1.0 The Race
+
+**One line:** an emulated agentic attacker races Reflex from the moment a credential leaks. The
+result says, in minutes and in attacker steps, how far the attacker got before the credential
+went dark, and publishes every race Reflex lost.
+
+Every version so far answers one question on its own: can Reflex explain, detect, decide,
+contain, heal. The race asks the question a defender cares about: **does it all happen fast
+enough?** AI-driven attackers chain steps in seconds. Logs arrive minutes later. Containment
+waits for its ratify window. The race puts those clocks on one timeline.
+
+**The race is a simulation, and says so.** There is still no sandbox (v0.4, v0.5). The attacker
+acts against an in-memory world. Each action becomes a log record in exactly the formats Sense
+already reads, and reaches Reflex after a delivery delay. Reflex runs its real pipeline on what
+has arrived: the Sense detectors, the policy, Shadow's decisions, React's queue, guards and
+executors. Its containment changes the same in-memory world through the same allowlists. Nothing
+makes a network call. Live rows say "not measured" until a lab exists.
+
+### 21.1 Goals
+
+1. **Race engine (`reflex race run`).** A simulated clock and five parts:
+   - **World:** the cloud state the attacker and Reflex share: access key status, inline
+     policies, role sessions, service principals, Entra secrets and GitHub tokens. Containment
+     changes reach it through React's real executors and the fakes behind the containment
+     allowlist, and take effect after a propagation delay.
+   - **Attacker:** a scripted plan (21.3) that asks the world whether each call works, and
+     writes the log record either way.
+   - **Delivery:** each record becomes readable by Reflex after a delay drawn from that log
+     source's delay model (21.4).
+   - **Reflex:** every poll interval (default 1 minute), Sense runs over everything delivered
+     so far, against a baseline learned from the weeks before the leak. Then `decide`, then
+     `enqueue` and `apply_due` with `--execute`. A simulated on-call person may approve
+     actions or carry out the ones Reflex only asks for (21.5).
+   - **Recorder:** `race.json`, every event on one clock.
+
+   Same inputs and seed, same bytes.
+2. **Attackers.** Emulated agentic attackers, written here as short plans that emit records
+   into the simulation, never real tooling (AGENTS.md). "Agentic" means two things: it chains
+   steps at machine speed, and it adapts. When a call is refused, it switches to a credential
+   it made earlier. Four profiles, each at two speeds:
+   - `aws-smash`: a leaked IAM user key. It enumerates IAM, S3, EC2 and Secrets Manager across
+     regions, creates a second access key, assumes a reachable role, and reads secrets
+     through the role session.
+   - `aws-llmjack`: a leaked IAM user key. It checks Bedrock model access and the
+     invocation-logging setting, then runs inference.
+   - `entra-app`: a leaked Entra client secret. It signs in from new networks and keeps
+     signing in.
+   - `github-pat`: a leaked classic token. It enumerates and clones repositories.
+
+   Speeds: `agentic` (2 to 20 seconds between steps) and `human` (30 seconds to 5 minutes).
+3. **Contenders.** The same attack against each Reflex setup:
+   - `unopposed`: no Reflex. How far the attacker gets.
+   - `shadow`: detect and decide, change nothing. When Reflex would have acted.
+   - `react-15m`: the example policy as shipped (15 minute ratify window).
+   - `react-5m`: the same, with a 5 minute window.
+   - `react-oncall`: the same, plus a simulated on-call person who answers an alert after a
+     set delay.
+4. **Benchmark (`reflex race bench`).** The whole matrix (profiles × speeds × contenders) on
+   held-out seeds 111 to 120, plus a sensitivity sweep over log delay and propagation. Also
+   the cost side: the same loop with `react` on, run over benign corpus traffic, counts every
+   action applied to a credential that was never attacked.
+5. **Replay (`race.html`).** One self-contained page per race. Two lanes share one clock:
+   attacker steps (worked or refused), and Reflex (log delivered, alert, queued, applied, dark).
+   The gap between an action and its log arriving is drawn, not hidden. It plays and scrubs
+   like a video, and nothing loads from the network.
+6. **Write-up (`docs/race.md`).** The method, every assumption with its source or its
+   TODO(verify), the results with denominators, and the races Reflex lost and why.
+
+### 21.2 Non-goals for v1.0
+
+- **No network, ever, in the race.** The attacker never leaves the simulation. It writes
+  records with documentation addresses (203.0.113.0/24 for itself) and account 111111111111.
+- **No comparison with other products.** The race measures Reflex against the clock.
+- **No live race.** Not until a lab exists. The page and the write-up both say it is
+  simulated.
+- **No new containment action.** v1.0 races the v0.4 actions as they are. A gap the race finds
+  is published. A fix that needs a new action waits for a later version.
+
+### 21.3 Attacker plans
+
+A plan is a list of steps. Each step has a stage (`recon`, `persistence`, `escalation`,
+`objective`), the credential it uses, the calls it makes, and what it does when refused.
+Before each call the world answers one question: does this credential work right now? The
+attacker writes the record either way: refused calls are logged as refused, with
+`AccessDenied` for AWS, a failed sign-in for Entra, and nothing for GitHub, whose audit log
+has no refused API calls.
+
+Adapting: when its working credential is refused, the attacker tries each credential it has
+created, newest first. It stops when none works, or when its plan ends.
+
+Every random choice comes from the race's seed.
+
+### 21.4 Delays (sources checked 2026-12-14)
+
+| Delay | Default | Source |
+|---|---|---|
+| CloudTrail record delivered | lognormal, mean 5 min, clipped to 1–15 min | AWS: "CloudTrail typically delivers logs within an average of about 5 minutes of an API call. This time is not guaranteed." |
+| Entra sign-in record delivered | the same as CloudTrail, as an assumption | TODO(verify): Microsoft's latency reference page has moved; find its sign-in figure |
+| GitHub audit log event delivered | the same, as an assumption | TODO(verify): GitHub documents no figure for the audit log API or streaming |
+| AWS containment takes effect | 30 s | TODO(verify): IAM says changes "take time to become visible" and gives no figure |
+| Entra and GitHub containment takes effect | 30 s | TODO(verify): no figure found |
+| Reflex poll interval | 1 min | a setting |
+| On-call answers an alert | 30 min | an assumption; swept in the benchmark |
+
+Every assumption is a flag on `reflex race run`. The benchmark sweeps log delay over 1, 5 and
+15 minutes, and propagation over 0, 30 seconds and 5 minutes, and publishes each.
+
+World rules the race assumes (each TODO(verify) where AWS doesn't say it outright):
+- A key works only while it is `Active` and its user carries no Reflex deny policy.
+- A role session keeps working after the key that made it is switched off. Only the role's
+  revoke policy, `aws:TokenIssueTime`, ends it. This is AWS's documented way to revoke role
+  sessions. TODO(verify): whether switching off the parent key ends sessions made from it.
+- An Entra secret works while the app's service principal is enabled and the secret is still
+  listed. A GitHub token works until it is revoked.
+
+### 21.5 Scoring
+
+For each race, t0 is the attacker's first call.
+- **Time to alert:** the poll at which Reflex first raised an alert on an attacker credential.
+- **Time to contain:** the time the first containment action was applied.
+- **Time to dark:** the time from which no attacker credential works.
+- **Attacker progress:** the steps that worked, and the furthest stage reached
+  (`recon` < `persistence` < `escalation` < `objective`).
+- **Survived:** an attacker credential still works when the race ends (default: 6 hours after
+  t0).
+
+**Reflex wins a race** when the attacker never reaches `objective` and nothing survives.
+Otherwise the attacker wins, and the results say which step it got to and why: no detector
+fired, the window was too long, Reflex could only ask, or a credential it made was never
+contained.
+
+### 21.6 Milestones
+
+| # | Milestone | Build | Done when |
+|---|---|---|---|
+| **T1** | Race engine | `race/` package: clock, world, delivery, the Reflex loop over the real pipeline, the recorder; `reflex race run` with a minimal attacker; `race.json` | Same seed, same bytes. A minimal burst is detected and contained, and every containment call passes the allowlist. The race package can't reach a network (AST test: no boto3, httpx, socket or urllib imports). |
+| **T2** | Attackers | The four plans at two speeds; adapting; stages; ground truth | Unopposed, every plan reaches `objective`. Against each contender the outcome is recorded with its reason. Every record the attacker writes uses documentation addresses and the fake account. |
+| **T3** | Benchmark | `reflex race bench`; seeds 111 to 120; sensitivity sweeps; benign cost; `docs/results-v1.0.md` | The results table lists every race with its denominators, including the losses. Benign cost is reported. A small fixed matrix runs in CI and matches its pinned hash. |
+| **T4** | Replay, write-up and gate | `race.html`; `docs/race.md`; README; release notes | The v1.0 gate passes in CI. |
+
+### 21.7 v1.0 release gate
+
+| Gate | Target |
+|---|---|
+| **Deterministic** | The same seed and flags give the same `race.json`, byte for byte, on Linux and Windows. |
+| **Sealed** | The race package imports nothing that can reach a network. Every attacker record uses documentation addresses and account 111111111111. |
+| **Real pipeline** | The Reflex side calls the same Sense, Shadow and React functions the CLI does. No race-only detector, threshold or shortcut (test). |
+| **Honest results** | Every race in the matrix is published, losses included, with its reason. Every delay is either sourced or marked as an assumption, and swept. |
+| **Showcase** | `aws-smash` at agentic speed against `react-15m`, with default delays: the replay shows the key going dark and lists exactly what the attacker got first. This is reported as measured, not a target. |
+| **Benign cost** | On the v0.2 benign fixtures, the race applies no action. On held-out benign corpus traffic, the count of actions applied is published. |
+| **Secret hygiene** | Unchanged. The race holds no real or working secret. |
+| **Live** | Not measured until a lab exists. The release notes say so. |
