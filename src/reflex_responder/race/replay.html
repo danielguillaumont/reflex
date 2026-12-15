@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy"
+ content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
+<style>
+:root {{
+  --bg: #fbfbfa; --fg: #1d1d1f; --muted: #6b6b70; --line: #dcdcdf; --panel: #ffffff;
+  --ok: #2f7d4f; --bad: #c2410c; --log: #7c6fd6; --alert: #b7791f; --act: #1d5fbf;
+  --dark: #111114;
+}}
+@media (prefers-color-scheme: dark) {{
+  :root {{
+    --bg: #141416; --fg: #ececf0; --muted: #a0a0a8; --line: #34343a; --panel: #1c1c20;
+    --ok: #57b07c; --bad: #f08a4b; --log: #a99ef0; --alert: #e3b04b; --act: #6aa5f5;
+    --dark: #f5f5f7;
+  }}
+}}
+* {{ box-sizing: border-box; }}
+body {{ margin: 0; background: var(--bg); color: var(--fg);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }}
+main {{ max-width: 1120px; margin: 0 auto; padding: 28px 20px 48px; }}
+h1 {{ font-size: 22px; margin: 0 0 4px; letter-spacing: -0.01em; }}
+.sim {{ display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--muted); border: 1px solid var(--line);
+  border-radius: 999px; padding: 2px 10px; margin-bottom: 12px; }}
+.verdict {{ margin: 6px 0 18px; color: var(--muted); }}
+.tiles {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px; margin-bottom: 18px; }}
+.tile {{ background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  padding: 10px 12px; }}
+.tile .k {{ font-size: 12px; color: var(--muted); }}
+.tile .v {{ font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }}
+.controls {{ display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+  margin: 8px 0 10px; }}
+button, select {{ font: inherit; color: var(--fg); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }}
+button:focus-visible, select:focus-visible, input:focus-visible {{
+  outline: 2px solid var(--act); outline-offset: 2px; }}
+input[type=range] {{ flex: 1; min-width: 200px; accent-color: var(--act); }}
+.now {{ font-variant-numeric: tabular-nums; min-width: 70px; text-align: right; }}
+.chart {{ background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  padding: 6px 4px; }}
+svg {{ display: block; width: 100%; height: auto; }}
+svg text {{ fill: var(--muted); font-size: 11px; }}
+svg .lane {{ fill: var(--fg); font-size: 12px; font-weight: 600; }}
+.legend {{ display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--muted);
+  margin: 8px 2px 0; }}
+.legend i {{ display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+  margin-right: 6px; vertical-align: -1px; }}
+h2 {{ font-size: 16px; margin: 26px 0 8px; }}
+ol.feed {{ list-style: none; padding: 0; margin: 0; max-height: 320px; overflow: auto;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }}
+ol.feed li {{ padding: 6px 12px; border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums; }}
+ol.feed li:first-child {{ border-top: 0; }}
+ol.feed .t {{ color: var(--muted); display: inline-block; width: 64px; }}
+ol.feed .who {{ display: inline-block; width: 74px; font-weight: 600; }}
+.a {{ color: var(--bad); }} .r {{ color: var(--act); }} .l {{ color: var(--log); }}
+ul.notes {{ color: var(--muted); padding-left: 18px; }}
+code {{ font-size: 13px; }}
+table {{ border-collapse: collapse; width: 100%; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }}
+th, td {{ text-align: left; padding: 6px 12px; border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums; }}
+th {{ font-size: 12px; color: var(--muted); font-weight: 600; border-top: 0; }}
+td.ok {{ color: var(--ok); }} td.a {{ color: var(--bad); font-weight: 600; }}
+</style></head>
+<body><main>
+<div class="sim">Simulated &middot; no real account</div>
+<h1>{title}</h1>
+<p class="verdict">{verdict}</p>
+<div class="tiles">{tiles}</div>
+
+<div class="controls">
+  <button id="play" type="button" aria-label="Play">Play</button>
+  <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Race time">
+  <span class="now" id="now">0m00s</span>
+  <label>Show <select id="span" aria-label="How much of the race to show">
+    <option value="focus">The fight</option><option value="all">The whole race</option>
+  </select></label>
+</div>
+<div class="chart"><svg id="svg" viewBox="0 0 1100 300" role="img"
+  aria-label="Timeline of attacker calls, log delivery and Reflex actions"></svg></div>
+<div class="legend">
+  <span><i style="background:var(--ok)"></i>call worked</span>
+  <span><i style="background:var(--bad)"></i>call refused</span>
+  <span><i style="background:var(--log)"></i>its log record arrives</span>
+  <span><i style="background:var(--alert)"></i>alert</span>
+  <span><i style="background:var(--act)"></i>queued, approved, applied</span>
+  <span><i style="background:var(--dark)"></i>dark: nothing the attacker holds works</span>
+</div>
+
+<h2>{got_title}</h2>
+<table><thead><tr><th>Stage</th><th>Call</th><th>Worked</th></tr></thead>
+<tbody>{got}</tbody></table>
+
+<h2>Credentials the attacker held</h2>
+<table><thead><tr><th>Credential</th><th>From</th><th>Held from</th><th>Last worked</th>
+<th>At the end</th></tr></thead><tbody>{creds}</tbody></table>
+
+<h2>As it happened</h2>
+<ol class="feed" id="feed" aria-live="polite"></ol>
+
+<h2>Assumptions</h2>
+<ul class="notes">{delays}<li><b>poll</b>: Reflex reads new logs every {poll}</li>
+<li><b>seed</b>: {seed}. The same seed and settings give the same race.</li></ul>
+<p class="verdict">Simulated by <code>reflex race run</code>. The attacker never made a call: it
+asked an in-memory world whether each call would work, and wrote the log record it would have
+left. Reflex ran its real pipeline on those records.</p>
+</main>
+<script type="application/json" id="race">{data}</script>
+<script>
+(function () {{
+  var R = JSON.parse(document.getElementById("race").textContent);
+  var t0 = Date.parse(R.t0), total = (Date.parse(R.end) - t0) / 1000, o = R.outcome;
+  function sec(v) {{ return v ? (Date.parse(v) - t0) / 1000 : null; }}
+  var steps = R.attacker.steps.map(function (s) {{
+    return {{ t: sec(s.t), d: sec(s.delivered), ok: s.ok, op: s.op, stage: s.stage,
+             cred: s.credential, made: s.made }};
+  }});
+  var notes = R.reflex.map(function (n) {{
+    return {{ t: sec(n.t), what: n.what, detail: n.detail, cred: n.credential }};
+  }});
+  var marks = [o.seconds_to_dark, o.seconds_to_contain, o.seconds_to_alert,
+               o.seconds_to_objective].filter(function (x) {{ return x !== null; }});
+  var focus = Math.min(total, Math.max(600, (Math.max.apply(null, marks.concat([0])) + 300)));
+  var svg = document.getElementById("svg"), scrub = document.getElementById("scrub");
+  var nowEl = document.getElementById("now"), feed = document.getElementById("feed");
+  var playBtn = document.getElementById("play"), spanSel = document.getElementById("span");
+  var W = 1100, L = 96, Rm = 20, Y = {{ atk: 70, log: 150, rfx: 230 }};
+  var span = focus, cur = 0, playing = false, last = null;
+  function clock(s) {{
+    s = Math.max(0, Math.round(s));
+    if (s >= 3600) return Math.floor(s / 3600) + "h" + String(Math.floor(s % 3600 / 60)).padStart(2, "0") + "m";
+    return Math.floor(s / 60) + "m" + String(s % 60).padStart(2, "0") + "s";
+  }}
+  function x(t) {{ return L + (W - L - Rm) * Math.min(t, span) / span; }}
+  function el(tag, attrs, text) {{
+    var e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text) e.textContent = text;
+    svg.appendChild(e); return e;
+  }}
+  function step(range) {{
+    var nice = [10, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200];
+    for (var i = 0; i < nice.length; i++) if (range / nice[i] <= 10) return nice[i];
+    return 7200;
+  }}
+  function draw() {{
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    var tick = step(span);
+    for (var t = 0; t <= span + 0.1; t += tick) {{
+      el("line", {{ x1: x(t), x2: x(t), y1: 30, y2: 262, stroke: "var(--line)" }});
+      el("text", {{ x: x(t), y: 282, "text-anchor": "middle" }}, clock(t));
+    }}
+    el("text", {{ x: 8, y: Y.atk + 4, class: "lane" }}, "Attacker");
+    el("text", {{ x: 8, y: Y.log + 4, class: "lane" }}, "Logs arrive");
+    el("text", {{ x: 8, y: Y.rfx + 4, class: "lane" }}, "Reflex");
+    [Y.atk, Y.log, Y.rfx].forEach(function (y) {{
+      el("line", {{ x1: L, x2: W - Rm, y1: y, y2: y, stroke: "var(--line)", "stroke-dasharray": "2 4" }});
+    }});
+    if (o.seconds_to_objective !== null && o.seconds_to_objective <= span) {{
+      var ox = x(o.seconds_to_objective);
+      el("line", {{ x1: ox, x2: ox, y1: 36, y2: Y.atk + 14, stroke: "var(--bad)", "stroke-width": 1.5 }});
+      el("text", {{ x: ox + 4, y: 44 }}, "objective");
+    }}
+    steps.forEach(function (s) {{
+      if (s.t > span) return;
+      var seen = s.t <= cur;
+      if (s.d !== null && seen) {{
+        var arrived = s.d <= cur, to = Math.min(s.d, cur);
+        if (to <= span) {{
+          el("line", {{ x1: x(s.t), y1: Y.atk + 6, x2: x(to), y2: arrived ? Y.log : Y.atk + 6 + (Y.log - Y.atk - 6) * (to - s.t) / Math.max(1, s.d - s.t),
+             stroke: "var(--log)", "stroke-opacity": arrived ? 0.45 : 0.8, "stroke-dasharray": arrived ? "" : "3 3" }});
+        }}
+        if (arrived && s.d <= span) el("circle", {{ cx: x(s.d), cy: Y.log, r: 3, fill: "var(--log)" }});
+      }}
+      el("circle", {{ cx: x(s.t), cy: Y.atk, r: 4.5, fill: s.ok ? "var(--ok)" : "var(--bad)",
+        "fill-opacity": seen ? 1 : 0.12 }});
+    }});
+    var labelled = {{}};
+    notes.forEach(function (n) {{
+      if (n.t > span || n.t > cur) return;
+      var c = n.what === "alert" ? "var(--alert)" : "var(--act)", cx = x(n.t);
+      if (n.what === "alert") el("path", {{ d: "M" + cx + " " + (Y.rfx - 7) + " l6 11 h-12 z", fill: c }});
+      else if (n.what === "applied" || n.what === "oncall") el("rect", {{ x: cx - 5, y: Y.rfx - 5, width: 10, height: 10, fill: c }});
+      else el("circle", {{ cx: cx, cy: Y.rfx, r: 5, fill: "none", stroke: c, "stroke-width": 2 }});
+      if (!labelled[n.what] && n.what !== "would_act") {{
+        labelled[n.what] = 1;
+        el("text", {{ x: cx + 6, y: Y.rfx + (n.what === "alert" ? -12 : 20) }}, n.what.replace("_", " "));
+      }}
+    }});
+    if (o.seconds_to_dark !== null && o.seconds_to_dark <= Math.min(span, cur)) {{
+      var dx = x(o.seconds_to_dark);
+      el("line", {{ x1: dx, x2: dx, y1: 30, y2: 262, stroke: "var(--dark)", "stroke-width": 2 }});
+      el("text", {{ x: dx + 4, y: 26, style: "fill:var(--fg);font-weight:600" }}, "dark");
+    }}
+    if (cur <= span) el("line", {{ x1: x(cur), x2: x(cur), y1: 30, y2: 262, stroke: "var(--act)", "stroke-opacity": 0.5 }});
+    nowEl.textContent = clock(cur);
+    scrub.value = String(Math.round(1000 * cur / span));
+    renderFeed();
+  }}
+  function renderFeed() {{
+    var items = [];
+    steps.forEach(function (s) {{
+      if (s.t <= cur) items.push([s.t, "a", "attacker", s.op + (s.ok ? "" : " (refused)") + (s.made ? ", made " + s.made : "")]);
+      if (s.d !== null && s.d <= cur) items.push([s.d, "l", "log", s.op + " record arrives"]);
+    }});
+    notes.forEach(function (n) {{
+      if (n.t <= cur) items.push([n.t, "r", "reflex", n.what.replace("_", " ") + ": " + n.detail]);
+    }});
+    items.sort(function (a, b) {{ return b[0] - a[0]; }});
+    feed.innerHTML = "";
+    items.slice(0, 200).forEach(function (i) {{
+      var li = document.createElement("li");
+      var t = document.createElement("span"); t.className = "t"; t.textContent = clock(i[0]);
+      var w = document.createElement("span"); w.className = "who " + i[1]; w.textContent = i[2];
+      li.appendChild(t); li.appendChild(w); li.appendChild(document.createTextNode(i[3]));
+      feed.appendChild(li);
+    }});
+  }}
+  function frame(ts) {{
+    if (!playing) return;
+    if (last !== null) cur = Math.min(span, cur + (ts - last) / 1000 * span / 25);
+    last = ts;
+    draw();
+    if (cur >= span) {{ toggle(false); return; }}
+    requestAnimationFrame(frame);
+  }}
+  function toggle(on) {{
+    playing = on; last = null;
+    playBtn.textContent = on ? "Pause" : "Play";
+    playBtn.setAttribute("aria-label", on ? "Pause" : "Play");
+    if (on) {{ if (cur >= span) cur = 0; requestAnimationFrame(frame); }}
+  }}
+  playBtn.addEventListener("click", function () {{ toggle(!playing); }});
+  scrub.addEventListener("input", function () {{ cur = span * Number(scrub.value) / 1000; draw(); }});
+  spanSel.addEventListener("change", function () {{
+    span = spanSel.value === "all" ? total : focus; cur = Math.min(cur, span); draw();
+  }});
+  document.addEventListener("keydown", function (e) {{
+    if (e.key === " " && e.target === document.body) {{ e.preventDefault(); toggle(!playing); }}
+  }});
+  cur = span; draw();
+}})();
+</script>
+</body></html>

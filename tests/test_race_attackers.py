@@ -204,7 +204,16 @@ def test_cli_runs_each_profile(tmp_path: Path) -> None:
     for attacker in PROFILES:
         result = CliRunner().invoke(
             cli.app,
-            ["race", "run", "--attacker", attacker, "--duration", "1h", "--out", str(tmp_path)],
+            [
+                "race",
+                "run",
+                "--attacker",
+                attacker,
+                "--duration",
+                "1h",
+                "--out",
+                str(tmp_path / attacker),
+            ],
         )
         assert result.exit_code == 0, result.output
         assert attacker in result.output
