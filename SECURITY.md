@@ -19,6 +19,9 @@ Especially welcome:
   containment in v0.4: reversible, scoped, behind a separate allowlist and identity, and only
   with `mode: react` and `--execute` (`docs/adr/0004-reversible-containment-by-construction.md`).
 - **Secrets stay in memory.** Only derived fingerprints are stored.
+- **An old secret is used only to prove it's dead** (v0.5), and only with `--probe`: one
+  retest, recorded in the ledger. A token it returns is dropped unread. Heal never creates,
+  deploys or deletes a credential.
 - **Your credentials only.** Reflex is for investigating credentials that belong to your own
   organization, using a least-privilege responder identity.
 

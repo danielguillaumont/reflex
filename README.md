@@ -9,10 +9,11 @@ hot stove before your brain feels the pain. Reflex gives your cloud the same ref
 token or app secret is abused, it makes a safe, reversible move straight away, then hands a
 human the full story.
 
-> **Status: v0.4.0 (React) is released. It has never been run against a real account.** v0.4
-> can switch off a leaked credential on its own and undo it. It has been tested only against
-> stubbed and fake APIs ([results](docs/results-v0.4.md)). Without `mode: react` and
-> `--execute`, Reflex stays read-only. The live labs haven't been run, so every live number in
+> **Status: v0.5.0 (Heal) is released. It has never been run against a real account.** v0.4
+> can switch off a leaked credential on its own and undo it; v0.5 walks the owner through
+> replacing it and proves the old one is dead. Both have been tested only against stubbed and
+> fake APIs ([v0.4 results](docs/results-v0.4.md), [v0.5 results](docs/results-v0.5.md)).
+> Without `mode: react` and `--execute`, Reflex stays read-only. The live labs haven't been run, so every live number in
 > the results docs says "not measured yet"
 > ([why](docs/adr/0003-ship-v0.1-on-synthetic-fixtures.md)). The plan is in
 > [BUILD_PLAN.md](BUILD_PLAN.md).
@@ -90,6 +91,9 @@ Each run writes `cases/<case-id>/` with `report.html`, `report.md`, `case.json`,
   (`RFX-R-007`). The only exception is v0.4's Tier 1 containment
   ([ADR-0004](docs/adr/0004-reversible-containment-by-construction.md)). It needs `mode: react`,
   a scope, `--execute` and a separate `ReflexContain` identity, and every action can be undone.
+- **An old secret is used only to prove it's dead.** `reflex heal verify --probe` asks the
+  provider once whether it still works, and records that it asked. If a working Entra secret
+  returns a token, Reflex drops it unread. Heal never creates or deletes a credential.
 - **The secret never touches disk or logs.** It's refused on the command line, redacted from
   logs, and only its fingerprint and first and last 4 characters are kept.
 - **Reflex's own lookups are kept apart** from the attacker's activity.
@@ -159,6 +163,32 @@ In the v0.4 gate, against a fake account and tenant, every AWS attack fixture an
 app are contained, then undone back to the exact state before. **Nothing has run against a
 real account yet.** See [docs/react.md](docs/react.md) and
 [docs/results-v0.4.md](docs/results-v0.4.md).
+
+## What v0.5 adds
+
+Containment switches a credential off; it doesn't fix anything. Heal covers the rest, and it is
+read-only: every create, deploy and delete is a printed command a human runs, and Reflex checks
+each step from evidence it can read.
+
+```bash
+uv run reflex heal plan logs/*.json --aws-key-id AKIA... --until 2026-12-11T00:00:00Z
+uv run reflex heal status logs-since/*.json --state .reflex
+uv run reflex heal verify --stdin --probe < old-credential.txt   # DEAD, POSSIBLE or ALIVE
+uv run reflex debt --max-age 90d                                 # what's still open
+```
+
+- **A rotation playbook** built from who actually used the credential, with one step per
+  consumer and the check that shows it switched.
+- **Proof the old credential is dead:** retested and refused by the provider, gone from its
+  inventory, and unused in the logs. A credential that still works is ALIVE (exit 7), never
+  rounded down.
+- **A way off long-lived secrets** for each consumer: GitHub OIDC to AWS, Entra federated
+  credentials, IAM Roles Anywhere, or "rotate on a schedule" stated as a recommendation.
+- **Revocation debt:** one page of everything left open, oldest first.
+
+On held-out synthetic data, consumer-finding found 579 / 579 labelled consumers with no
+extras. **Nothing has run against a real account yet.** See [docs/heal.md](docs/heal.md) and
+[docs/results-v0.5.md](docs/results-v0.5.md).
 
 ## Roadmap
 
