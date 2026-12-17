@@ -24,6 +24,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `reflex agents harden` and `reflex agents check` (v7.0 G4): the change for every agent risk as
   a snippet (never applied), and a CI check that exits 5 while an agent is injectable or holds a
   credential in plain text.
+- The agent race (v7.0 G5): `reflex race agents` and `reflex race bench --release 7.0`, in
+  seconds, with `manual`, `react-v6`, `react-v7` and `hardened`. Published in
+  [docs/results-v7.0.md](docs/results-v7.0.md) with its false containments and losses; pinned.
 
 ## [6.0.0] - 2026-12-17
 

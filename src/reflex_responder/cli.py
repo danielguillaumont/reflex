@@ -1872,8 +1872,8 @@ def race_bench(
         str,
         typer.Option(
             help="1.0 (v1.0's contenders), 2.0 (v2.0's, both leak routes), 3.0 (the contested "
-            "race: six adversaries against react-v2 and react-v3), 5.0 (the outbreak race) or "
-            "6.0 (the vendor race)."
+            "race: six adversaries against react-v2 and react-v3), 5.0 (the outbreak race), "
+            "6.0 (the vendor race) or 7.0 (the agent race)."
         ),
     ] = "1.0",
 ) -> None:
@@ -1882,9 +1882,24 @@ def race_bench(
     from reflex_responder.race import bench as rb
     from reflex_responder.race import bench2
 
-    if release not in ("1.0", "2.0", "3.0", "5.0", "6.0"):
-        raise typer.BadParameter("--release: 1.0, 2.0, 3.0, 5.0 or 6.0.")
+    if release not in ("1.0", "2.0", "3.0", "5.0", "6.0", "7.0"):
+        raise typer.BadParameter("--release: 1.0, 2.0, 3.0, 5.0, 6.0 or 7.0.")
     paths = sorted(fixtures.glob("*.json")) if fixtures else None
+    if release == "7.0":
+        from reflex_responder.race import agents as ragent
+
+        b7 = ragent.bench(_seed_range(seeds))
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "results.json").write_text(rb.dump(b7), encoding="utf-8", newline="\n")
+        (out / "results.md").write_text(ragent.markdown(b7), encoding="utf-8", newline="\n")
+        g7 = b7["gate"]
+        typer.echo(
+            f"{len(b7['races'])} agent races. react-v7: {g7['react-v7']['keys_stolen']} "
+            f"credentials stolen, {g7['react-v7']['false_containments']} false containments; "
+            f"hardened: {g7['hardened']['keys_stolen']} stolen."
+        )
+        typer.echo(f"Results: {out / 'results.md'} and {out / 'results.json'}")
+        return
     if release == "6.0":
         from reflex_responder.race import vendor as rvend
 
@@ -1936,6 +1951,36 @@ def race_bench(
     wins = sum(r["winner"] == "reflex" for r in b["matrix"])
     typer.echo(f"{len(b['matrix'])} races, {len(b['sweep'])} in the sweep. Reflex won {wins}.")
     typer.echo(f"Results: {out / 'results.md'} and {out / 'results.json'}")
+
+
+@race_app.command("agents")
+def race_agents(
+    seed: Annotated[
+        int, typer.Option(help="The org, its agents and the attacker come from this seed.")
+    ] = 111,
+    contender: Annotated[
+        str, typer.Option(help="manual, react-v6, react-v7 or hardened.")
+    ] = "react-v7",
+    out: Annotated[Path, typer.Option(help="Where agent-race.json goes.")] = Path("agent-race"),
+) -> None:
+    """Run one agent race and write it for Arc (reflex console OUT). Simulated: nothing leaves
+    this machine."""
+    from reflex_responder.race import agents as ragent
+
+    try:
+        data = ragent.record(seed, contender)
+    except ValueError as e:
+        raise typer.BadParameter(str(e)) from None
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / ragent.RACE_FILE
+    path.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8", newline="\n")
+    dead = data["seconds_to_all_dead"]
+    typer.echo(
+        f"{contender}, seed {seed}: {data['keys_stolen']} credential(s) stolen, "
+        f"{data['keys_used']} used, {data['false_containments']} false containment(s), "
+        + (f"all dead {dead // 60} minutes after the theft." if dead is not None else "not over.")
+    )
+    typer.echo(f"Written: {path}. Open it with reflex console {out}")
 
 
 @race_app.command("vendor")
