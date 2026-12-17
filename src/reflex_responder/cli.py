@@ -244,9 +244,9 @@ def explain(
     intake = read_input(stdin=stdin, from_file=from_file, aws_key_id=aws_key_id, app_id=app_id)
     ref = intake.ref
     typer.echo(f"Credential: {ref.label} {ref.display} ({ref.fingerprint})")
-    from reflex_responder.intake import AI_KINDS
+    from reflex_responder.intake import PLAYBOOK_KINDS
 
-    if ref.kind in AI_KINDS:
+    if ref.kind in PLAYBOOK_KINDS:
         from reflex_responder import ai_keys
 
         data = ai_keys.report(ref, now=datetime.now(UTC), leaked_at=_parse_time(leaked_at))

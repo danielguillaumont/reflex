@@ -1804,11 +1804,12 @@ See `docs/landscape-v5.md` for links. In short:
 2. **Spread.**
    - npm (`npm_`) and PyPI (`pypi-`) tokens at intake, with a playbook as for AI keys.
    - `RFX-S-013`, spreading: one GitHub credential that, within an hour, creates repositories,
-     makes them public, or changes workflows or Actions secrets in three or more repositories it
-     didn't touch in the baseline. Critical when a repository is made public.
+     changes their visibility, changes Actions secrets or branch protection, or pushes, in three
+     or more repositories. A repository it creates and then changes the visibility of is enough
+     on its own. Critical for that, or for ten repositories.
    - `RFX-S-014`, mass exposure: five or more credentials reported exposed from one place (a
-     repository or a commit) within an hour, as one alert that names them and points to
-     `reflex outbreak scope`.
+     repository or a commit) within an hour. Each one's alert says how many came with it and
+     points to `reflex outbreak scope`.
 3. **Waves and proof.**
    - `reflex outbreak plan outbreak/ [--reach DIR]` builds the reader graph: A reads B when B
      is stored where A can read it. A GitHub token that can write to a repository reads that

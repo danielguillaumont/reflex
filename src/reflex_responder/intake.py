@@ -37,6 +37,9 @@ class CredentialKind(StrEnum):
     OPENAI_API_KEY = "openai_api_key"
     GOOGLE_API_KEY = "google_api_key"
     HUGGING_FACE_TOKEN = "hugging_face_token"
+    # v5.0: package registry tokens, what a worm publishes with. Identified, given a playbook.
+    NPM_TOKEN = "npm_token"
+    PYPI_TOKEN = "pypi_token"
     UNKNOWN = "unknown"
 
 
@@ -63,6 +66,8 @@ LABELS = {
     CredentialKind.OPENAI_API_KEY: "OpenAI API key",
     CredentialKind.GOOGLE_API_KEY: "Google API key (Gemini and other Google APIs)",
     CredentialKind.HUGGING_FACE_TOKEN: "Hugging Face access token",
+    CredentialKind.NPM_TOKEN: "npm access token",
+    CredentialKind.PYPI_TOKEN: "PyPI API token",
     CredentialKind.UNKNOWN: "unrecognized credential",
 }
 
@@ -101,6 +106,17 @@ _AI = [
     (re.compile(r"\bAIza[0-9A-Za-z_-]{35}(?![0-9A-Za-z_-])"), CredentialKind.GOOGLE_API_KEY),
     (re.compile(r"\bhf_[A-Za-z0-9]{30,}\b"), CredentialKind.HUGGING_FACE_TOKEN),
 ]
+
+# v5.0 registry tokens. PyPI documents its tokens as "pypi-" and a serialized macaroon, with the
+# pattern pypi-[A-Za-z0-9-_]{85,} (warehouse token-scanning docs). npm's tokens start "npm_"
+# (GitHub changelog, 2021-09-23). TODO(verify): npm's token length; 36 is the common rule.
+REGISTRY_KINDS = frozenset({CredentialKind.NPM_TOKEN, CredentialKind.PYPI_TOKEN})
+_REGISTRY = [
+    (re.compile(r"\bnpm_[A-Za-z0-9]{36}\b"), CredentialKind.NPM_TOKEN),
+    (re.compile(r"\bpypi-[A-Za-z0-9_-]{85,}"), CredentialKind.PYPI_TOKEN),
+]
+# Kinds Reflex identifies and writes a playbook for, without reading the vendor's logs.
+PLAYBOOK_KINDS = AI_KINDS | REGISTRY_KINDS
 
 
 class IntakeError(ValueError):
@@ -185,7 +201,7 @@ def classify(text: str) -> tuple[CredentialKind, str]:
     for pattern, kind in _GITHUB:
         if m := pattern.search(text):
             return kind, m.group(0)
-    for pattern, kind in _AI:
+    for pattern, kind in _AI + _REGISTRY:
         if m := pattern.search(text):
             return kind, m.group(0)
     if m := _AWS_KEY_ID.search(text):

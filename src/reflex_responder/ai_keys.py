@@ -1,4 +1,5 @@
-"""AI API keys (v3.0, BUILD_PLAN 23.2): identify, fingerprint and give a rotation playbook.
+"""AI API keys (v3.0, BUILD_PLAN 23.2) and package registry tokens (v5.0, 25.2): identify,
+fingerprint and give a rotation playbook.
 
 Stolen AI keys are resold and run up bills within hours (docs/landscape-v3.md). Reflex reads no
 usage logs from these vendors, so whether the key was used is **Unknown**: a gap, never "no
@@ -15,7 +16,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from reflex_responder.intake import CredentialKind, CredentialRef
+from reflex_responder.intake import REGISTRY_KINDS, CredentialKind, CredentialRef
 
 REPORT_MD = "ai-key.md"
 REPORT_JSON = "ai-key.json"
@@ -30,7 +31,7 @@ class Vendor:
     limit: str
 
 
-# TODO(verify): every console path below against the vendor's current docs.
+# TODO(verify): every console path and command below against the vendor's current docs.
 VENDORS = {
     CredentialKind.OPENAI_API_KEY: Vendor(
         name="OpenAI",
@@ -63,12 +64,34 @@ VENDORS = {
         "needs.",
         limit="Spending limits on Inference, and organization token policies.",
     ),
+    CredentialKind.NPM_TOKEN: Vendor(
+        name="npm",
+        revoke="npmjs.com, your avatar, Access Tokens: delete the token. A worm publishes with "
+        "it, so do this first.",
+        usage="Every package the account can publish: versions published since the leak "
+        "(npm view <package> time), and the account's and organization's audit pages. A "
+        "version you didn't publish is the worm: deprecate it and tell npm.",
+        replace="Trusted publishing from CI (OIDC) instead of a stored token; or a granular "
+        "access token limited to the packages and the CIDR ranges that need it.",
+        limit="Require two-factor authentication to publish, on the account and every package.",
+    ),
+    CredentialKind.PYPI_TOKEN: Vendor(
+        name="PyPI",
+        revoke="pypi.org, Account settings, API tokens: remove the token.",
+        usage="Each project's release history since the leak, and the account's Security "
+        "history. A release you didn't make: yank it and report it to PyPI.",
+        replace="A trusted publisher (OIDC from CI) instead of a token; otherwise a token "
+        "scoped to one project.",
+        limit="Two-factor authentication, and one project per token.",
+    ),
 }
 
 
 def folder_name(ref: CredentialRef) -> str:
-    """``ai-`` and the fingerprint's hex digits: no colon, so it works on Windows too."""
-    return "ai-" + ref.fingerprint.rsplit(":", 1)[-1]
+    """``ai-`` (or ``registry-``) and the fingerprint's hex digits: no colon, so it works on
+    Windows too."""
+    prefix = "registry-" if ref.kind in REGISTRY_KINDS else "ai-"
+    return prefix + ref.fingerprint.rsplit(":", 1)[-1]
 
 
 def report(ref: CredentialRef, *, now: datetime, leaked_at: datetime | None) -> dict[str, object]:

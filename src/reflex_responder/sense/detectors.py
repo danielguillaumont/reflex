@@ -5,12 +5,12 @@ from __future__ import annotations
 
 import ipaddress
 from collections import Counter, defaultdict
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from functools import cache
 
 from reflex_responder.models import Event, Result, Severity
 from reflex_responder.sense.baseline import Baseline, CredentialBaseline, explores, service
-from reflex_responder.sense.inputs import HoneyList, LeakReport
+from reflex_responder.sense.inputs import HoneyList, Leak, LeakReport
 from reflex_responder.sense.logs import Exposure, Foothold, Impairment, Issuance
 from reflex_responder.sense.networks import KnownNetworks
 from reflex_responder.sense.signals import Signal, evidence, networks, when
@@ -29,6 +29,8 @@ POSING = "RFX-S-009"
 IMPAIRED = "RFX-S-010"
 FOOTHOLD = "RFX-S-011"
 FAN_OUT = "RFX-S-012"
+SPREADING = "RFX-S-013"
+MASS_EXPOSURE = "RFX-S-014"
 # The detectors v0.2 to v1.0 shipped. Published v0.3 and v1.0 results replay with these.
 UP_TO_V1 = frozenset({HONEY, LEAK, BURST, SESSION, AI_SPEND, WORKLOAD})
 UP_TO_V2 = UP_TO_V1 | {EXPOSED, SWEEP}
@@ -960,6 +962,149 @@ def fan_out(
                     evidence=evidence(rest),
                     first_event=hit[0].time,
                     networks=sorted({str(e.ip) for e in rest})[:MAX_EVIDENCE_IMPAIR],
+                )
+            )
+    return out
+
+
+# -- RFX-S-013 Spreading (v5.0) ------------------------------------------------------------------
+
+SPREAD_SPAN = timedelta(hours=1)
+SPREAD_MIN = 3  # distinct repositories in one span
+SPREAD_CRITICAL = 10
+# GitHub audit log actions a worm takes with a stolen token: new repositories to dump into,
+# visibility flips, Actions secrets, branch protection out of the way, pushes (streamed audit logs
+# only). TODO(verify): every action name against GitHub's audit log event reference.
+SPREAD_ACTIONS = {
+    "repo.create": "created a repository",
+    "repo.access": "changed a repository's visibility",
+    "repo.create_actions_secret": "added an Actions secret",
+    "repo.update_actions_secret": "changed an Actions secret",
+    "protected_branch.destroy": "removed branch protection",
+    "protected_branch.policy_override": "pushed past branch protection",
+    "git.push": "pushed",
+}
+
+
+def _dumped(evs: list[Event]) -> bool:
+    """A repository created and its visibility changed by the same credential."""
+    made = {e.target for e in evs if e.action.endswith(":repo.create")}
+    return any(e.action.endswith(":repo.access") and e.target in made for e in evs)
+
+
+def spreading(window: list[Event]) -> list[Signal]:
+    """One GitHub credential changing three or more repositories within an hour: what a worm
+    does with a token it stole (Shai-Hulud, docs/landscape-v5.md). Creating a repository and
+    changing its visibility is how it publishes what it took: critical, even for one."""
+    out = []
+    hits = [e for e in window if e.action.split(":", 1)[-1] in SPREAD_ACTIONS and e.target]
+    for cred, evs in by_credential(hits).items():
+        start = 0
+        span: list[Event] | None = None
+        for end, e in enumerate(evs):
+            while e.time - evs[start].time > SPREAD_SPAN:
+                start += 1
+            window_evs = evs[start : end + 1]
+            if len({x.target for x in window_evs}) >= SPREAD_MIN or _dumped(window_evs):
+                span = window_evs
+                break
+        if span is None:
+            continue
+        rest = [e for e in evs if span[0].time <= e.time <= span[0].time + SPREAD_SPAN]
+        repos = sorted({str(e.target) for e in rest})
+        ops = {e.action.split(":", 1)[-1] for e in rest}
+        dump = _dumped(rest)
+        severity = Severity.CRITICAL if dump or len(repos) >= SPREAD_CRITICAL else Severity.HIGH
+        what = "; ".join(sorted({SPREAD_ACTIONS[o] for o in ops}))
+        shown = ", ".join(repos[:5]) + (f" and {len(repos) - 5} more" if len(repos) > 5 else "")
+        out.append(
+            Signal(
+                detector=SPREADING,
+                title="Spreading across repositories",
+                credential=cred,
+                principal=_principal(rest),
+                source=span[0].source,
+                time=span[-1].time,
+                severity=severity,
+                reason=(
+                    f"{rest[0].principal or 'The token'} touched {len(repos)} repositories within "
+                    f"an hour ({shown}): {what}. "
+                    + (
+                        "Creating a repository and changing its visibility is how a worm "
+                        "publishes what it stole. "
+                        if dump
+                        else ""
+                    )
+                    + "If a poisoned action or package is behind it, run reflex outbreak scope."
+                ),
+                evidence=evidence(rest),
+                first_event=span[0].time,
+                networks=networks(rest),
+            )
+        )
+    return out
+
+
+# -- RFX-S-014 Mass exposure (v5.0) --------------------------------------------------------------
+
+MASS_SPAN = timedelta(hours=1)
+MASS_MIN = 5  # distinct credentials reported from one place
+
+
+def _place(where: str) -> str:
+    """The repository for a secret scanning alert, the commit for a git finding."""
+    if " (alert " in where:
+        return where.split(" (alert ", 1)[0]
+    if " @ " in where:
+        return "commit " + where.rsplit(" @ ", 1)[1]
+    return where.rsplit(":", 1)[0]
+
+
+def mass_exposure(leaks: LeakReport) -> list[Signal]:
+    """Five or more credentials reported exposed from one repository or commit within an hour:
+    one leak is a mistake; many at once is a dump, or a runner whose secrets were all read.
+    Each credential's alert says how many came with it."""
+    by_place: dict[str, list[Leak]] = defaultdict(list)
+    for leak in leaks.leaks:
+        if leak.found_at is not None:
+            by_place[_place(leak.where)].append(leak)
+    out = []
+    for place, found in sorted(by_place.items()):
+        found.sort(key=lambda x: (x.found_at or datetime.min.replace(tzinfo=UTC), x.credential))
+        start = 0
+        group: list[Leak] | None = None
+        for end, leak in enumerate(found):
+            at = leak.found_at or datetime.min.replace(tzinfo=UTC)
+            while at - (found[start].found_at or at) > MASS_SPAN:
+                start += 1
+            if len({x.credential for x in found[start : end + 1]}) >= MASS_MIN:
+                group = found[start:]
+                break
+        if group is None:
+            continue
+        first = group[0].found_at or datetime.min.replace(tzinfo=UTC)
+        group = [x for x in group if (x.found_at or first) - first <= MASS_SPAN]
+        creds = sorted({x.credential for x in group})
+        last = max(x.found_at or first for x in group)
+        for leak in {x.credential: x for x in group}.values():
+            out.append(
+                Signal(
+                    detector=MASS_EXPOSURE,
+                    title="One of many exposed at once",
+                    credential=leak.credential,
+                    principal=None,
+                    source=leak.scanner,
+                    time=last,
+                    severity=Severity.HIGH,
+                    reason=(
+                        f"{leak.scanner} reported {len(creds)} credentials exposed in {place} "
+                        f"within an hour; this is one. Many at once is a dump or a runner whose "
+                        "secrets were all read: treat every one as stolen and run reflex outbreak "
+                        "scope to find the rest."
+                    ),
+                    evidence=[],
+                    first_event=first,
+                    exposed_at=leak.found_at,
                 )
             )
     return out
