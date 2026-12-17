@@ -210,3 +210,35 @@ every action is a command to copy. The
 [showroom](https://danielguillaumont.github.io/reflex/) (`scripts/build_site.py`) is the same
 views on the published, simulated races, with the scoreboard. See [console.md](console.md) and
 [brand.md](brand.md).
+
+## v5.0: Outbreak
+
+**Outbreak:** when a poisoned GitHub Action or package reads every secret in your pipelines at
+once. Reflex lists what each poisoned job could read, rotates readers first so nothing stolen
+can read the new values, contains what it can before anyone uses it, and says when it is over.
+
+```bash
+uv run reflex outbreak scope --ioc ioc.yaml --workflows workflows/ --runs runs.json \
+  --inventory inventory.yaml --out outbreak/
+uv run reflex outbreak plan --dir outbreak/ --inventory inventory.yaml --reach reach.yaml
+uv run reflex outbreak declare outbreak/ --state .reflex --expires 12h --reason "advisory"
+uv run reflex outbreak mark CREDENTIAL --reason "rotated" --dir outbreak/
+uv run reflex outbreak status --dir outbreak/ --heal heal/
+uv run reflex race bench --release 5.0 --out race-bench-v5
+```
+
+- **Scope:** referenced secrets, `GITHUB_TOKEN`, `toJSON(secrets)`, `secrets: inherit` and OIDC
+  roles, per poisoned run; a job pinned to a good commit is not affected; missing inputs are
+  gaps.
+- **Spread:** npm and PyPI tokens at intake; `RFX-S-013` (one GitHub credential across three or
+  more repositories in an hour) and `RFX-S-014` (five or more credentials exposed from one
+  place).
+- **Waves and proof:** a reader graph rotated in strongly connected components, readers first;
+  `status` exits 9 until everything is proven dead or marked.
+- **Outbreak mode:** declared on the command line for at most 48 hours, ledgered, under its own
+  cap; no new operation.
+- **Arc:** a seventh view, Outbreak, and the outbreak race on the showroom.
+
+In the simulated outbreak race, `react-v5` had no rotated value stolen again in 10 of 10 races
+and every stolen credential dead in a median 7.5 hours; rotating from a list had 128 values
+stolen again and never finished within 48 hours. See [results-v5.0.md](results-v5.0.md).

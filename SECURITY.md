@@ -36,6 +36,11 @@ Especially welcome:
   another Host, cross-site requests and every method but `GET` and `HEAD`, and imports nothing
   that can reach a cloud. A way for a web page or log text to make Arc act or run script is
   especially welcome.
+- **v5.0 adds no operation.** Outbreak mode queues v0.4's Tier 1 containment for credentials
+  on a declared list, under its own cap, through every existing guard; the allowlists are the
+  ones pinned at v1.0.0. A declaration is made only on the command line, ends within 48 hours
+  and is ledgered. `outbreak/` imports nothing that can reach a cloud. A way to get a credential
+  onto the list, or containment off it, without a person declaring it is especially welcome.
 - **Your credentials only.** Reflex is for investigating credentials that belong to your own
   organization, using a least-privilege responder identity.
 
