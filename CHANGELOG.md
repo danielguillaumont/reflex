@@ -17,6 +17,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   what it held (Confirmed only when the incident names the run or account), and `--host` makes
   every credential in an infected machine's agent configs Confirmed. Writes v5.0's exposure list
   for `reflex outbreak plan`.
+- Sense reads GitHub's workflow-runs export (v7.0 G3). `RFX-S-017`, agent started by an
+  outsider (`--agents`, `--members` on `sense`, `shadow` and `react`), and `RFX-S-018`, secret
+  harvest (Secrets Manager and Systems Manager reads). The example policy and default pack
+  contain an AWS key on both.
 
 ## [6.0.0] - 2026-12-17
 

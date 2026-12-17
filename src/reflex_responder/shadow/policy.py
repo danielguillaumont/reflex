@@ -44,6 +44,8 @@ DETECTOR_PROVIDERS: dict[str, tuple[str, ...]] = {
     "RFX-S-010": ("aws", "github"),
     "RFX-S-011": ("aws", "entra", "github"),
     "RFX-S-012": ("aws", "entra", "github"),
+    "RFX-S-017": ("aws", "entra"),  # v7.0; what neither can contain raises a signal no rule acts on
+    "RFX-S-018": ("aws",),
 }
 MAX_RATIFY = timedelta(hours=24)
 

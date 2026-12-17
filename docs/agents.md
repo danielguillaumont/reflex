@@ -86,3 +86,23 @@ no window and none is Confirmed. Both are gaps. A workflow's `GITHUB_TOKEN` is l
 expires when its job ends. The output is v5.0's exposure list, so `outbreak plan`, `declare`,
 `mark` and `status` work unchanged, and the plan puts a held credential that reads other
 secrets in the first wave. `agents scope` exits 5 when anything is Confirmed exposed.
+
+## 3. Signals
+
+Two Sense detectors watch for agent attacks as they happen ([detectors.md](detectors.md)):
+
+- `RFX-S-017`, **agent started by an outsider**: give Sense the workflow runs as one of its log
+  files, with `--agents agents/` and `--members members.json`. A run of a workflow with an
+  injectable agent in it, started by someone not in the members list, raises one alert for each
+  credential a policy can contain (an AWS key, an Entra app) and one for the rest.
+- `RFX-S-018`, **secret harvest**: one credential reads five or more secrets within an hour,
+  three of them new to it. That is what a stolen key or a steered agent does first.
+
+```bash
+uv run reflex sense trail.json runs.json --agents agents/ --members members.json
+```
+
+The example policy (`react/example.yaml`) switches off an AWS key on a high `RFX-S-017` and on
+any `RFX-S-018`, and revokes a role's sessions on `RFX-S-018`. Most outsiders' runs are benign, so
+`RFX-S-017` waits for the ratify window, and the agent race counts its false containments
+(`docs/results-v7.0.md`). The better fix is not to need it: `reflex agents harden`.

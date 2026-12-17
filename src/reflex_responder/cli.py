@@ -422,6 +422,24 @@ def _with_children(decisions: list[Any], rules: Any, result: Any) -> list[Any]:
 DEFAULT_MATURITY = "3d"
 
 
+def _agent_inputs(
+    agents: Path | None, members: Path | None
+) -> tuple[dict[str, Any] | None, set[str] | None]:
+    """v7.0: the agent inventory and the org's members, for RFX-S-017."""
+    if agents is None and members is None:
+        return None, None
+    from reflex_responder.agents import inventory as ai
+    from reflex_responder.agents.scope import read_members
+
+    try:
+        return (
+            ai.read(agents) if agents else None,
+            read_members(members) if members else None,
+        )
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        _fail(f"--agents or --members: {exc}")
+
+
 def _sense_core(
     paths: list[Path],
     *,
@@ -436,6 +454,8 @@ def _sense_core(
     responder: list[str] | None = None,
     trail_buckets: list[str] | None = None,
     maturity: str = DEFAULT_MATURITY,
+    agents: Path | None = None,
+    members: Path | None = None,
 ) -> tuple[SenseRun, list[Alert], list[Alert]]:
     """Run Sense as ``reflex sense`` does and save its files. Returns the run, the alerts, and
     alerts built from the signals the policy suppressed."""
@@ -450,6 +470,7 @@ def _sense_core(
         decoys = HoneyList.load(honey) if honey else None
         found = load_leaks(leaks) if leaks else None
         own = Responders.of(responder or [])
+        held, people = _agent_inputs(agents, members)
         result = sense_run(
             paths,
             window=span,
@@ -466,6 +487,11 @@ def _sense_core(
     typer.echo(f"Learning from before {result.since.isoformat()}; examining from then on.")
     for q in result.quiet:
         typer.echo(f"Gap: {q.text}")
+    if result.runs and (held is None or people is None):
+        typer.echo(
+            "Gap: workflow runs were given without --agents and --members, so RFX-S-017 "
+            "(an agent started by an outsider) can't be checked."
+        )
     rows = result.summary()
     if not rows:
         typer.echo("No credential activity in the window.")
@@ -493,7 +519,16 @@ def _sense_core(
         )
     ranges = rules.known_networks() if rules else None
     signals, quiet = split_suppressed(
-        detect(result, honey=decoys, leaks=found, ranges=ranges, own=own), rules
+        detect(
+            result,
+            honey=decoys,
+            leaks=found,
+            ranges=ranges,
+            own=own,
+            agents=held,
+            members=people,
+        ),
+        rules,
     )
     if quiet:
         typer.echo(f"{len(quiet)} signal(s) suppressed by {policy_name or 'policy'}.")
@@ -580,6 +615,18 @@ def sense(
             "raise RFX-S-010. Buckets named in CreateTrail or UpdateTrail records count too.",
         ),
     ] = None,
+    agents: Annotated[
+        Path | None,
+        typer.Option(
+            help="v7.0: the folder reflex agents inventory wrote. With --members and workflow "
+            "runs among the logs, an agent started by an outsider raises RFX-S-017.",
+            exists=True,
+        ),
+    ] = None,
+    members: Annotated[
+        Path | None,
+        typer.Option(help="v7.0: gh api orgs/ORG/members --paginate, as JSON.", exists=True),
+    ] = None,
 ) -> None:
     """Read exported logs, learn what each credential normally does, and flag what isn't.
 
@@ -600,6 +647,8 @@ def sense(
         responder=responder,
         trail_buckets=trail_bucket,
         maturity=maturity,
+        agents=agents,
+        members=members,
     )
     if fmt == "ocsf":
         from reflex_responder.sense import interop
@@ -666,6 +715,16 @@ def shadow(
             dir_okay=False,
         ),
     ] = None,
+    agents: Annotated[
+        Path | None,
+        typer.Option(
+            help="v7.0: the folder reflex agents inventory wrote (for RFX-S-017).", exists=True
+        ),
+    ] = None,
+    members: Annotated[
+        Path | None,
+        typer.Option(help="v7.0: gh api orgs/ORG/members --paginate, as JSON.", exists=True),
+    ] = None,
 ) -> None:
     """Run Sense, apply a policy, and write what Reflex WOULD have done. Nothing is done.
 
@@ -687,6 +746,8 @@ def shadow(
         leaks=leaks,
         rules=rules,
         policy_name=target.name,
+        agents=agents,
+        members=members,
     )
     decisions = _with_children(
         decide(raised, rules, result.baseline, suppressed=quiet), rules, result
@@ -1063,6 +1124,16 @@ def react(
             dir_okay=False,
         ),
     ] = None,
+    agents: Annotated[
+        Path | None,
+        typer.Option(
+            help="v7.0: the folder reflex agents inventory wrote (for RFX-S-017).", exists=True
+        ),
+    ] = None,
+    members: Annotated[
+        Path | None,
+        typer.Option(help="v7.0: gh api orgs/ORG/members --paginate, as JSON.", exists=True),
+    ] = None,
 ) -> None:
     """Run Sense and the policy on LOGS and queue each would_act decision; with --apply-due,
     carry out what is due. Nothing changes anywhere without --execute.
@@ -1092,6 +1163,8 @@ def react(
             leaks=leaks,
             rules=rules,
             policy_name=policy.name,
+            agents=agents,
+            members=members,
         )
         decisions = _with_children(
             decide(raised, rules, result.baseline, suppressed=quiet), rules, result

@@ -7,11 +7,19 @@ import ipaddress
 from collections import Counter, defaultdict
 from datetime import UTC, datetime, timedelta
 from functools import cache
+from typing import Any
 
 from reflex_responder.models import Event, Result, Severity
 from reflex_responder.sense.baseline import Baseline, CredentialBaseline, explores, service
 from reflex_responder.sense.inputs import HoneyList, Leak, LeakReport
-from reflex_responder.sense.logs import Exposure, Foothold, Impairment, Issuance
+from reflex_responder.sense.logs import (
+    Exposure,
+    Foothold,
+    Impairment,
+    Issuance,
+    SecretRead,
+    WorkflowRun,
+)
 from reflex_responder.sense.networks import KnownNetworks
 from reflex_responder.sense.salesforce import APP_PREFIX, Pull
 from reflex_responder.sense.signals import Signal, evidence, networks, when
@@ -34,6 +42,8 @@ SPREADING = "RFX-S-013"
 MASS_EXPOSURE = "RFX-S-014"
 BULK_PULL = "RFX-S-015"
 INTEGRATION_SWEEP = "RFX-S-016"
+AGENT_RUN = "RFX-S-017"
+SECRET_HARVEST = "RFX-S-018"  # noqa: S105 - a detector ID
 # The detectors v0.2 to v1.0 shipped. Published v0.3 and v1.0 results replay with these.
 UP_TO_V1 = frozenset({HONEY, LEAK, BURST, SESSION, AI_SPEND, WORKLOAD})
 UP_TO_V2 = UP_TO_V1 | {EXPOSED, SWEEP}
@@ -1274,4 +1284,155 @@ def integration_sweep(window: list[Event], baseline: Baseline) -> list[Signal]:
                     networks=[ip],
                 )
             )
+    return out
+
+
+# -- RFX-S-017 Agent started by an outsider (v7.0) ---------------------------------------------
+
+# Where a held credential's signal comes from: the provider a policy can contain it in. What
+# can't be contained (a model key, a fine-grained token) shares one signal per agent, with a
+# source no action acts on.
+AGENT_SOURCES = {"aws_access_key": "aws:agent-run", "entra_client_secret": "entra:agent-run"}
+AGENT_REST = "agent:run"
+
+
+def _containable(h: dict[str, Any]) -> tuple[str, str] | None:
+    if h.get("kind") == "aws_access_key" and str(h.get("credential", "")).startswith("AKIA"):
+        return str(h["credential"]), AGENT_SOURCES["aws_access_key"]
+    if h.get("kind") == "entra_client_secret" and h.get("principal"):
+        return str(h["principal"]), AGENT_SOURCES["entra_client_secret"]
+    return None
+
+
+def agent_outsider(
+    runs: list[WorkflowRun], agents: dict[str, Any], members: set[str], *, since: datetime
+) -> list[Signal]:
+    """A workflow with an injectable agent in it, started by someone who isn't an org member.
+    Their text steers the agent, and the agent holds credentials: the comment-and-control
+    attacks in docs/landscape-v7.md. A member's run raises nothing; a run with no actor is
+    left alone."""
+    by_where: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for a in agents.get("agents") or []:
+        if a.get("source") == "workflow" and a.get("injectable"):
+            by_where[str(a["where"])].append(a)
+    hits: dict[str, list[WorkflowRun]] = defaultdict(list)
+    found: dict[str, dict[str, Any]] = {}
+    for run in runs:
+        if run.time < since or run.actor is None or run.actor.lower() in members:
+            continue
+        for a in by_where.get(f"{run.repo}/{run.path}", []):
+            hits[str(a["id"])].append(run)
+            found[str(a["id"])] = a
+    out = []
+    for aid, rs in sorted(hits.items()):
+        a = found[aid]
+        first = rs[0]
+        actors = sorted({str(r.actor) for r in rs})
+        target = "pull_request_target" in {r.event for r in rs}
+        severity = Severity.HIGH if target or a.get("token") == "write" else Severity.MEDIUM
+        held = [h for h in a.get("holds") or [] if h.get("kind") != "github_actions_token"]
+        said = (
+            f"{len(rs)} run(s) of {a['where']} ({', '.join(sorted({r.event for r in rs}))}) "
+            f"were started by {', '.join(actors[:3])}"
+            + (" and others" if len(actors) > 3 else "")
+            + f", not an org member, from {when(first.time)}. Their text steers the agent"
+        )
+        rest = []
+        for h in held:
+            spot = _containable(h)
+            if spot is None:
+                rest.append(str(h.get("label") or h.get("kind")))
+                continue
+            cred, source = spot
+            out.append(
+                Signal(
+                    detector=AGENT_RUN,
+                    title="Agent started by an outsider",
+                    credential=cred,
+                    principal=h.get("principal"),
+                    source=source,
+                    time=first.time,
+                    severity=severity,
+                    reason=f"{said}, and it holds {h.get('label')}. Check what the run did; "
+                    "if it was steered, the credential is exposed.",
+                    evidence=[r.raw_ref for r in rs][:50],
+                    first_event=first.time,
+                )
+            )
+        if rest or a.get("token") == "write":
+            what = ", ".join(rest) or "a write token"
+            out.append(
+                Signal(
+                    detector=AGENT_RUN,
+                    title="Agent started by an outsider",
+                    credential=aid,
+                    source=AGENT_REST,
+                    time=first.time,
+                    severity=severity,
+                    reason=f"{said}, and it holds {what}. Read the run's log, then run reflex "
+                    "agents scope.",
+                    evidence=[r.raw_ref for r in rs][:50],
+                    first_event=first.time,
+                )
+            )
+    return out
+
+
+# -- RFX-S-018 Secret harvest (v7.0) -----------------------------------------------------------
+
+HARVEST_SPAN = timedelta(hours=1)
+HARVEST_MIN = 5  # distinct secrets read within the span
+HARVEST_NEW = 3  # of them never read by this credential before
+HARVEST_CRITICAL = 10
+
+
+def secret_harvest(reads: list[SecretRead], *, since: datetime) -> list[Signal]:
+    """One credential reads the values of many secrets within an hour, several it never read
+    before: what a stolen key does first (the infostealer and agent-config thefts in
+    docs/landscape-v7.md). A service that reads the same secrets every day stays quiet."""
+    history: dict[str, set[str]] = defaultdict(set)
+    window: dict[str, list[SecretRead]] = defaultdict(list)
+    for r in reads:
+        if r.time < since:
+            history[r.credential].update(r.secrets)
+        else:
+            window[r.credential].append(r)
+    out = []
+    for cred, rs in sorted(window.items()):
+        known = history[cred]
+        start = 0
+        fired = None
+        for end, r in enumerate(rs):
+            while r.time - rs[start].time > HARVEST_SPAN:
+                start += 1
+            seen = {s for x in rs[start : end + 1] for s in x.secrets}
+            if len(seen) >= HARVEST_MIN and len(seen - known) >= HARVEST_NEW:
+                fired = (start, end)
+                break
+        if fired is None:
+            continue
+        first = rs[fired[0]]
+        hour = [x for x in rs if first.time <= x.time <= first.time + HARVEST_SPAN]
+        names = {s for x in hour for s in x.secrets}
+        new = names - known
+        ips = sorted({x.ip for x in hour if x.ip})
+        out.append(
+            Signal(
+                detector=SECRET_HARVEST,
+                title="Secret harvest",
+                credential=cred,
+                principal=next((x.principal for x in hour if x.principal), None),
+                source="cloudtrail",
+                time=rs[fired[1]].time,
+                severity=Severity.CRITICAL if len(names) >= HARVEST_CRITICAL else Severity.HIGH,
+                reason=(
+                    f"{len(names)} secrets read within an hour from {when(first.time)}, "
+                    f"{len(new)} of them never read by this credential before. Each value is "
+                    "exposed too: contain the credential, then run reflex outbreak scope."
+                ),
+                evidence=[x.raw_ref for x in hour if x.raw_ref][:50],
+                first_event=first.time,
+                networks=ips,
+            )
+        )
     return out
