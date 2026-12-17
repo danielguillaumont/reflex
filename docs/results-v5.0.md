@@ -18,7 +18,7 @@ Seeds 111 to 120 (held out), 30 races. Each contender has the same people, one t
 
 - `manual`: rotates every secret the affected repositories hold, and cleans every repository the worm pushed to, in name order, once each.
 - `react-v3`: the same people, and v3.0's React: an AWS key or Entra app the worm uses raises an alert, and React contains it after the 15-minute ratify window, under the example policy's caps (3 an hour, 10 a day).
-- `react-v5`: v5.0. The people follow `reflex outbreak plan`: a credential is rotated only when nothing still live can read it, so readers (tokens that can write repositories, keys that can read Secrets Manager) and pushed repositories go first. Outbreak mode contains every Confirmed AWS key and Entra app, wave by wave, under `caps.outbreak: 20`. RFX-S-013 shows each push within 5 minutes.
+- `react-v5`: v5.0. The people follow `reflex outbreak plan`: a credential is rotated only when nothing still live can read it, so readers (tokens that can write repositories, keys that can read Secrets Manager) and pushed repositories go first. Outbreak mode contains every Confirmed AWS key and Entra app, wave by wave, under `caps.outbreak: 20`. The spreading alert shows each push.
 
 ## The gate (BUILD_PLAN 25.6)
 
@@ -27,5 +27,6 @@ Seeds 111 to 120 (held out), 30 races. Each contender has the same people, one t
 ## What this doesn't show
 
 - The org, the worm and the people are a model, not a measurement. Live: not measured.
+- This race works above the logs: it doesn't run Reflex's detectors. It assumes an alert 2 minutes after the worm uses a stolen key, and the spreading alert 5 minutes after each push. The detectors themselves are tested on their fixtures, and the v1.0 to v3.0 races run them on logs.
 - `manual` and `react-v3` never learn that a value they rotated was taken again: they have no list of who can read what. That is the difference being measured.
 - Containment (deactivating a key) hands out no new value, so it can't be re-stolen. Rotation does, which is why the order matters.

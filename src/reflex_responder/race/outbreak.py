@@ -37,8 +37,10 @@ START = 30  # minutes from the IOC to the first task: read the advisory, find th
 RATIFY = 15  # the example policy's ratify window
 CAPS_V3 = (3, 10)  # per hour, per day: the example policy
 CAPS_OUTBREAK = 20  # per hour
-DETECT = 2  # minutes from a use to an alert
-SPREAD_SEEN = 5  # minutes from a push to RFX-S-013 (react-v5 only)
+# Assumed, not computed: this race models the incident above the logs, so it doesn't run the
+# detectors. Each is a delay the results page names.
+DETECT = 2  # minutes from a stolen key's use to its alert (react-v3, react-v5)
+SPREAD_SEEN = 5  # minutes from a push to the spreading alert (react-v5)
 POLL = 30  # minutes between the worm's reads of a store
 INFECTED_RUN = 60  # minutes between runs of a repository the worm pushed to
 REPLAN = 120  # react-v5 scopes and plans again this often
@@ -145,7 +147,7 @@ class Race:
         self.rotations = 0
         self.done: set[str] = set()  # human tasks finished (credential or push:<repo>)
         self.busy_until = w.ioc + START
-        self.known: set[str] = set()  # react-v5: what scope, the plan and RFX-S-013 show
+        self.known: set[str] = set()  # react-v5: what scope, the plan and spreading alerts show
         self.last_plan = -REPLAN
         self.declared: set[str] = set()
         self.timeline: list[dict[str, Any]] = []
@@ -260,8 +262,8 @@ class Race:
         return sorted(items - self.done)
 
     def _plan(self, t: int) -> None:
-        """react-v5: scope (the poisoned runs), RFX-S-013 (each push), and the plan's reach:
-        everything a known credential can read is at risk too."""
+        """react-v5: scope (the poisoned runs), the spreading alert (each push), and the plan's
+        reach: everything a known credential can read is at risk too."""
         known = {c.id for c in self.w.creds.values() if c.held_in & self.w.affected}
         known |= {f"push:{r}" for r in self.pushed_ever if t >= self.pushed_ever_at(r)}
         known |= {
@@ -526,8 +528,7 @@ def markdown(b: dict[str, Any]) -> str:
         "only when nothing still live can read it, so readers (tokens that can write "
         "repositories, keys that can read Secrets Manager) and pushed repositories go first. "
         "Outbreak mode contains every Confirmed AWS key and Entra app, wave by wave, under "
-        f"`caps.outbreak: {CAPS_OUTBREAK}`. RFX-S-013 shows each push within "
-        f"{SPREAD_SEEN} minutes.",
+        f"`caps.outbreak: {CAPS_OUTBREAK}`. The spreading alert shows each push.",
         "",
         "## The gate (BUILD_PLAN 25.6)",
         "",
@@ -538,6 +539,10 @@ def markdown(b: dict[str, Any]) -> str:
         "## What this doesn't show",
         "",
         "- The org, the worm and the people are a model, not a measurement. Live: not measured.",
+        "- This race works above the logs: it doesn't run Reflex's detectors. It assumes an "
+        f"alert {DETECT} minutes after the worm uses a stolen key, and the spreading alert "
+        f"{SPREAD_SEEN} minutes after each push. The detectors themselves are tested on their "
+        "fixtures, and the v1.0 to v3.0 races run them on logs.",
         "- `manual` and `react-v3` never learn that a value they rotated was taken again: they "
         "have no list of who can read what. That is the difference being measured.",
         "- Containment (deactivating a key) hands out no new value, so it can't be re-stolen. "
