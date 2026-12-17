@@ -1925,7 +1925,7 @@ def race_bench(
         typer.Option(
             help="1.0 (v1.0's contenders), 2.0 (v2.0's, both leak routes), 3.0 (the contested "
             "race: six adversaries against react-v2 and react-v3), 5.0 (the outbreak race), "
-            "6.0 (the vendor race) or 7.0 (the agent race)."
+            "6.0 (the vendor race), 7.0 (the agent race) or 8.0 (the session race)."
         ),
     ] = "1.0",
 ) -> None:
@@ -1934,9 +1934,24 @@ def race_bench(
     from reflex_responder.race import bench as rb
     from reflex_responder.race import bench2
 
-    if release not in ("1.0", "2.0", "3.0", "5.0", "6.0", "7.0"):
-        raise typer.BadParameter("--release: 1.0, 2.0, 3.0, 5.0, 6.0 or 7.0.")
+    if release not in ("1.0", "2.0", "3.0", "5.0", "6.0", "7.0", "8.0"):
+        raise typer.BadParameter("--release: 1.0, 2.0, 3.0, 5.0, 6.0, 7.0 or 8.0.")
     paths = sorted(fixtures.glob("*.json")) if fixtures else None
+    if release == "8.0":
+        from reflex_responder.race import sessions as rsess
+
+        b8 = rsess.bench(_seed_range(seeds))
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "results.json").write_text(rb.dump(b8), encoding="utf-8", newline="\n")
+        (out / "results.md").write_text(rsess.markdown(b8), encoding="utf-8", newline="\n")
+        g8 = b8["gate"]
+        typer.echo(
+            f"{len(b8['races'])} session races. react-v8: {g8['react-v8']['reentries']} times "
+            f"back in, {g8['react-v8']['footholds_left']} footholds left; revoke: "
+            f"{g8['revoke']['reentries']} times back in, {g8['revoke']['footholds_left']} left."
+        )
+        typer.echo(f"Results: {out / 'results.md'} and {out / 'results.json'}")
+        return
     if release == "7.0":
         from reflex_responder.race import agents as ragent
 
@@ -2003,6 +2018,36 @@ def race_bench(
     wins = sum(r["winner"] == "reflex" for r in b["matrix"])
     typer.echo(f"{len(b['matrix'])} races, {len(b['sweep'])} in the sweep. Reflex won {wins}.")
     typer.echo(f"Results: {out / 'results.md'} and {out / 'results.json'}")
+
+
+@race_app.command("sessions")
+def race_sessions(
+    seed: Annotated[
+        int, typer.Option(help="The org, its people and the campaign come from this seed.")
+    ] = 111,
+    contender: Annotated[
+        str, typer.Option(help="manual, revoke, react-v8 or blocked.")
+    ] = "react-v8",
+    out: Annotated[Path, typer.Option(help="Where session-race.json goes.")] = Path("session-race"),
+) -> None:
+    """Run one session race and write it for Arc (reflex console OUT). Simulated: nothing
+    leaves this machine."""
+    from reflex_responder.race import sessions as rsess
+
+    try:
+        data = rsess.record(seed, contender)
+    except ValueError as e:
+        raise typer.BadParameter(str(e)) from None
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / rsess.RACE_FILE
+    path.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8", newline="\n")
+    over = data["minutes_to_all_evicted"]
+    typer.echo(
+        f"{contender}, seed {seed}: {data['lures']} lures, {data['phished']} people phished, "
+        f"{data['attacker_hours']} attacker hours, {data['reentries']} time(s) back in, "
+        + (f"everyone evicted {over / 60:.1f} hours in." if over is not None else "not over.")
+    )
+    typer.echo(f"Written: {path}. Open it with reflex console {out}")
 
 
 @race_app.command("agents")
