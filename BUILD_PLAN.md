@@ -2180,3 +2180,153 @@ See `docs/landscape-v7.md` for links. In short:
 | **Honest** | Keys used before anything could act and false containments are published; missing inputs are gaps; "Simulated" everywhere it applies |
 | **Deterministic** | v1.0 to v6.0 results reproduce; v7.0 bench pinned |
 | **Live** | Not measured. The release notes say so |
+
+## 28. v8.0 Sessions
+
+**One line:** When a person is phished, not a key leaked: find what the sign-in left behind, and
+switch it off in an order that holds. In late 2026 the fastest way into a cloud was to have its
+own people approve the attacker's sign-in. Device code phishing gave attackers Entra refresh
+tokens and a registered device whose Primary Refresh Token survives the password reset (305
+organisations in one campaign), GitHub OAuth tokens with `workflow` scope (GhostAction), and IAM
+Identity Center portal sessions. The textbook response, reset the password, ends none of them.
+v8.0 reads people's sign-ins, scopes what each phished person's attacker holds across all three
+providers, raises the signals that come before and after, plans the eviction device first, and
+proves each piece is no longer used.
+
+The research is in `docs/landscape-v8.md`.
+
+| What responders do today | v8.0 answer |
+|---|---|
+| Reset the password and hope | **Scope:** `reflex sessions scope` lists, per person, every device, method, session, OAuth token and portal session the attacker holds, graded |
+| Revoke sessions first, so a rogue device gets back in | **Evict:** `reflex sessions plan` orders the steps device, method, sessions, password per provider; `mark` refuses a step while an earlier one is open |
+| Call it over when the helpdesk ticket closes | **Status:** `reflex sessions status` exits 9 until nothing evicted is used again in the logs read after it |
+| Miss device code sign-ins among a million sign-ins | **Signals:** `RFX-S-019` phished sign-in; `RFX-S-020` a foothold made right after a risky sign-in |
+| Read the advice | **Check:** `reflex sessions check` fails while device code sign-in isn't blocked by Conditional Access |
+
+v8.0 stays a simulation and fakes, and adds no operation: Reflex never revokes, deletes or resets
+anything for a person. Every step is printed for a person to take.
+
+### 28.1 What others do, and what v8.0 takes
+
+See `docs/landscape-v8.md` for links. In short:
+- Device code phishing hit Entra, GitHub and IAM Identity Center in 2026. In Entra a script
+  registers a device for a PRT that survives the password reset; the vendors' advice is to
+  delete the device first, then revoke sessions, then reset.
+- Detection advice centres on device code sign-ins by people who never use them, a token used
+  from a second network, and a device or MFA method registered right after.
+- Taken: people's sign-ins and audit records as logs; scope across the three providers; two
+  signals; an ordered eviction plan with proof; a Conditional Access check; the session race.
+- Left: any new cloud operation; reading mail, files or chats; judging a page as phishing; Okta
+  and Google.
+
+### 28.2 Goals
+
+1. **Scope.** `reflex sessions scope LOGS... --users users.json [--incident incident.yaml]
+   --out sessions/` writes `sessions.json` and `sessions.md`.
+   - Logs: Entra sign-ins (people's interactive and non-interactive sign-ins, which Sense has
+     skipped since v0.2), Entra audit records (devices registered, owners added, security info
+     registered), the GitHub audit log (OAuth token use: `hashed_token`, `oauth_application_id`,
+     `token_scopes`), and CloudTrail from IAM Identity Center (`CreateToken`,
+     `GetRoleCredentials`, by `onBehalfOf.userId`).
+   - `users.json` links each person's Entra user ID, GitHub login and Identity Center user ID.
+     A person not in it is named by what the log gives, and that's a gap.
+   - A phished sign-in: a person's device code sign-in, or a sign-in from a network the
+     incident names. What the attacker then holds, per person: `device` (registered in the
+     window, or named by the incident's device pattern), `method` (security info registered in
+     the window), `session` (Entra sessions used from an attacker network), `oauth-token` (a
+     GitHub token first used in the window), `portal-session` and `role-session` (Identity
+     Center tokens and role credentials obtained from an attacker network). Confirmed when the
+     record comes from a network the incident names or matches its device pattern; Possible when
+     it only falls in the window after a phished sign-in. No incident: nothing is Confirmed.
+   - A source not given is a gap; a person with a gap is never called clean.
+2. **Signals.** Sense keeps people's sign-ins apart from credential events, so no earlier
+   detector changes. Two detectors:
+   - `RFX-S-019`, phished sign-in: a person's successful interactive device code sign-in
+     (`authenticationProtocol` `deviceCode` or `originalTransferMethod` `deviceCodeFlow`) when
+     that person has no device code sign-in before the window. High when the app is the
+     Microsoft Authentication Broker or the session is used from another network within an hour;
+     medium otherwise.
+   - `RFX-S-020`, foothold after a risky sign-in: within 24 hours of a person's risky sign-in
+     (one `RFX-S-019` would raise, or an interactive sign-in from a network they never used),
+     the same person registers a device or security info (high), or a new GitHub OAuth token of
+     theirs with `workflow` scope is used (medium). Without a risky sign-in, nothing: people
+     get new phones.
+   - The example policy asks a person on both: there is no reversible action for a person's
+     sign-in, and v8.0 adds none.
+3. **Evict.** `reflex sessions plan --dir sessions/` writes `evict.md` and `evict.json`: per
+   person, per provider, the steps in the order that holds. Entra: delete each device, remove
+   each method, revoke sign-in sessions, reset the password. GitHub: revoke the OAuth
+   authorisation, then review the pushes and workflow changes it made. AWS: delete the
+   person's Identity Center sessions, then let or force each role session to expire.
+   `reflex sessions mark --dir sessions/ STEP [--reason]` records a step done; it refuses a step
+   while an earlier step of the same person and provider is open. `reflex sessions status --dir
+   sessions/ LOGS...` reads logs from after the marks: anything evicted that is used again
+   reopens its step. Exits 9 until every step is marked and nothing evicted is seen again, and
+   while a provider has no logs after its last mark (a gap, never "quiet").
+4. **Check.** `reflex sessions check --ca policies.json` reads exported Conditional Access
+   policies. Fails (exit 5) unless an enabled policy blocks the device code flow for all users;
+   lists the excluded accounts as standing exposure; warns when security info registration isn't
+   protected. Prints the policy JSON that would fix it. It never edits a policy.
+5. **The session race.** `race/sessions.py`, in minutes over a week: a simulated org whose
+   people sign in to Entra, GitHub and AWS; some use device code for real (meeting rooms,
+   headless hosts). A campaign phishes several people; each success gives tokens, and the
+   attacker registers a device, often adds a method, takes GitHub and AWS sessions when the
+   person has them, and uses all of it at intervals. Contenders:
+   - `manual`: the person reports it, sometimes days later or never; the helpdesk resets the
+     password;
+   - `revoke`: on an alert, revoke sessions and reset the password, the common playbook;
+   - `react-v8`: on `RFX-S-019` and `RFX-S-020`, the eviction plan in its order, in every
+     provider, with status;
+   - `blocked`: `react-v8` with device code sign-in blocked in Entra (GitHub and AWS can still
+     be phished).
+
+   Measures: people phished, hours the attacker had working access (median), uses after a reset,
+   footholds left at the end, alerts on people who use device code for real, and hours until
+   everything is evicted. Held-out seeds 111 to 120; `reflex race bench --release 8.0`; every
+   race published.
+6. **Arc and the showroom.** The bundle reads `sessions/`. A tenth view, **Sessions** (key 0):
+   each person, what the attacker holds and each step's state; on a race, how long each
+   foothold worked and when each reset happened. The showroom adds the session scoreboard and
+   Arc on a session race.
+
+### 28.3 Non-goals for v8.0
+
+- **No new operation.** No session revoke, device delete, password reset or token revoke by
+  Reflex. The allowlists stay as pinned at v1.0.0.
+- **No content.** Reflex doesn't read mail, files or chats, or judge a page or a lure.
+- **No other identity providers.** Okta and Google are a later version.
+
+### 28.4 Safety rules for people's sign-ins
+
+- Sign-in records are personal data. Outputs keep the person's principal name, networks and
+  times the incident needs; nothing else from the record (no location, device OS or browser
+  string beyond the user agent's product).
+- Hostile text (device names, user agents, app names) is defanged; a device name is never used
+  in a command except as a quoted argument.
+- No token value is ever read: Reflex works from the session ID, hashed token, device ID and
+  user ID the logs give.
+
+### 28.5 Milestones
+
+| # | Milestone | Build | Done when |
+|---|---|---|---|
+| **H1** | Scope | `sessions/signins.py`, `sessions/scope.py`, `reflex sessions scope`, fake logs with ground truth | Every labelled holding at its grade; missing sources are gaps |
+| **H2** | Signals | people's sign-ins in Sense; `RFX-S-019`, `RFX-S-020`; policy rules | Fixtures raise each; benign corpora, including real device code users, raise none; earlier results unchanged |
+| **H3** | Evict | `reflex sessions plan`, `mark`, `status` | Order enforced; status exits 9 on a reuse after eviction and on a gap, 0 when over |
+| **H4** | Check | `reflex sessions check` | Exits 5 on the fixture policies and 0 on the fixed ones |
+| **H5** | The session race | `race/sessions.py`, bench `--release 8.0`, `docs/results-v8.0.md` | Published and pinned; every race reproduces |
+| **H6** | Arc and showroom | Sessions view, bundle, showroom section | The view renders a session race (browser check in the PR); page under 150 KB |
+| **H7** | Gate and release | v8.0 gate; release notes; README | The v8.0 gate passes in CI |
+
+### 28.6 v8.0 release gate
+
+| Gate | Target |
+|---|---|
+| **Read-only** | Allowlists unchanged since v1.0.0 (pinned); nothing under `sessions/` makes a network call, imports a provider or runs a process |
+| **Scope** | 100% of labelled holdings found at their grade; nothing Confirmed without an incident |
+| **Signals** | Fixtures raise `RFX-S-019` and `RFX-S-020`; benign corpora raise neither; v1.0 to v7.0 results reproduce |
+| **Evict** | No step can be marked before an earlier one; a reuse after eviction reopens; a missing log is a gap |
+| **Check** | Exits 5 before and 0 after on the fixtures |
+| **Honest** | Uses after a reset and alerts on real device code users are published; "Simulated" everywhere it applies |
+| **Deterministic** | v1.0 to v7.0 results reproduce; v8.0 bench pinned |
+| **Live** | Not measured. The release notes say so |
