@@ -34,7 +34,11 @@ reflex:
    and what it left behind.
 4. **It helps you fix it** for good, and proves the old key is dead.
 
-> **Honest status:** v4.0.0 is released. Reflex has **never been run against a real account**.
+And when a poisoned GitHub Action or package steals **every** key in your pipelines at once,
+Reflex finds all of them, rotates them in an order the attacker can't steal back, and proves
+when the outbreak is over.
+
+> **Honest status:** v5.0.0 is released. Reflex has **never been run against a real account**.
 > Everything is tested against fake, simulated cloud accounts, and every number in this repo
 > comes from that simulation. Live results are marked "not measured".
 
@@ -48,6 +52,7 @@ Reflex's console:
 - **Timeline:** every attacker move, and the minutes before its log could be read.
 - **Blast radius:** the leaked key and everything the attacker made with it.
 - **Queue, gaps and asks:** what Reflex did, what it couldn't see, and what needs a human.
+- **Outbreak:** many keys stolen at once, wave by wave, until every one is dead.
 
 ## Try it in two minutes
 
@@ -63,6 +68,11 @@ uv run reflex replay fixtures/burst-aws
 # Race an attacker against Reflex, then watch it in Arc
 uv run reflex race run --attacker flooder --contender react-v3 --seed 111 --out race
 uv run reflex console race
+
+# Scope a fake supply-chain outbreak: which secrets did the poisoned action read?
+uv run reflex outbreak scope --ioc fixtures/outbreak/example/ioc.yaml \
+  --workflows fixtures/outbreak/example/workflows --runs fixtures/outbreak/example/runs.json \
+  --inventory fixtures/outbreak/example/inventory.yaml --out outbreak
 ```
 
 The first command prints a verdict and writes an HTML report:
@@ -93,15 +103,28 @@ flowchart LR
 | React | `reflex react` | Switches the key off after a short window a human can veto. Every action has an undo. Anything that can't be undone goes to a human |
 | Explain | `reflex explain` | Writes a report: whose key it is, what it can reach, everything it did and everything it created |
 | Heal | `reflex heal` | A step-by-step plan to replace the key, then proof the old one no longer works |
+| Outbreak | `reflex outbreak` | Many keys stolen at once by a poisoned action or package: finds every one, rotates readers first so nothing is stolen back, and says when it is over |
 | See | `reflex console` | Arc: all of the above as a local, read-only console |
 | Test | `reflex race` | Races simulated attackers against Reflex and publishes every result, losses included |
 
 It covers **AWS**, **Microsoft Entra** and **GitHub**. It also recognises OpenAI, Google and
-Hugging Face API keys and writes a rotation plan for them.
+Hugging Face API keys and npm and PyPI tokens, and writes a rotation plan for them.
 
 ## Results at a glance
 
-These are simulated races against six attackers who have read Reflex's source code, 20 races
+**The outbreak race (v5.0).** A poisoned action runs in a simulated company's pipelines and a
+worm spreads with the keys it steals. When a key is rotated while something stolen can still
+read it, the worm takes the new value too. Ten races each:
+
+| Response | New values stolen again | Every stolen key dead |
+|---|---|---|
+| Rotate from a list, by hand | 128 | never, within 48 hours |
+| v3.0's alerts, plus the same people | 70 | never, within 48 hours |
+| **v5.0: waves, readers first, outbreak mode** | **0** | **7.5 hours after the advisory (median)** |
+
+See [docs/results-v5.0.md](docs/results-v5.0.md).
+
+**The contested race (v3.0).** These are simulated races against six attackers who have read Reflex's source code, 20 races
 each. They compare v3.0 with v2.0.0's behaviour.
 
 | The attacker tries to | v2.0.0 | v3.0 |
@@ -124,6 +147,9 @@ take minutes to arrive. That loss is published too. See
   `--execute`. See [ADR-0004](docs/adr/0004-reversible-containment-by-construction.md).
 - **Secrets never touch disk.** A leaked secret lives in memory only. Reflex keeps a
   fingerprint and its first and last four characters.
+- **Graph-ordered rotation.** In an outbreak, Reflex builds a graph of which stolen
+  credential can read which, and rotates in the graph's strongly connected components, readers
+  first. A test checks every rotation in the race: none ever has a live reader.
 - **Adversarial testing.** v3.0 was red-teamed by six emulated attackers who know how Reflex
   works. Two real security bugs were found and fixed.
 - **Honest measurement.** Claims are graded Confirmed, Possible or Unknown. A missing log is
@@ -135,7 +161,7 @@ take minutes to arrive. That loss is published too. See
 - **Supply chain.** Releases are built by GitHub Actions from the tag and signed with build
   provenance ([verify one](docs/verify-release.md)). Every action is pinned by commit, and
   gitleaks runs on every push.
-- **Quality.** Over 1,000 tests, strict mypy, ruff, and CI on Linux and Windows. A written
+- **Quality.** Over 1,200 tests, strict mypy, ruff, and CI on Linux and Windows. A written
   [threat model](docs/threat-model.md) covers attacks on Reflex itself.
 
 **Built with:** Python 3.12, Typer, Pydantic, boto3, httpx, Jinja2, pytest, mypy, ruff, uv,
@@ -154,6 +180,7 @@ GitHub Actions, and plain JavaScript and SVG for the console.
 | v2.0 | Ahead of the Leak | Acts on leak reports, and contains what the attacker made |
 | v3.0 | Contested | Holds up against an attacker who has read the source; signed releases |
 | v4.0 | The Arc | A brand, the Arc console, and the showroom |
+| v5.0 | Outbreak | Many keys stolen at once: scope, waves, outbreak mode, proof it's over |
 
 Details and commands for each: [docs/versions.md](docs/versions.md) · release notes:
 [docs/release-notes/](docs/release-notes/) · the full plan: [BUILD_PLAN.md](BUILD_PLAN.md).

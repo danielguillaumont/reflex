@@ -35,6 +35,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `outbreak.json` and `prove-dead.json`, or from an outbreak race (`reflex race outbreak`):
   credentials by state, a completeness meter, the waves with commands, and the spread over
   time. The showroom adds the outbreak race's scoreboard and Arc on one race per contender.
+- The v5.0 release gate (E7): `tests/test_v5_gate.py` checks BUILD_PLAN 25.6. Release notes
+  in `docs/release-notes/v5.0.0.md`; README, versions, SECURITY and the threat model updated.
 - README links the showroom, now live at https://danielguillaumont.github.io/reflex/.
 - `docs/versions.md`: what each version added, with its commands, moved out of the README.
 
