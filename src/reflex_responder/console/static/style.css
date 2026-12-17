@@ -281,6 +281,7 @@ kbd { color: var(--bone); background: #0A0908; border: 1px solid var(--seam); bo
 .ob-cell { background: var(--char); border: 1px solid var(--seam); border-left: 3px solid var(--ash); border-radius: 8px; padding: 8px 10px; min-width: 0; }
 .ob-cell.hot { border-left-color: var(--heat); } .ob-cell.cold { border-left-color: var(--ice); } .ob-cell.amber { border-left-color: var(--amber); }
 .ob-cell code { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ob-cell div { overflow-wrap: anywhere; }
 .ob-state { font: 600 11px/1.2 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ash); margin-bottom: 4px; }
 .ob-cell.hot .ob-state { color: var(--heat); } .ob-cell.cold .ob-state { color: var(--ice); } .ob-cell.amber .ob-state { color: var(--amber); }
 .ob-wave { display: grid; grid-template-columns: 90px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--seam); }

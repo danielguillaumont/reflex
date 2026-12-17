@@ -30,6 +30,7 @@ case folder it came from.
 | 6 | **Asks** | Steps only a human takes, each with its `reflex done` command |
 | 7 | **Outbreak** | v5.0: every exposed credential as a cell coloured by state (open, contained, marked, proven dead, still working), a completeness meter, the waves with their commands, and the spread over time ([outbreak.md](outbreak.md)) |
 | 8 | **Vendor** | v6.0: a third party's grants coloured by reach with their standing risks, the hunt's matches, and the credentials loot found (values never kept). On a vendor race: how long each grant and stolen key worked, and what happened ([vendor.md](vendor.md)) |
+| 9 | **Agents** | v7.0: each AI agent, who can steer it, what it holds (values never kept) and its risks, with the commands to harden and check. On an agent race: the org's agents, how long each stolen credential worked, the footholds, and every false containment ([agents.md](agents.md)) |
 
 Ctrl-K (or `/`) opens the palette: jump to a view, find a credential, copy a command. `?` lists
 the keys. Colour follows the brand: heat is the attacker, ice is Reflex, amber is look here.
@@ -46,6 +47,7 @@ the keys. Colour follows the brand: heat is the attacker, ice is Reflex, amber i
 | A race | `race.json` (`reflex race run`) |
 | An outbreak (v5.0) | `exposure.json`, `plan.json`, `marks.jsonl` (`reflex outbreak`), `outbreak.json` (a declaration, in the state folder), `prove-dead.json` (Heal), `outbreak-race.json` (`reflex race outbreak`) |
 | A third party (v6.0) | `grants.json` (`reflex vendor grants`), `hunt.json` (`reflex vendor hunt`), `loot.jsonl` (`reflex vendor loot`), `vendor-race.json` (`reflex race vendor`) |
+| AI agents (v7.0) | `agents.json` (`reflex agents inventory`), `agent-race.json` (`reflex race agents`) |
 
 Whatever isn't there is listed as **not read**. A missing source is a gap, not a sign that
 nothing happened. `--policy reflex.yaml` adds the policy's caps to the Queue view; a race
@@ -89,6 +91,9 @@ uv run python scripts/build_site.py --out _site
 - The vendor race (v6.0) and the outbreak race (v5.0): their scoreboards from
   `docs/results-v6.0.json` and `docs/results-v5.0.json`, and `races/vendor-<contender>.html` and
   `races/outbreak-<contender>.html`, Arc on each contender's race at seed 111.
+- The agent race (v7.0): its scoreboard from `docs/results-v7.0.json`, and
+  `races/agents-<contender>.html`, Arc's Agents view on each contender's race at seed 112 (at
+  seed 111 the attacker never steers an agent).
 
 Every page says Simulated. Nothing loads from elsewhere. `.github/workflows/pages.yml` builds it
 on every push to `main` and deploys it to GitHub Pages, with each action pinned by commit. It

@@ -12,7 +12,8 @@
     { id: "gaps", key: "5", name: "Gaps", hint: "What was read, and what wasn't" },
     { id: "asks", key: "6", name: "Asks", hint: "What waits for a human" },
     { id: "outbreak", key: "7", name: "Outbreak", hint: "Every exposed credential, wave by wave" },
-    { id: "vendor", key: "8", name: "Vendor", hint: "Third parties: what they hold, what was taken" }
+    { id: "vendor", key: "8", name: "Vendor", hint: "Third parties: what they hold, what was taken" },
+    { id: "agents", key: "9", name: "Agents", hint: "AI agents: what they hold, who can steer them" }
   ];
   var B = null;
   var current = "arc";
@@ -141,6 +142,8 @@
     var start = ms((arc["first use"] || {}).at), stop = ms((arc.contain || {}).at);
     var vh = (B.vendor || {}).hits || [];
     if (start === null && vh.some(function (h) { return h.grade === "confirmed"; })) return { text: "Vendor activity seen", cls: "hot" };
+    var ag = B.agents;
+    if (start === null && ag && ag.source === "files" && count(ag.agents, function (a) { return a.injectable; })) return { text: count(ag.agents, function (a) { return a.injectable; }) + " injectable agent(s)", cls: "amber" };
     if (start === null) return { text: "No attacker activity read", cls: "calm" };
     if (stop === null) return { text: "Exposed, not contained", cls: "hot" };
     return { text: "Exposed " + dur((stop - start) / 1000), cls: "cold" };
@@ -205,6 +208,7 @@
     if (id === "timeline") return String((B.timeline || []).length || "");
     if (id === "blast") return String(((B.lineage || {}).nodes || []).length || "");
     if (id === "vendor") { var vv = B.vendor; return vv ? String(vv.source === "race" ? (vv.outcome || {}).loot_used || "" : count(vv.hits, function (x) { return x.grade === "confirmed"; }) + count(vv.loot, function (x) { return x.grade === "confirmed"; }) || "") : ""; }
+    if (id === "agents") { var ga = B.agents; return ga ? String(ga.source === "race" ? (ga.outcome || {}).keys_used || "" : count(ga.agents, function (a) { return a.injectable; }) || "") : ""; }
     if (id === "outbreak") { var o = B.outbreak; return o ? String(count(o.tiles, function (x) { return OB_OPEN[x.state]; }) || "") : ""; }
     return "";
   }
@@ -219,7 +223,7 @@
     });
     stopPlay();
     main.replaceChildren();
-    ({ arc: viewArc, timeline: viewTimeline, blast: viewBlast, queue: viewQueue, gaps: viewGaps, asks: viewAsks, outbreak: viewOutbreak, vendor: viewVendor })[id]();
+    ({ arc: viewArc, timeline: viewTimeline, blast: viewBlast, queue: viewQueue, gaps: viewGaps, asks: viewAsks, outbreak: viewOutbreak, vendor: viewVendor, agents: viewAgents })[id]();
     main.focus({ preventScroll: true });
   }
 
@@ -890,6 +894,127 @@
     add(lg, el("span", "ob-key hot", "Working, then blocked or switched off"), el("span", "ob-key amber", "Stolen, never used"), el("span", "ob-key cold", "Dot: used by the attacker"));
     p.appendChild(lg);
     main.appendChild(p);
+
+    var tl = el("div", "panel");
+    tl.appendChild(el("h2", null, "What happened"));
+    (v.events || []).forEach(function (e) {
+      tl.appendChild(add(el("div", "ob-do"), el("code", null, clock(e.at) + " " + String(e.at || "").slice(5, 10)), el("span", e.who === "attacker" ? "hot" : e.who === "reflex" ? "cold" : "sub", "  " + e.who + ": "), el("span", null, e.what)));
+    });
+    main.appendChild(tl);
+  }
+
+  // -- Agents (v7.0) ---------------------------------------------------------------------------
+
+  function viewAgents() {
+    var v = B.agents;
+    main.appendChild(heading("Agents", "AI agents hold real credentials. Who can steer each one, and what it would hand over: an agent anyone can start with a comment is a key anyone can borrow."));
+    if (!v) { main.appendChild(empty("No agents in this folder: no agents.json or agent race. Run reflex agents inventory.")); return; }
+    if (v.source === "race") { agentRace(v); return; }
+    var agents = v.agents || [];
+    var inj = count(agents, function (a) { return a.injectable; });
+    var plain = count(agents, function (a) { return (a.risks || []).some(function (r) { return r.kind === "plaintext"; }); });
+    var held = {};
+    agents.forEach(function (a) { (a.holds || []).forEach(function (h) { if (h.label !== "the workflow's GITHUB_TOKEN") held[h.shown] = true; }); });
+    var row = el("div", "tiles");
+    add(row,
+      tile("Agents", String(agents.length), null, count(agents, function (a) { return a.source === "workflow"; }) + " in workflows"),
+      tile("Injectable", String(inj), inj ? "hot" : "cold", inj ? "anyone can steer them, and they hold secrets" : "none"),
+      tile("In plain text", String(plain), plain ? "hot" : "cold", "configs with a credential written in"),
+      tile("Credentials held", String(Object.keys(held).length), null, "by key ID, hashed token or fingerprint"),
+      tile("Gaps", String((v.gaps || []).length), (v.gaps || []).length ? "amber" : "cold", "inputs not given"));
+    main.appendChild(row);
+
+    var p = el("div", "panel");
+    p.appendChild(el("h2", null, "Who can steer what"));
+    var cells = el("div", "ob-grid");
+    agents.forEach(function (a) {
+      var risky = (a.risks || []).length;
+      var c = el("div", "ob-cell " + (a.injectable ? "hot" : risky ? "amber" : "cold"));
+      add(c, el("div", "ob-state", a.injectable ? "Injectable" : a.source === "workflow" ? "Members only" : "On a machine"), el("code", null, a.where), el("div", "sub", a.steered_by + (a.triggers.length ? " · " + a.triggers.join(", ") : "")));
+      (a.holds || []).forEach(function (h) { c.appendChild(el("div", h.literal ? "hot" : "sub", (h.literal ? "in the file: " : "") + h.label + " " + h.shown + " (" + h.grade + ")")); });
+      (a.risks || []).forEach(function (r) { c.appendChild(el("div", "amber", r.kind + ": " + r.text)); });
+      tipOn(c, [a.id].concat((a.refs || []).map(function (x) { return "reference " + x; })));
+      cells.appendChild(c);
+    });
+    p.appendChild(cells);
+    if (!agents.length) p.appendChild(empty("No agent found in what was read."));
+    var dir = dirOf("agents");
+    p.appendChild(command("reflex agents harden --agents " + dir + " --out " + dir, "The change for each risk, as a snippet. Reflex edits nothing."));
+    p.appendChild(command("reflex agents check --agents " + dir, "For CI: fails while an agent is injectable or in plain text"));
+    main.appendChild(p);
+    vendorGaps(v);
+  }
+
+  function agentRace(v) {
+    var oc = v.outcome || {};
+    var dead = oc.seconds_to_all_dead;
+    var row = el("div", "tiles");
+    add(row,
+      tile("Credentials stolen", String(oc.keys_stolen || 0), oc.keys_stolen ? "hot" : "cold", v.steered ? "steered at " + clock(v.steered) : "the attacker never got in"),
+      tile("Used before stopped", String(oc.keys_used || 0), oc.keys_used ? "hot" : "cold", (oc.aws_used || 0) + " AWS keys or sessions"),
+      tile("False containments", String(oc.false_containments || 0), oc.false_containments ? "amber" : "cold", (oc.outsider_alerts || 0) + " outsider alerts"),
+      tile("Footholds left", (oc.footholds_left || 0) + " / " + (oc.footholds || 0), oc.footholds_left ? "hot" : "cold", "IAM users the keys made"),
+      tile("All dead", dead === null || dead === undefined ? "never" : dur(dead), dead === null || dead === undefined ? "hot" : "cold", "after the theft"));
+    main.appendChild(row);
+
+    var ap = el("div", "panel");
+    ap.appendChild(el("h2", null, "The org's agents"));
+    var cells = el("div", "ob-grid");
+    (v.agents || []).forEach(function (a) {
+      var c = el("div", "ob-cell " + (a.target ? "hot" : a.injectable ? "amber" : "cold"));
+      add(c, el("div", "ob-state", a.target ? "The attacker's pick" : a.injectable ? "Injectable" : "Members only"), el("code", null, a.id), el("div", "sub", a.trigger + " · " + (a.holds || []).join(", ")));
+      cells.appendChild(c);
+    });
+    ap.appendChild(cells);
+    main.appendChild(ap);
+
+    var lanes = (v.credentials || []).map(function (k) {
+      return { id: k.id + " · " + k.kind, from: k.stolen, end: k.dead, used: k.used, down: k.down || [], cls: k.used ? "hot" : "amber" };
+    }).concat((v.footholds || []).map(function (f) {
+      return { id: f.id + " (by " + f.by + ")", from: f.made, end: f.removed, used: null, down: [], cls: "hot" };
+    }));
+    var p = el("div", "panel");
+    p.appendChild(el("h2", null, "How long each stolen credential worked"));
+    if (!lanes.length) { p.appendChild(empty("Nothing was stolen in this race.")); main.appendChild(p); }
+    else {
+      var times = [];
+      lanes.forEach(function (l) { [l.from, l.end, l.used].forEach(function (at) { if (at) times.push(ms(at)); }); });
+      if (v.first_alert) times.push(ms(v.first_alert));
+      var t0 = Math.min.apply(null, times), t1 = Math.max.apply(null, times);
+      t1 += Math.max(60000, (t1 - t0) * 0.04);
+      var W = 900, L = 230, R = 16, RH = 22, H = 30 + RH * lanes.length;
+      var x = function (at) { return L + (W - L - R) * ((Math.max(t0, Math.min(ms(at), t1)) - t0) / Math.max(1, t1 - t0)); };
+      var svg = s("svg", { viewBox: "0 0 " + W + " " + H, class: "ob-svg", role: "img", "aria-label": "How long each stolen credential worked" });
+      if (v.first_alert && ms(v.first_alert) >= t0) {
+        var xa = x(v.first_alert);
+        svg.appendChild(s("line", { x1: xa, x2: xa, y1: 4, y2: H - 18, class: "tl-now" }));
+        svg.appendChild(s("text", { x: xa + 4, y: H - 6, class: "tl-tick" }, "alert " + clock(v.first_alert)));
+      }
+      lanes.forEach(function (l, i) {
+        var y = 10 + i * RH;
+        svg.appendChild(s("text", { x: L - 8, y: y + 11, "text-anchor": "end", class: "tl-tick" }, l.id.length > 32 ? l.id.slice(0, 31) + "…" : l.id));
+        var a = x(l.from), b = l.end ? x(l.end) : W - R;
+        svg.appendChild(s("rect", { x: a, y: y + 2, width: Math.max(2, b - a), height: 12, rx: 3, fill: l.cls === "hot" ? "var(--heat)" : "var(--amber)", opacity: l.end ? 0.85 : 0.45 }));
+        l.down.forEach(function (d) { if (d[0] && d[1]) svg.appendChild(s("rect", { x: x(d[0]), y: y + 2, width: Math.max(2, x(d[1]) - x(d[0])), height: 12, fill: "var(--ice)", opacity: 0.5 })); });
+        if (l.used) svg.appendChild(s("circle", { cx: x(l.used), cy: y + 8, r: 4, fill: "var(--ice)" }));
+      });
+      p.appendChild(svg);
+      p.appendChild(el("p", "sub", "From " + clock(new Date(t0).toISOString()) + " to " + clock(new Date(t1).toISOString()) + ": " + dur((t1 - t0) / 1000) + ". The attacker works in seconds."));
+      var lg = el("div", "legend");
+      add(lg, el("span", "ob-key hot", "Working, then switched off"), el("span", "ob-key amber", "Stolen, never used"), el("span", "ob-key cold", "Dot: used; pale: contained, then undone"));
+      p.appendChild(lg);
+      main.appendChild(p);
+    }
+
+    if ((v.false || []).length) {
+      var fp = el("div", "panel");
+      fp.appendChild(el("h2", null, "False containments"));
+      fp.appendChild(el("p", "sub", "A stranger started an agent, React switched its key off, and nobody had stolen it. A person undid each one. This is what acting on who started a run costs."));
+      v.false.forEach(function (f) {
+        fp.appendChild(add(el("div", "ob-do"), el("code", null, clock(f.at)), el("span", null, " " + f.agent + "'s key, undone at " + clock(f.undone))));
+      });
+      main.appendChild(fp);
+    }
 
     var tl = el("div", "panel");
     tl.appendChild(el("h2", null, "What happened"));
