@@ -24,6 +24,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   containment for the Confirmed credentials on the list, wave by wave, under `caps.outbreak`
   (per hour, 0 = off). Same Tier 1 actions and guards; no new operation. Inventories may name
   each credential's `principal`.
+- The outbreak race (v5.0 E5): `reflex race bench --release 5.0` runs a simulated org through
+  a poisoned action and a worm that spreads with stolen tokens and re-reads rotated values;
+  `manual`, `react-v3` and `react-v5` on seeds 111 to 120. Published in `docs/results-v5.0.md`:
+  react-v5 is re-stolen 0 times and every stolen credential is dead in all 10 races (median
+  7.5 hours after the IOC); the others are re-stolen 128 and 70 times and never finish in 48
+  hours. Simulated. `reflex outbreak plan` now also lists credentials a stolen one can read,
+  as Possible.
 - README links the showroom, now live at https://danielguillaumont.github.io/reflex/.
 - `docs/versions.md`: what each version added, with its commands, moved out of the README.
 
