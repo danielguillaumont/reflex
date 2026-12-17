@@ -7,10 +7,10 @@
 
 Seeds 111 to 120 (held out), 30 races. The race ends 48 hours after the vendor's notice.
 
-| Contender | Records taken (median) | Keys from the loot used | Keys from the loot stolen | Everything dead after the theft (median) | Races not over | Still working at the end |
+| Contender | Records taken (median) | Keys from the loot used | Keys from the loot stolen | Everything dead after the theft (median of all races) | Races not over | Still working at the end |
 |---|---|---|---|---|---|---|
-| `manual` | 365,845 | 55 of 55 | 55 | - | 10 of 10 | 55 |
-| `react-v5` | 365,845 | 55 of 55 | 55 | 89.1 h | 9 of 10 | 33 |
+| `manual` | 365,845 | 55 of 55 | 55 | never | 10 of 10 | 55 |
+| `react-v5` | 365,845 | 55 of 55 | 55 | never | 9 of 10 | 33 |
 | `react-v6` | 62,175 | 36 of 55 | 36 | 5.2 h | 0 of 10 | 0 |
 
 ## What the contenders do

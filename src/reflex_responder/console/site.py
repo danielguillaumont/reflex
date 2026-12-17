@@ -3,6 +3,8 @@
 - ``index.html``: the brand, what Reflex does, the contested race's scoreboard (from
   ``docs/results-v3.0.json``), and the races to open.
 - ``races/<adversary>-<contender>.html``: Arc on one race, self-contained (``export``).
+- v6.0: the vendor race's scoreboard (from ``docs/results-v6.0.json``) and
+  ``races/vendor-<contender>.html``, Arc's Vendor view on one vendor race.
 - v5.0: the outbreak race's scoreboard (from ``docs/results-v5.0.json``) and
   ``races/outbreak-<contender>.html``, Arc's Outbreak view on one outbreak race.
 
@@ -236,10 +238,82 @@ Simulated: a model, not a measurement.</p>
 """
 
 
+VENDOR_WHAT = {
+    "manual": "Acts on the vendor's notice",
+    "react-v5": "The same, and v5.0's React on used keys",
+    "react-v6": "Salesforce logs, blocks grants, loots first",
+}
+
+
+def median_dead(rs: list[dict[str, Any]]) -> float | None:
+    from reflex_responder.race.vendor import median_dead as md
+
+    return md(rs)
+
+
+def vendor_board(results: dict[str, Any]) -> list[dict[str, Any]]:
+    """Per contender, from the published v6.0 vendor races."""
+    out = []
+    for c in ("manual", "react-v5", "react-v6"):
+        rs = [r for r in results["races"] if r["contender"] == c]
+        dead = median_dead(rs)
+        out.append(
+            {
+                "contender": c,
+                "races": len(rs),
+                "records": statistics.median(r["records_taken"] for r in rs),
+                "loot": sum(r["loot"] for r in rs),
+                "loot_used": sum(r["loot_used"] for r in rs),
+                "all_dead_hours": None if dead is None else round(dead / 60, 1),
+                "not_over": sum(r["minutes_to_all_dead"] is None for r in rs),
+                "still_working": sum(len(r["still_working"]) for r in rs),
+            }
+        )
+    return out
+
+
+def _vendor_section(results: dict[str, Any]) -> str:
+    rows = []
+    for r in vendor_board(results):
+        dead = "never" if r["all_dead_hours"] is None else f"{r['all_dead_hours']} h"
+        rows.append(
+            f"<tr><td><b>{_e(r['contender'])}</b><small>{_e(VENDOR_WHAT[r['contender']])}"
+            f'</small></td><td class="n">{r["records"]:,.0f}</td>'
+            f'<td class="n hot">{r["loot_used"]}<small>of {r["loot"]}</small></td>'
+            f'<td class="n {"hot" if r["all_dead_hours"] is None else "cold"}">{dead}'
+            f"<small>{r['not_over']} of {r['races']} not over</small></td>"
+            f'<td class="n {"hot" if r["still_working"] else "cold"}">'
+            f"{r['still_working']}</td></tr>"
+        )
+    links = " ".join(
+        f'<a class="{"v3" if c == "react-v6" else "v2"}" href="races/vendor-{c}.html">'
+        f"Arc · {_e(c)}</a>"
+        for c in ("manual", "react-v5", "react-v6")
+    )
+    seeds = results["seeds"]
+    return f"""
+<h2>The vendor race (v6.0)</h2>
+<p class="sub">A vendor is breached and its tokens into a simulated company go with it. The
+attacker pulls Salesforce, reads mail, searches what it took for keys and uses them within
+minutes. Days later the vendor tells its customers. Three ways to respond, held-out seeds
+{seeds[0]} to {seeds[-1]}.</p>
+<table>
+<tr><th>Contender</th><th>Records taken (median)</th><th>Keys from the loot used</th><th>Everything dead (median of all)</th><th>Still working at the end</th></tr>
+{"".join(rows)}
+</table>
+<p class="sub">v6.0 reads the vendor's pulls in Salesforce's event logs, blocks each grant before
+rotating what it read, and searches the loot before the attacker finishes. It still loses the
+keys used in the first hours: event logs arrive hourly, and a script uses a key in minutes. Those
+are counted above, not hidden. Simulated: a model, not a measurement.</p>
+<div class="races"><div class="race"><b>Seed {SEED}</b><p>Arc's Vendor view: how long each grant and stolen key worked, and what happened.</p>{links}</div></div>
+"""
+
+
 def index(
     results: dict[str, Any],
     races: list[tuple[str, str]],
     outbreak: dict[str, Any] | None = None,
+    vendor: dict[str, Any] | None = None,
 ) -> str:
     tokens = static("tokens.css").decode("utf-8")
     style = tokens + STYLE
@@ -313,6 +387,7 @@ switched off {applied} credentials that were never attacked. The attacker still 
 objective in {lost} of v3.0's {len(v3)} races: logs take minutes. Losses are published beside
 the wins.</p>
 
+{_vendor_section(vendor) if vendor else ""}
 {_outbreak_section(outbreak) if outbreak else ""}
 <h2>Open Arc on a race</h2>
 <p class="sub">Arc is Reflex's console: the incident as the reflex arc runs, a timeline where
@@ -344,10 +419,16 @@ per-run token, answers only GET, and changes nothing.</p>
 """
 
 
-def build(out: Path, results_path: Path, outbreak_path: Path | None = None) -> list[Path]:
+def build(
+    out: Path,
+    results_path: Path,
+    outbreak_path: Path | None = None,
+    vendor_path: Path | None = None,
+) -> list[Path]:
     """Write the showroom to ``out``. Returns the pages written."""
     results = json.loads(results_path.read_text("utf-8"))
     outbreak = json.loads(outbreak_path.read_text("utf-8")) if outbreak_path else None
+    vendor = json.loads(vendor_path.read_text("utf-8")) if vendor_path else None
     out.mkdir(parents=True, exist_ok=True)
     (out / "races").mkdir(exist_ok=True)
     races = [(a, c) for a in ADVERSARIES for c in CONTENDERS]
@@ -373,7 +454,21 @@ def build(out: Path, results_path: Path, outbreak_path: Path | None = None) -> l
                     export(folder, home="../index.html"), encoding="utf-8", newline="\n"
                 )
                 pages.append(page)
+        if vendor is not None:
+            from reflex_responder.race import vendor as rv
+
+            for c in rv.CONTENDERS:
+                folder = Path(d) / f"vendor-{c}"
+                folder.mkdir()
+                (folder / rv.RACE_FILE).write_text(
+                    json.dumps(rv.record(SEED, c)), encoding="utf-8", newline="\n"
+                )
+                page = out / "races" / f"vendor-{c}.html"
+                page.write_text(
+                    export(folder, home="../index.html"), encoding="utf-8", newline="\n"
+                )
+                pages.append(page)
     home = out / "index.html"
-    home.write_text(index(results, races, outbreak), encoding="utf-8", newline="\n")
+    home.write_text(index(results, races, outbreak, vendor), encoding="utf-8", newline="\n")
     (out / ".nojekyll").write_text("", encoding="utf-8")
     return [home, *pages]

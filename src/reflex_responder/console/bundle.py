@@ -43,6 +43,14 @@ OUTBREAK_SOURCES = {
     "proofs": "prove-dead.json",
     "outbreak_race": "outbreak-race.json",
 }
+# v6.0: a third party's files (reflex vendor grants, hunt and loot) or a vendor race. Like the
+# outbreak's, their absence is a gap only in the Vendor view.
+VENDOR_SOURCES = {
+    "grants": "grants.json",
+    "hunt": "hunt.json",
+    "loot": "loot.jsonl",
+    "vendor_race": "vendor-race.json",
+}
 # A race's contender and the policy it ran (race/engine.py); others have no single policy file.
 RACE_POLICIES = {
     "react-v3": ("react", "example.yaml"),
@@ -102,7 +110,7 @@ class Builder:
         self.found: dict[str, list[Any]] = {}
 
     def _load(self, kind: str) -> list[Any]:
-        name = SOURCES.get(kind) or OUTBREAK_SOURCES[kind]
+        name = SOURCES.get(kind) or OUTBREAK_SOURCES.get(kind) or VENDOR_SOURCES[kind]
         rows: list[Any] = []
         for path in _find(self.root, name):
             try:
@@ -125,12 +133,14 @@ class Builder:
     def build(self, policy: Path | None = None) -> dict[str, Any]:
         for kind in SOURCES:
             self._load(kind)
-        for kind in OUTBREAK_SOURCES:
+        for kind in (*OUTBREAK_SOURCES, *VENDOR_SOURCES):
             self._load(kind)
         races = self.found["race"]
         race = races[0] if races else None
         ob_races = [r for r in self.found["outbreak_race"] if isinstance(r, dict)]
         ob_race = ob_races[0] if ob_races else None
+        v_races = [r for r in self.found["vendor_race"] if isinstance(r, dict)]
+        v_race = v_races[0] if v_races and not race and not ob_race else None
         outbreak = _outbreak(self.found, ob_race, self.found["actions"])
         caps = _caps(policy) if policy else (_race_caps(race) if race else None)
         alerts = self.found["alerts"]
@@ -139,9 +149,14 @@ class Builder:
         bundle = {
             "schema": SCHEMA,
             "reflex_version": __version__,
-            "title": _title(race, alerts) if race or not ob_race else _ob_title(ob_race),
+            "title": _v_title(v_race)
+            if v_race
+            else _title(race, alerts)
+            if race or not ob_race
+            else _ob_title(ob_race),
             "simulated": race is not None
             or ob_race is not None
+            or v_race is not None
             or any(bool(c.get("synthetic")) for c in self.found["cases"]),
             "read": self.read,
             "not_read": [k for k in SOURCES if not self.found[k]],
@@ -156,12 +171,18 @@ class Builder:
             "caps": caps,
             "timeline": timeline,
             "lineage": _lineage(race, self.found["decisions"], self.found["asks"], actions),
-            "arc": _ob_arc(ob_race)
+            "arc": _v_arc(v_race)
+            if v_race
+            else _ob_arc(ob_race)
             if ob_race and not race
             else _arc(race, alerts, actions, self.found["cases"]),
             "outbreak": outbreak,
+            "vendor": _vendor(self.found, v_race),
             "untrusted_note": UNTRUSTED_NOTE,
         }
+        vendor = bundle["vendor"]
+        if isinstance(vendor, dict) and not (race or ob_race or v_race or alerts):
+            bundle["title"] = "Third party: " + str(vendor["name"] or "grants")
         out: dict[str, Any] = _inert(clean(bundle))
         return out
 
@@ -655,4 +676,169 @@ def _outbreak_race(r: dict[str, Any]) -> dict[str, Any]:
         "declaration": None,
         "gaps": [],
         "outcome": r.get("outcome"),
+    }
+
+
+# -- v6.0: a third party ------------------------------------------------------------------------
+
+
+def _v_title(r: dict[str, Any]) -> str:
+    return f"Vendor race: {r.get('contender')}, seed {r.get('seed')}"
+
+
+def _v_arc(r: dict[str, Any]) -> list[dict[str, Any]]:
+    """The arc of a vendor race: the theft at the vendor, the first key used, the first alert
+    (or the vendor's notice), the first grant or key switched off, and the end."""
+    s = r.get("stages") or {}
+
+    def stage(name: str, key: str, note: str, unknown: str) -> dict[str, Any]:
+        at = _at(r, s.get(key))
+        if at is None:
+            return {"stage": name, "at": None, "grade": "unknown", "note": unknown}
+        return {"stage": name, "at": at, "grade": "confirmed", "note": note}
+
+    return [
+        stage("leak", "theft", "The vendor's tokens are stolen.", "-"),
+        stage("first use", "first_use", "The first key from the loot used.", "No key was used."),
+        stage(
+            "alert",
+            "first_alert",
+            "The first alert: a stolen key used, a pull or sweep in Salesforce's logs, or the "
+            "vendor's notice, whichever came first.",
+            "-",
+        ),
+        stage(
+            "contain",
+            "first_contain",
+            "The first grant blocked or key switched off.",
+            "Nothing was blocked or switched off.",
+        ),
+        stage(
+            "dark",
+            "all_dead",
+            "No grant or stolen key still worked.",
+            "Something still worked at the end.",
+        ),
+    ]
+
+
+def _vendor(found: dict[str, list[Any]], race: dict[str, Any] | None) -> dict[str, Any] | None:
+    if race is not None:
+        return _vendor_race(race)
+    inv = next((x for x in found["grants"] if isinstance(x, dict)), None)
+    hunt = next((x for x in found["hunt"] if isinstance(x, dict)), None)
+    loot = [x for x in found["loot"] if isinstance(x, dict) and x.get("reflex_loot") == 1]
+    if inv is None and hunt is None and not loot:
+        return None
+    gaps = list((inv or {}).get("gaps") or []) + list((hunt or {}).get("gaps") or [])
+    if inv is None:
+        gaps.append("No grants.json: run reflex vendor grants for who holds what.")
+    if hunt is None:
+        gaps.append("No hunt.json: run reflex vendor hunt on your logs with the advisory.")
+    if not found["loot"]:
+        gaps.append("No loot.jsonl: run reflex vendor loot on an export of what was taken.")
+    grants = [
+        {
+            "id": g.get("id"),
+            "platform": g.get("platform"),
+            "name": g.get("name"),
+            "owner": g.get("owner"),
+            "reach": g.get("reach"),
+            "why": g.get("reach_why"),
+            "risks": g.get("risks") or [],
+            "last_used": g.get("last_used"),
+            "enabled": g.get("enabled"),
+        }
+        for g in (inv or {}).get("grants") or []
+        if isinstance(g, dict)
+    ]
+    hits = [
+        {
+            "credential": h.get("credential"),
+            "grade": h.get("grade"),
+            "why": h.get("why") or [],
+            "networks": h.get("networks") or [],
+            "events": h.get("events"),
+            "first": h.get("first"),
+            "last": h.get("last"),
+        }
+        for h in (hunt or {}).get("hits") or []
+        if isinstance(h, dict)
+    ]
+    found_rows = [
+        {
+            "label": x.get("label"),
+            "shown": x.get("display") or x.get("fingerprint"),
+            "grade": x.get("grade"),
+            "where": x.get("where"),
+            "store": x.get("store"),
+            "count": x.get("count"),
+        }
+        for x in loot
+    ]
+    return {
+        "source": "files",
+        "name": (hunt or {}).get("advisory"),
+        "microsoft_apps": (inv or {}).get("microsoft_apps"),
+        "grants": grants,
+        "hits": hits,
+        "loot": found_rows,
+        "gaps": gaps,
+        "outcome": None,
+    }
+
+
+def _vendor_race(r: dict[str, Any]) -> dict[str, Any]:
+    grants = [
+        {
+            "id": g.get("id"),
+            "platform": g.get("id"),
+            "name": g.get("name"),
+            "blocked": _at(r, g.get("blocked_at")),
+        }
+        for g in r.get("grants") or []
+        if isinstance(g, dict)
+    ]
+    keys = [
+        {
+            "id": k.get("id"),
+            "kind": k.get("kind"),
+            "origin": k.get("origin"),
+            "stolen": _at(r, k.get("stolen_at")),
+            "used": _at(r, k.get("used_at")),
+            "dead": _at(r, k.get("dead_at")),
+            "how": k.get("how"),
+        }
+        for k in r.get("keys") or []
+        if isinstance(k, dict)
+    ]
+    outcome = {
+        k: r.get(k)
+        for k in (
+            "records_taken",
+            "rows_taken",
+            "mail_taken",
+            "loot",
+            "loot_stolen",
+            "loot_used",
+            "shared_used",
+            "minutes_to_all_dead",
+            "still_working",
+        )
+    }
+    events = [
+        {"at": _at(r, e.get("minute")), "who": e.get("who"), "what": e.get("what")}
+        for e in r.get("timeline") or []
+        if isinstance(e, dict)
+    ]
+    return {
+        "source": "race",
+        "name": f"{r.get('contender')}, seed {r.get('seed')}",
+        "grants": grants,
+        "keys": keys,
+        "events": events,
+        "notice": _at(r, r.get("notice")),
+        "first_alert": _at(r, r.get("first_alert")),
+        "gaps": [],
+        "outcome": outcome,
     }
