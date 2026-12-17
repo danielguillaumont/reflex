@@ -31,6 +31,7 @@ case folder it came from.
 | 7 | **Outbreak** | v5.0: every exposed credential as a cell coloured by state (open, contained, marked, proven dead, still working), a completeness meter, the waves with their commands, and the spread over time ([outbreak.md](outbreak.md)) |
 | 8 | **Vendor** | v6.0: a third party's grants coloured by reach with their standing risks, the hunt's matches, and the credentials loot found (values never kept). On a vendor race: how long each grant and stolen key worked, and what happened ([vendor.md](vendor.md)) |
 | 9 | **Agents** | v7.0: each AI agent, who can steer it, what it holds (values never kept) and its risks, with the commands to harden and check. On an agent race: the org's agents, how long each stolen credential worked, the footholds, and every false containment ([agents.md](agents.md)) |
+| 0 | **Sessions** | v8.0: each phished person, what the attacker holds (devices, methods, sessions, OAuth tokens, portal and role sessions, graded), and the eviction steps in order with the next `mark` command; status and gaps. On a session race: how long each foothold worked, every step and every time the attacker got back in ([sessions.md](sessions.md)) |
 
 Ctrl-K (or `/`) opens the palette: jump to a view, find a credential, copy a command. `?` lists
 the keys. Colour follows the brand: heat is the attacker, ice is Reflex, amber is look here.
@@ -94,6 +95,8 @@ uv run python scripts/build_site.py --out _site
 - The agent race (v7.0): its scoreboard from `docs/results-v7.0.json`, and
   `races/agents-<contender>.html`, Arc's Agents view on each contender's race at seed 112 (at
   seed 111 the attacker never steers an agent).
+- The session race (v8.0): its scoreboard from `docs/results-v8.0.json`, and
+  `races/sessions-<contender>.html`, Arc's Sessions view on each contender's race at seed 111.
 
 Every page says Simulated. Nothing loads from elsewhere. `.github/workflows/pages.yml` builds it
 on every push to `main` and deploys it to GitHub Pages, with each action pinned by commit. It
