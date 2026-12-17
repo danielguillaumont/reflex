@@ -78,6 +78,19 @@ policies:
   - name: entra-app-from-new-network
     when: {detectors: [RFX-S-006]}
     do: entra.remove_client_secret
+  # v7.0: an agent holding an AWS key ran for someone outside the org, on a pull request's
+  # target or with a write token (high). Outsiders' runs are mostly benign, so this waits for
+  # the ratify window; docs/results-v7.0.md counts its false containments.
+  - name: aws-key-held-by-steered-agent
+    when: {detectors: [RFX-S-017], provider: aws, min_severity: high}
+    do: aws.deactivate_access_key
+  # v7.0: one credential read many secrets it never read before, within an hour.
+  - name: aws-secret-harvest
+    when: {detectors: [RFX-S-018], provider: aws}
+    do: aws.deactivate_access_key
+  - name: aws-session-secret-harvest
+    when: {detectors: [RFX-S-018], provider: aws}
+    do: aws.revoke_role_sessions
   - name: github-decoy-or-leaked-token
     when: {detectors: [RFX-S-001, RFX-S-002, RFX-S-003, RFX-S-007, RFX-S-008, RFX-S-009, RFX-S-010, RFX-S-011], provider: github}
     do: github.revoke_token

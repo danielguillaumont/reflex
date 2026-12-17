@@ -9,6 +9,8 @@ Formats, told apart by shape:
   are read; the rest are skipped.
 - GitHub org audit log: a JSON list (export) or JSON lines (stream).
 - Reflex's own ``timeline.jsonl``.
+- GitHub workflow runs (v7.0): ``{"workflow_runs": [...]}`` as the REST API lists them. They
+  are not events: they say who started an agent's workflow (``RFX-S-017``).
 
 Records that name no credential (an AWS service acting on its own, a person in the GitHub web
 UI) are counted as skipped: Sense works per credential.
@@ -114,6 +116,8 @@ class LogFile:
     trail_buckets: set[str] = field(default_factory=set)  # v3.0: buckets trails write to
     footholds: list[Foothold] = field(default_factory=list)  # v3.0
     pulls: list[Pull] = field(default_factory=list)  # v6.0: rows an integration read
+    runs: list[WorkflowRun] = field(default_factory=list)  # v7.0: who started which workflow
+    secret_reads: list[SecretRead] = field(default_factory=list)  # v7.0: secrets read
 
 
 @dataclass(frozen=True)
@@ -344,6 +348,105 @@ def trail_bucket(r: dict[str, Any]) -> str | None:
     return str(name) if name else None
 
 
+@dataclass(frozen=True)
+class WorkflowRun:
+    """One workflow run: who started it, and on what (v7.0)."""
+
+    id: str
+    repo: str
+    path: str  # .github/workflows/<file>
+    event: str
+    actor: str | None  # triggering_actor: who started this run, or re-ran it
+    time: datetime
+    raw_ref: str
+
+
+def workflow_run(r: dict[str, Any]) -> WorkflowRun | None:
+    """TODO(verify): ``triggering_actor``, ``path`` and ``run_started_at`` in GitHub's "List
+    workflow runs for a repository" response."""
+    repo = r.get("repository")
+    name = repo.get("full_name") if isinstance(repo, dict) else None
+    path = r.get("path")
+    raw = r.get("run_started_at") or r.get("created_at")
+    if not isinstance(name, str) or not isinstance(path, str) or not isinstance(raw, str):
+        return None
+    try:
+        t = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    who = next(
+        (
+            str(a["login"])
+            for a in (r.get("triggering_actor"), r.get("actor"))
+            if isinstance(a, dict) and isinstance(a.get("login"), str)
+        ),
+        None,
+    )
+    return WorkflowRun(
+        id=str(r.get("id", "")),
+        repo=name,
+        path=path.split("@", 1)[0],
+        event=str(r.get("event") or "unknown"),
+        actor=who,
+        time=t if t.tzinfo else t.replace(tzinfo=UTC),
+        raw_ref=f"github-run:{name}:{r.get('id', '')}",
+    )
+
+
+@dataclass(frozen=True)
+class SecretRead:
+    """A credential reading secret values out of a store (v7.0, ``RFX-S-018``)."""
+
+    time: datetime
+    credential: str
+    principal: str | None
+    ip: str | None
+    action: str
+    secrets: tuple[str, ...]
+    raw_ref: str | None
+
+
+# What reads a secret's value. SSM reads count only with decryption.
+# TODO(verify): requestParameters field names: secretId, secretIdList, name, names, path and
+# withDecryption, in the Secrets Manager and Systems Manager CloudTrail references.
+SECRET_READS = {
+    "secretsmanager:GetSecretValue": ("secretId",),
+    "secretsmanager:BatchGetSecretValue": ("secretIdList",),
+    "ssm:GetParameter": ("name",),
+    "ssm:GetParameters": ("names",),
+    "ssm:GetParametersByPath": ("path",),
+}
+
+
+def secret_read(r: dict[str, Any], event: Event) -> SecretRead | None:
+    keys = SECRET_READS.get(event.action)
+    if keys is None or event.result.value != "success" or not event.credential_id:
+        return None
+    req = r.get("requestParameters") or {}
+    if not isinstance(req, dict):
+        return None
+    if event.action.startswith("ssm:") and req.get("withDecryption") is not True:
+        return None
+    names: list[str] = []
+    for key in keys:
+        value = req.get(key)
+        items = value if isinstance(value, list) else [value]
+        names += [str(v) for v in items if isinstance(v, str) and v]
+    if event.action == "ssm:GetParametersByPath":
+        names = [f"{n.rstrip('/')}/*" for n in names]
+    if not names:
+        return None
+    return SecretRead(
+        time=event.time,
+        credential=event.credential_id,
+        principal=event.principal,
+        ip=event.ip,
+        action=event.action,
+        secrets=tuple(dict.fromkeys(names)),
+        raw_ref=event.raw_ref,
+    )
+
+
 def read_bytes(path: Path) -> str:
     data = path.read_bytes()
     if data[:2] == GZIP_MAGIC:
@@ -365,6 +468,15 @@ def load(path: Path) -> LogFile:
     except json.JSONDecodeError:
         data = _json_lines(text, path)
     if isinstance(data, dict):
+        if isinstance(data.get("workflow_runs"), list):
+            out = LogFile(path, "github-runs", [])
+            for item in data["workflow_runs"]:
+                run = workflow_run(item) if isinstance(item, dict) else None
+                if run is None:
+                    out.skipped += 1
+                else:
+                    out.runs.append(run)
+            return out
         if isinstance(data.get("Records"), list):
             return _records(path, "cloudtrail", data["Records"])
         if isinstance(data.get("Events"), list):
@@ -440,6 +552,8 @@ def _records(path: Path, fmt: str, records: list[Any]) -> LogFile:
             out.events.append(event)
             if kind == "cloudtrail" and (hit := impairment(r, event)) is not None:
                 out.impairments.append(hit)
+            if kind == "cloudtrail" and (read := secret_read(r, event)) is not None:
+                out.secret_reads.append(read)
             hold = (
                 aws_foothold(r, event)
                 if kind == "cloudtrail"

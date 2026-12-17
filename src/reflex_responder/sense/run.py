@@ -6,6 +6,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 from reflex_responder.models import Event
 from reflex_responder.sense import detectors
@@ -17,6 +18,8 @@ from reflex_responder.sense.logs import (
     Impairment,
     Issuance,
     LogFile,
+    SecretRead,
+    WorkflowRun,
     load_all,
 )
 from reflex_responder.sense.networks import KnownNetworks
@@ -50,6 +53,8 @@ class SenseRun:
     quiet: list[Quiet] = field(default_factory=list)  # v3.0: sources that stopped early
     footholds: list[Foothold] = field(default_factory=list)  # v3.0
     pulls: list[Pull] = field(default_factory=list)  # v6.0
+    runs: list[WorkflowRun] = field(default_factory=list)  # v7.0
+    secret_reads: list[SecretRead] = field(default_factory=list)  # v7.0
 
     @property
     def skipped(self) -> int:
@@ -116,6 +121,10 @@ def run(
         quiet=quiet_sources(events),
         footholds=[x for f in files for x in f.footholds],
         pulls=sorted((x for f in files for x in f.pulls), key=lambda p: (p.time, p.raw_ref or "")),
+        runs=sorted((x for f in files for x in f.runs), key=lambda r: (r.time, r.raw_ref)),
+        secret_reads=sorted(
+            (x for f in files for x in f.secret_reads), key=lambda s: (s.time, s.raw_ref or "")
+        ),
     )
 
 
@@ -161,6 +170,8 @@ def detect(
     leaks: LeakReport | None = None,
     ranges: KnownNetworks | None = None,
     own: Responders = DEFAULT,
+    agents: dict[str, Any] | None = None,
+    members: set[str] | None = None,
 ) -> list[Signal]:
     """Run every detector over the window. Signals come back in log-time order. ``ranges``
     (a policy's known networks) count as known places for the burst and new-network rules."""
@@ -178,6 +189,9 @@ def detect(
     signals += detectors.spreading(result.window)
     signals += detectors.bulk_pull(result.pulls, since=result.since)
     signals += detectors.integration_sweep(result.window, result.baseline)
+    signals += detectors.secret_harvest(result.secret_reads, since=result.since)
+    if agents is not None and members is not None:
+        signals += detectors.agent_outsider(result.runs, agents, members, since=result.since)
     signals += detectors.footholds(
         result.footholds, result.window, result.baseline, since=result.since
     )
