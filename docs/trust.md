@@ -46,6 +46,7 @@ fill in, or that the trust should go.
 ## Close, mark, status
 
 ```bash
+reflex trust map cloudtrail.json --aws roles.json --before 2026-12-07T09:00:00Z --out trust
 reflex trust close cloudtrail.json --dir trust [--trust deploy-org]
 reflex trust mark 1 --reason "narrowed by Sam, change 1234" --dir trust
 reflex trust status later-cloudtrail.json --dir trust
@@ -60,8 +61,9 @@ for a subject its narrowed form drops:
 | AWS role | narrow the trust policy (or remove the statement); revoke the role's sessions; review what they made | Revoked first, a session is minted again in seconds while the trust is open |
 | Entra application | delete the federated credential and add back the narrowed ones; wait out its tokens; review its sign-ins | Its access tokens can't be revoked, so they are waited out |
 
-What the trust's sessions made (access keys, users, roles) comes from the logs given, as lineage
-reads it. `mark` refuses a step while an earlier step of the same trust is open. `status`
+Map with `--before` the incident's start: the narrowed trust keeps only subjects that deployed
+before it, so a subject the attacker used isn't kept. What the trust's sessions made (access
+keys, users, roles) comes from the logs given, as lineage reads it. `mark` refuses a step while an earlier step of the same trust is open. `status`
 exits 9 until it holds:
 - An exchange the narrowed trust wouldn't allow, after the narrowing is marked, reopens it and
   every later step.
@@ -137,3 +139,26 @@ Without it, a known role's new subjects still raise `RFX-S-021`, and Sense says 
   keys and operators ANDed. A `StringNot…` condition only narrows and is not credited. A key
   written twice in the source (Terraform can do it) is invisible in the export.
 - Reflex never sees an OIDC token, only subjects, audiences and session key IDs.
+
+## The trust race
+
+```bash
+uv run reflex race bench --release 9.0     # docs/results-v9.0.md and .json
+uv run reflex race trust --seed 111 --attacker scrape --contender revoke --out trust-race/
+```
+
+Simulated, over three days: an org whose roles trust GitHub at mixed reach (a whole owner, a
+repository with its pull requests, one exact branch, a repository under the owner's old name).
+Three attackers, each meeting four contenders:
+
+- `token`: a stolen GitHub token runs a workflow on a new branch every hour.
+- `scrape`: an OIDC token read out of a pull request run, exchanged from the attacker's network.
+- `squat`: the owner's old name, registered, minting into the trusts that still name it.
+
+- `manual`: rotate the GitHub token and every stored key, if it's reported; trusts stay.
+- `revoke`: revoke the role's sessions on each alert; the trust stays open.
+- `react-v9`: revoke on RFX-S-022, then `reflex trust map --before` and `close` in order.
+- `narrowed`: `react-v9` with every trust already passing `reflex trust check`.
+
+The results (seeds 111 to 120, held out) are in [results-v9.0.md](results-v9.0.md), with what
+still loses and every assumption. The race works above the logs: it assumes when the alerts fire.
