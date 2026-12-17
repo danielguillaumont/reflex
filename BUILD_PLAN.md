@@ -1891,3 +1891,149 @@ See `docs/landscape-v5.md` for links. In short:
 | **Honest** | Missing inputs are gaps; Possible is never shown as Confirmed; "Simulated" everywhere it applies |
 | **Deterministic** | v1.0 to v4.0 results reproduce; v5.0 bench pinned |
 | **Live** | Not measured. The release notes say so |
+
+## 26. v6.0 Third Party
+
+**One line:** Your vendor was breached, and its keys to your systems went with it. In 2025 and
+2026 the largest data thefts didn't need a leaked key of yours: an attacker took one vendor's
+OAuth tokens (Salesloft Drift, Gainsight, Klue) and used them to pull data from hundreds of
+companies' Salesforce, then searched what it took for AWS keys, passwords and Snowflake tokens.
+v6.0 answers a vendor breach: it lists every grant that vendor holds in your estate and what
+each can reach, reads the logs for bulk pulls and token sweeps, finds the secrets in what was
+taken, and hands all of it to v5.0's outbreak machinery to contain, rotate in waves and prove
+over.
+
+The research is in `docs/landscape-v6.md`.
+
+| What responders do today | v6.0 answer |
+|---|---|
+| Wait for the vendor's email, then search each admin console for its apps | **Grants:** `reflex vendor grants` turns exports from Entra, GitHub and Salesforce into one inventory: every integration, its publisher, what it can reach, when it was last used |
+| Revoke in the vendor's dashboard and assume that's the end | **Scope:** `reflex vendor scope` matches an advisory to the grants and the secrets you gave the vendor, and writes an outbreak list, so `outbreak plan`, `declare` and `status` work unchanged |
+| Ask the SaaS vendor's support for the attacker's queries | **Pulls:** Salesforce event logs are read; `RFX-S-015` flags an integration pulling far more than it ever has, `RFX-S-016` many grants first used from one new network |
+| Hope nothing sensitive was in the support cases | **Loot:** `reflex vendor loot` scans the exported records the grant could read for credentials, in memory, and writes derived values that Sense, React and the outbreak plan read |
+
+v6.0 stays a simulation and fakes: there is still no lab account and no Salesforce org.
+
+### 26.1 What others do, and what v6.0 takes
+
+See `docs/landscape-v6.md` for links. In short:
+- A vendor breach steals OAuth tokens into many customers at once. Salesforce revoked Drift's
+  and Gainsight's tokens platform-wide, but each customer still had to find what was taken,
+  what else the vendor held, and what was in the data.
+- The attacker bulk-tested tokens, exported whole objects (Account, Case, User, Opportunity),
+  deleted its query jobs, and searched the data for `AKIA`, passwords and Snowflake tokens.
+  Google's advice: review integrations, search for the IOCs, search the data for secrets, revoke
+  and rotate.
+- SaaS security posture tools inventory OAuth grants; secret scanners scan repositories. Few
+  connect a vendor advisory to "which of my grants, what they reached, what keys were inside,
+  and is it over".
+- Attackers increasingly work at machine speed: a key found in loot may be used in minutes.
+- Taken: grant inventory from exports, advisory matching, Salesforce bulk-pull detection,
+  scanning loot for credentials, reuse of v5.0's outbreak list, waves and proof. Left: any SaaS
+  API call, any revocation by Reflex outside v0.4's Tier 1 actions, Salesforce real-time event
+  streaming, data loss prevention, and reading the content of mail or files.
+
+### 26.2 Goals
+
+1. **Grants.** `reflex vendor grants [--entra FILE] [--github FILE] [--salesforce FILE] --out
+   vendor/` reads exports the operator makes with documented commands (`az rest` for service
+   principals, delegated permission grants and app role assignments; `gh api` for an org's app
+   installations; `sf data query` for connected app OAuth usage). Writes `grants.json` and
+   `grants.md`: per grant, its platform, app ID, name, publisher, permissions, a reach class
+   (`admin` when it can make credentials or change who can do what; `write`; `read-all` when
+   it reads whole data sets such as all mail, all files or all records; `read`), who consented,
+   and last use when the export has it. Standing risks are listed: an `admin` grant to a third
+   party, and a grant unused for 90 days. A platform not given is a gap. Files only.
+2. **Scope.** `reflex vendor scope --advisory advisory.yaml --grants vendor/ [--shared
+   shared.yaml] [--loot vendor/] --out outbreak/`.
+   - The advisory names a vendor, its app IDs per platform, its publisher (verified publisher ID
+     or domain), a window, and optional IOCs (networks, user agents), and says whether the
+     vendor's store of customer secrets was taken.
+   - A grant whose app ID the advisory names is exposed, Confirmed. A grant matched only by
+     publisher or domain is Possible: vendors publish several apps.
+   - `shared.yaml` lists credentials the operator gave the vendor (IDs or fingerprints only):
+     Confirmed when the advisory says the vendor's secret store was taken, Possible otherwise.
+   - Loot findings (goal 4) are Confirmed: they were in data an exposed grant could read.
+   - Writes `exposure.json` and `exposure.md` in v5.0's format, so `reflex outbreak plan`,
+     `declare`, `mark` and `status` work unchanged. An exposed grant reads what its reach
+     covers: a Salesforce grant reads the records loot came from, so the plan blocks the grant
+     before the keys inside are rotated.
+   - Outbreak mode contains an exposed Entra grant with `entra.disable_service_principal` (v0.4,
+     reversible). GitHub and Salesforce grants stay asks with exact steps. No new operation.
+3. **Pulls.** A Salesforce event log reader for exported EventLogFile CSVs (API Total Usage and
+   Bulk API), each row an event of the connected app, with the object and rows processed kept
+   as a pull. Two detectors:
+   - `RFX-S-015`, bulk pull: one integration, within an hour, processes at least ten times the
+     rows it ever processed in an hour before and at least 10,000 rows, or reads an object it
+     never read before in bulk. Critical for User or Case, or 100,000 rows.
+   - `RFX-S-016`, integration sweep: five or more different integrations, or grants of one
+     publisher, first used from the same network within an hour.
+   - `reflex vendor hunt --advisory ... LOGS` lists every log event matching the advisory's
+     networks, user agents or app IDs, as Confirmed use per grant.
+   - Salesforce field names carry `TODO(verify)` until checked against an export.
+4. **Loot.** `reflex vendor loot --export DIR --grants vendor/ --out vendor/` scans exported
+   records (CSV, JSON, JSONL) for credentials with intake's identifiers. A match becomes derived
+   values only: kind, fingerprint (or AWS key ID or GitHub hashed token), first and last four
+   characters where allowed, record, field. Writes `loot.jsonl` in a form `--leaks` accepts, so
+   React can contain an AWS key found in a support case before an alert, and `loot.md`. A
+   generic `password=` or `secret:` hit is a Possible finding with a fingerprint only. The
+   values never reach a file, a log line or an error.
+5. **The vendor race.** `race/vendor.py`: a simulated company with one vendor's grants into
+   Salesforce, Entra and GitHub, and secrets pasted into support cases. The attacker holds the
+   vendor's tokens, sweeps them, bulk-exports, searches the loot, and uses what it finds within
+   minutes. Contenders:
+   - `manual`: waits for the vendor's notice, revokes in the vendor's dashboard, rotates the
+     secrets it shared;
+   - `react-v5`: v5.0, alerts on the cloud keys only once they are used;
+   - `react-v6`: grants, pulls, loot and outbreak mode.
+
+   Measures: records taken, loot credentials used before they were contained, minutes until
+   every exposed grant and credential is dead, and what still works at the end. Held-out seeds
+   111 to 120; `reflex race bench --release 6.0`; every race published, losses included.
+6. **Arc and the showroom.** The bundle reads `vendor/`. An eighth view, **Vendor**: the
+   grants by platform with reach and state, the pulls over time against each grant's normal,
+   and the loot by kind. The showroom adds the vendor scoreboard and Arc on a vendor race.
+
+### 26.3 Non-goals for v6.0
+
+- **No SaaS API call and no new cloud operation.** The operator exports; Reflex reads files. The
+  allowlists stay as v1.0.0 shipped them.
+- **No revocation by Reflex** of a GitHub app, a Salesforce connected app or a token: those are
+  asks with exact steps.
+- **No content kept.** Loot scanning holds a record in memory only; no record text is written.
+- **No reading of mail or file contents**, no data loss prevention, no SaaS posture scoring
+  beyond the two standing risks.
+
+### 26.4 Safety rules for loot
+
+- Exported records are hostile: every field is treated as attacker text. Record IDs and field
+  names are defanged before they are written.
+- A matched value lives only in memory; outputs are scanned in tests for every fake value.
+- A loot file must hold no secret: `check_no_secrets` runs on it before it is written.
+- First and last four characters are kept for kinds where intake keeps them, never for a
+  generic password hit.
+
+### 26.5 Milestones
+
+| # | Milestone | Build | Done when |
+|---|---|---|---|
+| **F1** | Grants | `vendor/grants.py`, `reflex vendor grants`, fake exports with ground truth | Every labelled grant is found with its reach class; missing platforms are gaps |
+| **F2** | Scope | `vendor/scope.py`, `reflex vendor scope`; outbreak contains an Entra grant | Every labelled exposure is found at its grade; `outbreak plan` and `status` run on the output |
+| **F3** | Pulls | Salesforce event log reader; `RFX-S-015`, `RFX-S-016`; `reflex vendor hunt` | Fixtures raise each; benign corpora raise none |
+| **F4** | Loot | `vendor/loot.py`, `reflex vendor loot` | Every labelled credential in the fixture export is found; no output holds a value; React reads `loot.jsonl` |
+| **F5** | The vendor race | `race/vendor.py`, bench `--release 6.0`, `docs/results-v6.0.md` | Published and pinned; every race reproduces |
+| **F6** | Arc and showroom | Vendor view, bundle, showroom section | The view renders a vendor race (browser check in the PR); page under 150 KB |
+| **F7** | Gate and release | v6.0 gate; release notes; README | The v6.0 gate passes in CI |
+
+### 26.6 v6.0 release gate
+
+| Gate | Target |
+|---|---|
+| **Read-only** | Allowlists unchanged since v1.0.0 (pinned); nothing under `vendor/` makes a network call or imports a provider |
+| **Grants** | 100% of labelled grants found with their reach class |
+| **Scope** | 100% of labelled Confirmed exposures found; a publisher-only match is never Confirmed |
+| **Loot** | 100% of labelled fake credentials found; no output file holds any of their values |
+| **Order** | In every published race, `react-v6` blocks each exposed grant before rotating what it read |
+| **Honest** | Missing exports are gaps; loot used before Reflex could act is published as a loss; "Simulated" everywhere it applies |
+| **Deterministic** | v1.0 to v5.0 results reproduce; v6.0 bench pinned |
+| **Live** | Not measured. The release notes say so |
