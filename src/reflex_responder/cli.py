@@ -440,6 +440,19 @@ def _agent_inputs(
         _fail(f"--agents or --members: {exc}")
 
 
+def _person_links(users: Path | None) -> dict[str, str] | None:
+    """v8.0: GitHub login to the person's sign-in name, from users.json."""
+    if users is None:
+        return None
+    from reflex_responder.sessions.scope import read_people
+
+    try:
+        people = read_people(users)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        _fail(f"--users: {exc}")
+    return {p.github.lower(): p.name for p in people.people if p.github}
+
+
 def _sense_core(
     paths: list[Path],
     *,
@@ -456,6 +469,7 @@ def _sense_core(
     maturity: str = DEFAULT_MATURITY,
     agents: Path | None = None,
     members: Path | None = None,
+    users: Path | None = None,
 ) -> tuple[SenseRun, list[Alert], list[Alert]]:
     """Run Sense as ``reflex sense`` does and save its files. Returns the run, the alerts, and
     alerts built from the signals the policy suppressed."""
@@ -471,6 +485,7 @@ def _sense_core(
         found = load_leaks(leaks) if leaks else None
         own = Responders.of(responder or [])
         held, people = _agent_inputs(agents, members)
+        links = _person_links(users)
         result = sense_run(
             paths,
             window=span,
@@ -491,6 +506,15 @@ def _sense_core(
         typer.echo(
             "Gap: workflow runs were given without --agents and --members, so RFX-S-017 "
             "(an agent started by an outsider) can't be checked."
+        )
+    if result.people.signins:
+        typer.echo(
+            f"Read {len(result.people.signins)} people's sign-in(s) for RFX-S-019 and RFX-S-020."
+        )
+    if result.people.tokens and links is None:
+        typer.echo(
+            "Gap: GitHub OAuth tokens were read without --users, so a new token after a risky "
+            "sign-in (RFX-S-020) can't be joined to its person."
         )
     rows = result.summary()
     if not rows:
@@ -527,6 +551,7 @@ def _sense_core(
             own=own,
             agents=held,
             members=people,
+            links=links,
         ),
         rules,
     )
@@ -627,6 +652,14 @@ def sense(
         Path | None,
         typer.Option(help="v7.0: gh api orgs/ORG/members --paginate, as JSON.", exists=True),
     ] = None,
+    users: Annotated[
+        Path | None,
+        typer.Option(
+            help="v8.0: users.json (each person's Entra, GitHub and AWS IDs), so a GitHub token "
+            "after a risky sign-in raises RFX-S-020.",
+            exists=True,
+        ),
+    ] = None,
 ) -> None:
     """Read exported logs, learn what each credential normally does, and flag what isn't.
 
@@ -649,6 +682,7 @@ def sense(
         maturity=maturity,
         agents=agents,
         members=members,
+        users=users,
     )
     if fmt == "ocsf":
         from reflex_responder.sense import interop
@@ -725,6 +759,14 @@ def shadow(
         Path | None,
         typer.Option(help="v7.0: gh api orgs/ORG/members --paginate, as JSON.", exists=True),
     ] = None,
+    users: Annotated[
+        Path | None,
+        typer.Option(
+            help="v8.0: users.json (each person's Entra, GitHub and AWS IDs), so a GitHub token "
+            "after a risky sign-in raises RFX-S-020.",
+            exists=True,
+        ),
+    ] = None,
 ) -> None:
     """Run Sense, apply a policy, and write what Reflex WOULD have done. Nothing is done.
 
@@ -748,6 +790,7 @@ def shadow(
         policy_name=target.name,
         agents=agents,
         members=members,
+        users=users,
     )
     decisions = _with_children(
         decide(raised, rules, result.baseline, suppressed=quiet), rules, result
@@ -1134,6 +1177,14 @@ def react(
         Path | None,
         typer.Option(help="v7.0: gh api orgs/ORG/members --paginate, as JSON.", exists=True),
     ] = None,
+    users: Annotated[
+        Path | None,
+        typer.Option(
+            help="v8.0: users.json (each person's Entra, GitHub and AWS IDs), so a GitHub token "
+            "after a risky sign-in raises RFX-S-020.",
+            exists=True,
+        ),
+    ] = None,
 ) -> None:
     """Run Sense and the policy on LOGS and queue each would_act decision; with --apply-due,
     carry out what is due. Nothing changes anywhere without --execute.
@@ -1165,6 +1216,7 @@ def react(
             policy_name=policy.name,
             agents=agents,
             members=members,
+            users=users,
         )
         decisions = _with_children(
             decide(raised, rules, result.baseline, suppressed=quiet), rules, result

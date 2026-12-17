@@ -11,6 +11,10 @@ Formats, told apart by shape:
 - Reflex's own ``timeline.jsonl``.
 - GitHub workflow runs (v7.0): ``{"workflow_runs": [...]}`` as the REST API lists them. They
   are not events: they say who started an agent's workflow (``RFX-S-017``).
+- People's records (v8.0): a person's Entra sign-ins, devices and security info, GitHub OAuth
+  token use and IAM Identity Center events are read by ``sessions.signins`` into
+  ``LogFile.people``, never into events, so no credential detector sees them
+  (``RFX-S-019``, ``RFX-S-020``).
 
 Records that name no credential (an AWS service acting on its own, a person in the GitHub web
 UI) are counted as skipped: Sense works per credential.
@@ -28,7 +32,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from reflex_responder.models import Event
 from reflex_responder.providers.aws_trace import is_caller_call, to_event
@@ -36,6 +40,9 @@ from reflex_responder.providers.entra import signin_event
 from reflex_responder.providers.github import audit_event
 from reflex_responder.sense import salesforce
 from reflex_responder.sense.salesforce import Pull
+
+if TYPE_CHECKING:
+    from reflex_responder.sessions.signins import Records
 
 GZIP_MAGIC = b"\x1f\x8b"
 
@@ -118,6 +125,7 @@ class LogFile:
     pulls: list[Pull] = field(default_factory=list)  # v6.0: rows an integration read
     runs: list[WorkflowRun] = field(default_factory=list)  # v7.0: who started which workflow
     secret_reads: list[SecretRead] = field(default_factory=list)  # v7.0: secrets read
+    people: Records | None = None  # v8.0: people's sign-ins and what followed them
 
 
 @dataclass(frozen=True)
@@ -567,6 +575,9 @@ def _records(path: Path, fmt: str, records: list[Any]) -> LogFile:
             _hold(out, hold)
     if fmt == "records":
         out.format = "+".join(sorted(kinds)) or "empty"
+    from reflex_responder.sessions.signins import from_records as people_of  # no import cycle
+
+    out.people = people_of(records)
     return out
 
 

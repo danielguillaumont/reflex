@@ -91,6 +91,14 @@ policies:
   - name: aws-session-secret-harvest
     when: {detectors: [RFX-S-018], provider: aws}
     do: aws.revoke_role_sessions
+  # v8.0: a phished person. No reversible action exists for a person's sign-in, so the rule
+  # asks; the answer is reflex sessions scope, then plan.
+  - name: phished-person
+    when: {detectors: [RFX-S-019, RFX-S-020], provider: entra}
+    do: entra.evict_person
+  - name: phished-person-github
+    when: {detectors: [RFX-S-020], provider: github}
+    do: github.evict_person
   - name: github-decoy-or-leaked-token
     when: {detectors: [RFX-S-001, RFX-S-002, RFX-S-003, RFX-S-007, RFX-S-008, RFX-S-009, RFX-S-010, RFX-S-011], provider: github}
     do: github.revoke_token

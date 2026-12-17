@@ -126,3 +126,26 @@ actions:
     applies_to: [github-foothold]
     verified: false
     human: "Review and remove {credential}, made by {principal}."
+  # v8.0: a phished person. Nothing about a person's sign-in is reversible from outside, and
+  # the order matters (device, method, sessions, password), so Reflex only asks: the person
+  # who answers runs reflex sessions scope, then plan, which prints each step.
+  - id: entra.evict_person
+    provider: entra
+    tier: 2
+    call: "None by Reflex: delete the person's rogue devices, remove methods, revoke sessions, reset the password, in that order"
+    undo: "None: the person signs in again and re-registers what was theirs."
+    permission: "Cloud Device Administrator and Authentication Administrator, or higher"
+    breaks: "The person's other sessions and devices, until they sign in again."
+    applies_to: [person]
+    verified: false
+    human: "reflex sessions scope <logs> --users users.json --out sessions/ && reflex sessions plan --dir sessions/"
+  - id: github.evict_person
+    provider: github
+    tier: 2
+    call: "None by Reflex: revoke the OAuth app's authorisation for the person, then review what the token pushed"
+    undo: "None: the person authorises the app again."
+    permission: "The person, or an org owner for SAML-authorised credentials"
+    breaks: "The person's use of that OAuth app, until they authorise it again."
+    applies_to: [person]
+    verified: false
+    human: "reflex sessions scope <logs> --users users.json --out sessions/ && reflex sessions plan --dir sessions/"

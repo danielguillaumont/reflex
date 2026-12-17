@@ -1,0 +1,65 @@
+{
+ "_note": "FAKE people.",
+ "people": [
+  {
+   "name": "person01@example.com",
+   "entra": "00000000-0000-4000-8000-000000000100",
+   "github": "person01-dev"
+  },
+  {
+   "name": "person02@example.com",
+   "entra": "00000000-0000-4000-8000-000000000101",
+   "github": "person02-dev"
+  },
+  {
+   "name": "person03@example.com",
+   "entra": "00000000-0000-4000-8000-000000000102",
+   "github": "person03-dev"
+  },
+  {
+   "name": "person04@example.com",
+   "entra": "00000000-0000-4000-8000-000000000103",
+   "github": "person04-dev"
+  },
+  {
+   "name": "person05@example.com",
+   "entra": "00000000-0000-4000-8000-000000000104",
+   "github": "person05-dev"
+  },
+  {
+   "name": "person06@example.com",
+   "entra": "00000000-0000-4000-8000-000000000105",
+   "github": "person06-dev"
+  },
+  {
+   "name": "person07@example.com",
+   "entra": "00000000-0000-4000-8000-000000000106",
+   "github": "person07-dev"
+  },
+  {
+   "name": "person08@example.com",
+   "entra": "00000000-0000-4000-8000-000000000107",
+   "github": "person08-dev"
+  },
+  {
+   "name": "person09@example.com",
+   "entra": "00000000-0000-4000-8000-000000000108",
+   "github": "person09-dev"
+  },
+  {
+   "name": "person10@example.com",
+   "entra": "00000000-0000-4000-8000-000000000109",
+   "github": "person10-dev"
+  },
+  {
+   "name": "person11@example.com",
+   "entra": "00000000-0000-4000-8000-000000000110",
+   "github": "person11-dev"
+  },
+  {
+   "name": "person12@example.com",
+   "entra": "00000000-0000-4000-8000-000000000111",
+   "github": "person12-dev"
+  }
+ ]
+}

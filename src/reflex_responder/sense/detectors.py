@@ -23,6 +23,7 @@ from reflex_responder.sense.logs import (
 from reflex_responder.sense.networks import KnownNetworks
 from reflex_responder.sense.salesforce import APP_PREFIX, Pull
 from reflex_responder.sense.signals import Signal, evidence, networks, when
+from reflex_responder.sessions import signins as people_logs
 from reflex_responder.timeline import DEFAULT as DEFAULT_OWN
 from reflex_responder.timeline import Responders, posing
 
@@ -44,6 +45,8 @@ BULK_PULL = "RFX-S-015"
 INTEGRATION_SWEEP = "RFX-S-016"
 AGENT_RUN = "RFX-S-017"
 SECRET_HARVEST = "RFX-S-018"  # noqa: S105 - a detector ID
+PHISHED_SIGNIN = "RFX-S-019"
+PERSON_FOOTHOLD = "RFX-S-020"
 # The detectors v0.2 to v1.0 shipped. Published v0.3 and v1.0 results replay with these.
 UP_TO_V1 = frozenset({HONEY, LEAK, BURST, SESSION, AI_SPEND, WORKLOAD})
 UP_TO_V2 = UP_TO_V1 | {EXPOSED, SWEEP}
@@ -1433,6 +1436,209 @@ def secret_harvest(reads: list[SecretRead], *, since: datetime) -> list[Signal]:
                 evidence=[x.raw_ref for x in hour if x.raw_ref][:50],
                 first_event=first.time,
                 networks=ips,
+            )
+        )
+    return out
+
+
+# v8.0: people's sign-ins (BUILD_PLAN 28.2 goal 2). Kept apart from credential events, so no
+# earlier detector sees them.
+SESSION_HOP = timedelta(hours=1)
+PERSON_FOLLOW = timedelta(hours=24)
+PERSON_MIN_HISTORY = 3  # earlier sign-ins before a person's new network counts as new
+PERSON_SOURCE = "entra:person"
+PERSON_GITHUB = "github:person"
+
+
+def _who(user_id: str | None, upn: str | None) -> str:
+    return (upn or user_id or "unknown").lower()
+
+
+def _first_device_code(
+    people: people_logs.Records, since: datetime
+) -> list[tuple[people_logs.SignIn, people_logs.SignIn | None]]:
+    """Each person's device code sign-ins from ``since``, when they had none before it, with
+    the first use of the same session from another network within an hour (or None)."""
+    before = {
+        _who(s.user_id, s.upn) for s in people.signins if s.device_code and s.ok and s.at < since
+    }
+    out = []
+    seen: set[tuple[str, str | None]] = set()
+    for s in sorted(people.signins, key=lambda x: x.at):
+        who = _who(s.user_id, s.upn)
+        if s.at < since or not (s.interactive and s.device_code and s.ok) or who in before:
+            continue
+        if (who, s.session) in seen:
+            continue
+        seen.add((who, s.session))
+        here = people_logs.network(s.ip)
+        hop = next(
+            (
+                x
+                for x in sorted(people.signins, key=lambda x: x.at)
+                if x.session
+                and x.session == s.session
+                and s.at <= x.at <= s.at + SESSION_HOP
+                and people_logs.network(x.ip) not in (None, here)
+            ),
+            None,
+        )
+        out.append((s, hop))
+    return out
+
+
+def phished_signin(people: people_logs.Records, *, since: datetime) -> list[Signal]:
+    """A person's device code sign-in, when they never used device code before. The attacker
+    starts the flow and the person types its code on the real sign-in page: the campaigns in
+    docs/landscape-v8.md. High when the app is the Microsoft Authentication Broker (it can
+    register a device) or the session is used from another network within the hour."""
+    out = []
+    for s, hop in _first_device_code(people, since):
+        broker = s.app == people_logs.BROKER_APP
+        high = broker or hop is not None
+        why = []
+        if broker:
+            why.append("to the Microsoft Authentication Broker, which can register a device")
+        if hop is not None:
+            why.append(f"its session was used from {hop.ip} at {when(hop.at)}")
+        out.append(
+            Signal(
+                detector=PHISHED_SIGNIN,
+                title="Phished sign-in",
+                credential=f"person:{_who(s.user_id, s.upn)}",
+                principal=s.upn or s.user_id,
+                source=PERSON_SOURCE,
+                time=hop.at if hop is not None and not broker else s.at,
+                severity=Severity.HIGH if high else Severity.MEDIUM,
+                reason=(
+                    f"A device code sign-in to {s.app_name} at {when(s.at)}, and this person "
+                    "never signed in that way before"
+                    + (f": {'; '.join(why)}" if why else "")
+                    + ". Ask them whether they typed a code someone sent them; if not, run "
+                    "reflex sessions scope. A password reset alone doesn't end it."
+                ),
+                evidence=[f"session {s.session}" if s.session else f"sign-in {when(s.at)}"],
+                first_event=s.at,
+                networks=sorted({x for x in (s.ip, hop.ip if hop else None) if x}),
+            )
+        )
+    return out
+
+
+def _risky(people: people_logs.Records, since: datetime) -> dict[str, list[datetime]]:
+    """When each person had a risky sign-in: a first device code sign-in, or an interactive
+    sign-in from a network they never used after at least ``PERSON_MIN_HISTORY`` sign-ins."""
+    out: dict[str, list[datetime]] = defaultdict(list)
+    for s, _ in _first_device_code(people, since):
+        out[_who(s.user_id, s.upn)].append(s.at)
+    history: dict[str, list[people_logs.SignIn]] = defaultdict(list)
+    for s in sorted(people.signins, key=lambda x: x.at):
+        who = _who(s.user_id, s.upn)
+        past = history[who]
+        if s.at >= since and s.interactive and s.ok and len(past) >= PERSON_MIN_HISTORY:
+            known = {people_logs.network(x.ip) for x in past}
+            if people_logs.network(s.ip) not in known:
+                out[who].append(s.at)
+        if s.ok:
+            past.append(s)
+    return out
+
+
+def person_foothold(
+    people: people_logs.Records,
+    *,
+    since: datetime,
+    links: dict[str, str] | None = None,
+) -> list[Signal]:
+    """Within a day of a person's risky sign-in, the same person registers a device or security
+    info (high), or a new GitHub OAuth token of theirs with workflow scope is used (medium).
+    A device's token survives a password reset. Without a risky sign-in, nothing: people get
+    new phones. ``links`` maps a GitHub login to the person's sign-in name (from users.json)."""
+    risky = _risky(people, since)
+
+    def after(who: str, t: datetime) -> datetime | None:
+        return next((r for r in sorted(risky.get(who, [])) if r <= t <= r + PERSON_FOLLOW), None)
+
+    out = []
+    devices: set[str] = set()
+    for d in sorted(people.devices, key=lambda x: x.at):
+        who = _who(d.user_id, d.upn)
+        if d.at < since or not d.ok or d.op == "delete" or d.device in devices:
+            continue
+        if (r := after(who, d.at)) is None:
+            continue
+        devices.add(d.device)  # registering it and adding its owner are one foothold
+        out.append(
+            Signal(
+                detector=PERSON_FOOTHOLD,
+                title="Device registered after a risky sign-in",
+                credential=f"person:{who}",
+                principal=d.upn or d.user_id,
+                source=PERSON_SOURCE,
+                time=d.at,
+                severity=Severity.HIGH,
+                reason=(
+                    f"Device {d.name} was registered for this person at {when(d.at)}, "
+                    f"{int((d.at - r).total_seconds() // 60)} min after a risky sign-in. Its "
+                    "token survives a password reset: delete the device first, then revoke "
+                    "sessions (reflex sessions plan)."
+                ),
+                evidence=[f"device {d.device}"],
+                first_event=r,
+                networks=[d.ip] if d.ip else [],
+            )
+        )
+    for m in sorted(people.methods, key=lambda x: x.at):
+        who = _who(m.user_id, m.upn)
+        if m.at < since or not m.ok or m.op != "register" or (r := after(who, m.at)) is None:
+            continue
+        out.append(
+            Signal(
+                detector=PERSON_FOOTHOLD,
+                title="Security info registered after a risky sign-in",
+                credential=f"person:{who}",
+                principal=m.upn or m.user_id,
+                source=PERSON_SOURCE,
+                time=m.at,
+                severity=Severity.HIGH,
+                reason=(
+                    f"{m.method} was registered for this person at {when(m.at)}, "
+                    f"{int((m.at - r).total_seconds() // 60)} min after a risky sign-in. Ask "
+                    "them; if it isn't theirs, remove it before resetting the password."
+                ),
+                evidence=[f"security info {when(m.at)}"],
+                first_event=r,
+                networks=[m.ip] if m.ip else [],
+            )
+        )
+    first_use: dict[str, datetime] = {}
+    for x in people.tokens:
+        first_use[x.token] = min(first_use.get(x.token, x.at), x.at)
+    done: set[str] = set()
+    for x in sorted(people.tokens, key=lambda x: x.at):
+        person = (links or {}).get(x.login.lower())
+        if person is None or x.token in done or "workflow" not in x.scopes:
+            continue
+        if first_use[x.token] < since or (r := after(person, x.at)) is None:
+            continue
+        done.add(x.token)
+        out.append(
+            Signal(
+                detector=PERSON_FOOTHOLD,
+                title="New GitHub token after a risky sign-in",
+                credential=f"person:{person}",
+                principal=x.login,
+                source=PERSON_GITHUB,
+                time=x.at,
+                severity=Severity.MEDIUM,
+                reason=(
+                    f"A GitHub OAuth token of {x.login} with workflow scope was first used at "
+                    f"{when(x.at)}, after a risky sign-in. Ask them; if it isn't theirs, revoke "
+                    "the app's authorisation and review what it pushed."
+                ),
+                evidence=[f"hashed token {x.token}"],
+                first_event=r,
+                networks=[x.ip] if x.ip else [],
             )
         )
     return out

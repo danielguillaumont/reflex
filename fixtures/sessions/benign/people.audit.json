@@ -1,0 +1,85 @@
+{
+ "value": [
+  {
+   "id": "fake-benign-audit-001",
+   "category": "UserManagement",
+   "activityDisplayName": "User registered security info",
+   "activityDateTime": "2026-11-22T10:00:00Z",
+   "result": "success",
+   "initiatedBy": {
+    "user": {
+     "id": "00000000-0000-4000-8000-000000000104",
+     "userPrincipalName": "person05@example.com",
+     "ipAddress": "198.51.100.104"
+    }
+   },
+   "targetResources": [
+    {
+     "id": "00000000-0000-4000-8000-000000000104",
+     "userPrincipalName": "person05@example.com",
+     "type": "User"
+    }
+   ],
+   "additionalDetails": [
+    {
+     "key": "Method",
+     "value": "Authenticator app"
+    }
+   ]
+  },
+  {
+   "id": "fake-benign-audit-002",
+   "category": "Device",
+   "activityDisplayName": "Register device",
+   "activityDateTime": "2026-11-22T10:30:00Z",
+   "result": "success",
+   "initiatedBy": {
+    "user": {
+     "id": "00000000-0000-4000-8000-000000000104",
+     "userPrincipalName": "person05@example.com",
+     "ipAddress": "198.51.100.104"
+    }
+   },
+   "targetResources": [
+    {
+     "id": "fake-benign-device-05",
+     "displayName": "PERSON05-LAPTOP",
+     "type": "Device"
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000104",
+     "userPrincipalName": "person05@example.com",
+     "type": "User"
+    }
+   ],
+   "additionalDetails": []
+  },
+  {
+   "id": "fake-benign-audit-003",
+   "category": "UserManagement",
+   "activityDisplayName": "User registered security info",
+   "activityDateTime": "2026-11-25T09:00:00Z",
+   "result": "success",
+   "initiatedBy": {
+    "user": {
+     "id": "00000000-0000-4000-8000-000000000105",
+     "userPrincipalName": "person06@example.com",
+     "ipAddress": "198.51.100.105"
+    }
+   },
+   "targetResources": [
+    {
+     "id": "00000000-0000-4000-8000-000000000105",
+     "userPrincipalName": "person06@example.com",
+     "type": "User"
+    }
+   ],
+   "additionalDetails": [
+    {
+     "key": "Method",
+     "value": "Authenticator app"
+    }
+   ]
+  }
+ ]
+}
