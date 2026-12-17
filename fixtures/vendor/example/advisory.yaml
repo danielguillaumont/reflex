@@ -1,0 +1,16 @@
+# Fake vendor advisory for tests: Example Chat's OAuth tokens were stolen. Nothing here is real.
+name: Example Chat OAuth tokens stolen (fake)
+vendor: Example Chat
+window:
+  from: 2026-12-12T00:00:00Z
+  to: 2026-12-14T23:59:59Z
+apps:
+  entra: ["00000000-0000-4000-8000-0000000000d1"]
+  salesforce: ["Example Chat for Salesforce"]
+publisher:
+  names: ["Example Chat*", "example-chat*"]
+  ids: ["9100001"]
+secrets_taken: true
+iocs:
+  networks: ["203.0.113.0/24"]
+  user_agents: ["python-requests/2.32.4"]

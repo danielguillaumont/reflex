@@ -1,0 +1,21 @@
+{
+  "_fake": "FAKE: what reflex vendor scope must find in fixtures/vendor/example.",
+  "exposed": {
+    "entra:00000000-0000-4000-8000-0000000000d1": "confirmed",
+    "salesforce:Example Chat for Salesforce": "confirmed",
+    "entra:00000000-0000-4000-8000-0000000000d2": "possible",
+    "github:example-chat-bot": "possible",
+    "AKIA000000061EXAMPLE": "confirmed",
+    "sha256:00000000000000000000000000000000000000000000000000000000000000c7": "confirmed",
+    "AKIA000000071EXAMPLE": "confirmed",
+    "sha256:00000000000000000000000000000000000000000000000000000000000000c8": "confirmed"
+  },
+  "not_exposed": [
+    "entra:00000000-0000-4000-8000-0000000000d3",
+    "entra:00000000-0000-4000-8000-0000000000d4",
+    "github:deploy-helper",
+    "github:docs-reader",
+    "salesforce:Paper Forms Connector",
+    "salesforce:Legacy Survey"
+  ]
+}

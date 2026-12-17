@@ -63,3 +63,53 @@ sf data query --json --query "SELECT Id, AppName, UserId, CreatedDate, LastUsedD
 TODO(verify): OauthToken field names against Salesforce's object reference. The token list has no
 scopes; add a `Scopes` value per row from the connected app's settings (for example
 `api refresh_token`) to get a reach class. Without it, reach is unknown.
+
+## 2. Scope: what the breach exposed
+
+Write what the vendor or an advisory says as a YAML file:
+
+```yaml
+name: Example Chat OAuth tokens stolen
+vendor: Example Chat
+window: {from: 2026-12-12T00:00:00Z, to: 2026-12-14T23:59:59Z}
+apps:                      # what the advisory names, per platform
+  entra: ["<app ID>"]
+  github: ["<app slug>"]
+  salesforce: ["<connected app name>"]
+publisher:                 # to catch the vendor's other apps
+  names: ["Example Chat*"]
+  ids: ["<verified publisher ID or owner tenant>"]
+secrets_taken: true        # the vendor says its store of customer secrets was taken
+iocs: {networks: ["203.0.113.0/24"], user_agents: ["python-requests/2.32.4"]}
+```
+
+List what you gave the vendor in `shared.yaml`, by ID or fingerprint only (Reflex refuses a file
+that looks like it holds a value):
+
+```yaml
+shared:
+  - {credential: AKIA..., kind: aws_access_key, label: S3 export key, principal: arn:aws:iam::...:user/x}
+  - {credential: "sha256:...", kind: openai_api_key, label: AI assist key}
+```
+
+Then:
+
+```bash
+uv run reflex vendor scope --advisory advisory.yaml --grants vendor/ \
+  --shared shared.yaml --loot vendor/ --out outbreak/
+uv run reflex outbreak plan --dir outbreak/ --reach outbreak/reach.yaml
+```
+
+| Exposed | Grade |
+|---|---|
+| A grant whose app the advisory names | Confirmed |
+| Another app from the same publisher or name | Possible: vendors publish several apps |
+| A credential you gave the vendor | Confirmed if its secret store was taken, Possible otherwise |
+| A credential found in the data (`vendor loot`) | Confirmed |
+
+The output is an outbreak list ([outbreak.md](outbreak.md)), so everything from there works:
+`plan` blocks each grant before the keys found in what it could read, `declare` lets React
+disable a Confirmed Entra grant's service principal (v0.4's reversible action, under
+`caps.outbreak`), and `status` exits 9 until every grant is disabled or marked and every
+credential is proven dead or marked. GitHub and Salesforce grants are steps for a person, given
+in the plan.

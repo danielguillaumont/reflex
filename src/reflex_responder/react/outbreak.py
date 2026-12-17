@@ -29,7 +29,7 @@ def contain(c: Listed, entra_tenant: str | None) -> tuple[str, Target, str | Non
             return "aws.deactivate_access_key", target, f"{c.principal} isn't an IAM user"
         target.user = resource.rsplit("/", 1)[-1]
         return "aws.deactivate_access_key", target, None
-    if c.kind == "entra_client_secret":
+    if c.kind in ("entra_client_secret", "entra_app_grant"):
         target = Target(provider="entra", where=entra_tenant, app_id=c.principal)
         if not c.principal or not GUID.match(c.principal):
             return "entra.disable_service_principal", target, "the inventory names no app ID"
