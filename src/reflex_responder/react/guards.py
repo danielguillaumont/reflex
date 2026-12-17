@@ -1,8 +1,12 @@
 """The guards, re-checked at the moment an action would be carried out (BUILD_PLAN 19.1).
 
 Order: kill switch, ``--execute``, ``mode: react``, a resolved target, Tier 1, scope,
-never-list, caps. A refusal is either temporary (the action stays pending and is tried again
-on the next run) or final (the action is marked ``refused``)."""
+never-list, caps. An action outbreak mode queued (v5.0) passes the same guards up to the
+never-list, then outbreak's own: a declaration in force that lists the credential, earlier waves
+done, and ``caps.outbreak`` instead of the normal caps.
+
+A refusal is either temporary (the action stays pending and is tried again on the next run) or
+final (the action is marked ``refused``)."""
 
 from __future__ import annotations
 
@@ -53,8 +57,12 @@ def check(
         )
     if policy.never.matches(action.credential, action.principal):
         return Refusal("the credential or principal is on the never-list", final=True)
+    if action.wave is not None:
+        return _outbreak(action, policy, state, now)
     applied = [
-        a.applied_at for a in state.actions.values() if a.applied_at and a.status == "applied"
+        a.applied_at
+        for a in state.actions.values()
+        if a.applied_at and a.status == "applied" and a.wave is None
     ]
     hour = sum(1 for t in applied if now - HOUR < t <= now)
     day = sum(1 for t in applied if now - DAY < t <= now)
@@ -63,4 +71,40 @@ def check(
         return Refusal(f"cap reached: {hour} action(s) in the last hour", final=False)
     if day >= per_day:
         return Refusal(f"cap reached: {day} action(s) in the last day", final=False)
+    return None
+
+
+def _outbreak(action: PendingAction, policy: Policy, state: State, now: datetime) -> Refusal | None:
+    from reflex_responder.outbreak.mode import active
+
+    d = active(state.folder, now)
+    if d is None:
+        return Refusal("outbreak mode isn't declared, or has ended or expired", final=True)
+    listed = d.listed(action.credential)
+    if listed is None or listed.grade != "confirmed" or action.alert != d.id:
+        return Refusal(
+            f"{action.credential} isn't a Confirmed credential on declaration {d.id}", final=True
+        )
+    wave = action.wave or 0
+    earlier = [
+        a.wave
+        for a in state.actions.values()
+        if a.wave is not None and a.wave < wave and a.alert == d.id and a.status == "pending"
+    ]
+    if earlier:
+        return Refusal(f"wave {action.wave} waits for wave {min(earlier)}", final=False)
+    if policy.caps.outbreak == 0:
+        return Refusal(
+            "caps.outbreak is 0 (off): outbreak mode queues but doesn't act", final=False
+        )
+    used = sum(
+        1
+        for a in state.actions.values()
+        if a.wave is not None
+        and a.status == "applied"
+        and a.applied_at is not None
+        and now - HOUR < a.applied_at <= now
+    )
+    if used >= policy.caps.outbreak:
+        return Refusal(f"outbreak cap reached: {used} action(s) in the last hour", final=False)
     return None

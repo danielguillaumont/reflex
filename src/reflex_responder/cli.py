@@ -1080,6 +1080,7 @@ def react(
     if not rules.acts:
         _fail(f"{policy.name} is in {rules.mode} mode; use `reflex shadow`, or set mode: react")
     st = _state(state)
+    _queue_outbreak(st, rules, entra_tenant)
     if paths:
         result, raised, quiet = _sense_core(
             paths,
@@ -1926,6 +1927,31 @@ def outbreak_scope(
         raise typer.Exit(code=EXIT_SIGNALS)
 
 
+def _queue_outbreak(st: Any, rules: Any, entra_tenant: str | None) -> None:
+    """v5.0: while outbreak mode is declared, queue containment for its list before any alert."""
+    from reflex_responder.outbreak.mode import active
+    from reflex_responder.react.outbreak import enqueue as enqueue_outbreak
+
+    now = datetime.now(UTC)
+    d = active(st.folder, now)
+    if d is None:
+        return
+    added, human = enqueue_outbreak(d, rules, st, now=now, entra_tenant=entra_tenant)
+    st.save()
+    left = d.expires_at - now
+    typer.echo(
+        f"Outbreak mode {d.id} until {d.expires_at.strftime('%Y-%m-%d %H:%M')} UTC "
+        f"({int(left.total_seconds() // 3600)}h left): queued {len(added)} action(s)."
+    )
+    for a in added:
+        why = f"  [unresolved: {a.unresolved}]" if a.unresolved else ""
+        typer.echo(f"  wave {a.wave}: {_show(a)}{why}")
+    if human:
+        typer.echo(f"  {len(human)} Confirmed credential(s) need a person: see the plan.")
+    if rules.caps.outbreak == 0:
+        typer.echo("  caps.outbreak is 0 in the policy: these stay queued and never run.")
+
+
 @outbreak_app.command("plan")
 def outbreak_plan(
     folder: Annotated[
@@ -2038,3 +2064,47 @@ def outbreak_status(
     if s["wave"] is not None:
         typer.echo(f"Now: wave {s['wave']}.")
     raise typer.Exit(code=EXIT_OUTBREAK_OPEN)
+
+
+@outbreak_app.command("declare")
+def outbreak_declare(
+    folder: Annotated[Path, typer.Argument(help="The outbreak folder: scoped and planned.")],
+    state: StateOpt = DEFAULT_STATE,
+    expires: Annotated[str, typer.Option(help="How long it lasts: 90m, 12h. At most 48h.")] = "12h",
+    reason: Annotated[str, typer.Option(help="Why. Required; written to the ledger.")] = "",
+) -> None:
+    """Declare outbreak mode. While it lasts, `reflex react` queues containment for every
+    Confirmed exposed credential it can contain, wave by wave, under caps.outbreak. Every other
+    guard still applies. Only a person on the command line can declare it."""
+    from reflex_responder.outbreak import mode
+
+    try:
+        d = mode.declare(
+            folder, state, span=mode.parse_span(expires), reason=reason, now=datetime.now(UTC)
+        )
+    except (ValueError, OSError) as e:
+        typer.echo(f"Error: {e}", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    confirmed = sum(c.grade == "confirmed" for c in d.credentials)
+    typer.echo(
+        f"Declared {d.id} until {d.expires_at.strftime('%Y-%m-%d %H:%M')} UTC: "
+        f"{len(d.credentials)} credential(s), {confirmed} Confirmed."
+    )
+    typer.echo(f"Exposure list sha256 {d.exposure_sha256}, in the ledger.")
+    typer.echo("Run reflex react --apply-due --execute to act; reflex outbreak end to stop.")
+
+
+@outbreak_app.command("end")
+def outbreak_end(
+    state: StateOpt = DEFAULT_STATE,
+    reason: Annotated[str, typer.Option(help="Why. Required; written to the ledger.")] = "",
+) -> None:
+    """End outbreak mode now. Actions it queued that haven't run are refused at their next try."""
+    from reflex_responder.outbreak import mode
+
+    try:
+        d = mode.end(state, reason=reason, now=datetime.now(UTC))
+    except (ValueError, OSError) as e:
+        typer.echo(f"Error: {e}", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    typer.echo(f"Ended {d.id}.")

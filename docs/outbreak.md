@@ -91,6 +91,7 @@ an inventory that looks like it holds a secret.
 secrets:
   - {name: AWS_ACCESS_KEY_ID, scope: repo, repo: example-org/api,
      credential: AKIA...EXAMPLE, kind: aws_access_key, label: api deploy key,
+     principal: "arn:aws:iam::111111111111:user/api-deploy",   # for outbreak mode
      stored_in: ["aws-secretsmanager:arn:aws:secretsmanager:..."]}
   - {name: NPM_TOKEN, scope: org, visibility: selected, repos: [example-org/api],
      credential: "sha256:...", kind: npm_token}
@@ -159,3 +160,38 @@ A mark is weaker than a proof, and the output counts them apart. Use one where R
 retest: an npm or PyPI token, a webhook, a role's sessions. `mark` refuses a credential in a later
 wave while an earlier wave is still open (pass `--out-of-order` to say you know), and refuses
 anything that looks like a secret.
+
+## Outbreak mode
+
+```bash
+uv run reflex outbreak declare outbreak/ --state .reflex --expires 12h --reason "changed-files advisory"
+uv run reflex react --apply-due --execute --policy reflex.yaml --state .reflex
+uv run reflex outbreak end --state .reflex --reason "every key rotated"
+```
+
+In an outbreak the stolen keys are known before anyone uses them. Waiting for each one to set
+off an alert, one cap at a time, is what the [v5.0 race](results-v5.0.md) measures as too slow.
+Outbreak mode lets React contain them first:
+
+- **A person declares it,** on the command line, with a reason, for at most 48 hours. Nothing
+  else can: not an alert, a log or the console. `end` stops it at once.
+- **React queues containment for the list,** before any alert: the same Tier 1 actions an
+  alert would queue (deactivate an AWS key, disable an Entra app), for every Confirmed
+  credential on the declared list that has one, wave by wave. A credential no Tier 1 action
+  contains (a GitHub token, an npm token) is left to a person, from the plan. Possible
+  credentials are never contained automatically. The inventory's `principal` (an IAM user's
+  ARN, an Entra app ID) is what makes the target; without it the action is unresolved and
+  refused.
+- **Its own budget,** `caps.outbreak` in the policy, per hour. The default, 0, is off: outbreak
+  mode then queues but never acts. Only actions on the declared list use it, credential for
+  credential; an alert's actions use the normal caps, so a decoy alert can't spend it, and
+  outbreak actions don't use up the normal caps either.
+- **Every other guard still applies:** the kill switch, `--execute`, `mode: react`, scope, the
+  never-list, Tier 1 only, the ratify window (`reflex veto` stops any of them).
+- **In the ledger:** the declaration, a digest of what it covers (the exposure list's SHA-256,
+  the plan's, every credential, the expiry), and its end. `outbreak.json` in the state folder
+  holds the values; recompute the digest to check one against the other.
+
+```yaml
+caps: {per_hour: 3, per_day: 10, outbreak: 20}
+```

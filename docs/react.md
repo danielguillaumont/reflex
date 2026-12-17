@@ -81,6 +81,12 @@ Every action passes these checks **when it is carried out**, not only when it wa
 Guards 4 to 7 refuse for good (status `refused`). Guards 1 to 3 and the caps hold the action
 for the next run.
 
+An action **outbreak mode** queued (v5.0, [outbreak.md](outbreak.md#outbreak-mode)) passes
+guards 1 to 7 the same way. In place of guard 8 it needs: a declaration still in force that lists
+its credential as Confirmed, exactly; no earlier wave still pending; and room in
+`caps.outbreak` (per hour; 0, the default, holds it for ever). It never uses the normal caps,
+and alert actions never use `caps.outbreak`.
+
 Then each action:
 1. reads the target's current state (already contained: `noop`);
 2. makes the one call in BUILD_PLAN 19.5;
@@ -95,6 +101,7 @@ A failure is recorded with the provider's error code and never retried blindly.
 - `actions.json`: every action and its history;
 - `ledger.jsonl`: a hash-chained record of every queue event and cloud call, digests only;
 - the optional `STOP` file.
+- `outbreak.json` (v5.0): the outbreak declaration, while there is one.
 
 A ledger that has been edited stops every command.
 

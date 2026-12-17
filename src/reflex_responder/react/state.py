@@ -74,6 +74,9 @@ class PendingAction(BaseModel):
     before: dict[str, Any] | None = None
     after: dict[str, Any] | None = None
     notes: list[Note] = Field(default_factory=list)
+    wave: int | None = Field(
+        None, description="v5.0: queued by outbreak mode for this wave, not by an alert"
+    )
 
     def due(self, now: datetime) -> bool:
         return self.status == "pending" and (self.approved_at is not None or now >= self.due_at)

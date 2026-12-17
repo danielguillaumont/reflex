@@ -109,11 +109,12 @@ def apply_due(
 RANK = {"critical": 0, "high": 1, "medium": 2}
 
 
-def _order(a: PendingAction, policy: Policy) -> tuple[int, datetime, str]:
+def _order(a: PendingAction, policy: Policy) -> tuple[int, int, datetime, str]:
     """Due order: by severity first (v3.0, ``caps.order: severity``), so decoy alerts queued
-    earlier can't use up the caps before a critical one; otherwise by due time."""
+    earlier can't use up the caps before a critical one; then outbreak waves in order (v5.0;
+    0 for every other action); then by due time."""
     rank = RANK.get(a.severity or "", 3) if policy.caps.order == "severity" else 0
-    return rank, a.due_at, a.id
+    return rank, a.wave or 0, a.due_at, a.id
 
 
 def _carry_out(a: PendingAction, ex: Executor, state: State, now: datetime) -> str:

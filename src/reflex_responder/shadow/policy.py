@@ -96,6 +96,9 @@ class Caps(BaseModel):
     order: Literal["time", "severity"] = "time"
     # v3.0: actions an hour (and a day) that only a critical alert may use.
     reserve_critical: NonNegativeInt = 0
+    # v5.0: actions an hour that only outbreak mode may use, on credentials on the declared
+    # exposure list. 0, the default, is off: outbreak mode then queues but never acts.
+    outbreak: NonNegativeInt = 0
 
     @model_validator(mode="after")
     def _order(self) -> Caps:
