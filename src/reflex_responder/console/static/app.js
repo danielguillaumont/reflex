@@ -1,25 +1,755 @@
-// Arc, the console (BUILD_PLAN 24). Reads one bundle and draws it. Text is only ever set with
-// textContent: the bundle holds log text an attacker can write.
+// Arc, the console (BUILD_PLAN 24). Reads one bundle and draws it. No dependencies, no requests
+// but the bundle, no writes anywhere. Text is only ever set with textContent: the bundle holds
+// log text an attacker can write. Every action is a command for a human to copy.
 "use strict";
 (function () {
-  function load() {
-    var inline = document.getElementById("bundle");
-    if (inline) return Promise.resolve(JSON.parse(inline.textContent));
-    return fetch("bundle.json", { credentials: "same-origin", cache: "no-store" }).then(function (r) {
-      if (!r.ok) throw new Error("bundle: " + r.status);
-      return r.json();
-    });
-  }
+  var NS = "http://www.w3.org/2000/svg";
+  var VIEWS = [
+    { id: "arc", key: "1", name: "Arc", hint: "The incident as the reflex arc runs" },
+    { id: "timeline", key: "2", name: "Timeline", hint: "Attacker, logs and Reflex in lanes" },
+    { id: "blast", key: "3", name: "Blast", hint: "The leaked credential and what it made" },
+    { id: "queue", key: "4", name: "Queue", hint: "Actions, countdowns and the caps" },
+    { id: "gaps", key: "5", name: "Gaps", hint: "What was read, and what wasn't" },
+    { id: "asks", key: "6", name: "Asks", hint: "What waits for a human" }
+  ];
+  var B = null;
+  var current = "arc";
+  var main, nav, palette, help, tip, toast;
+  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // -- Small helpers ---------------------------------------------------------------------------
+
   function el(tag, cls, text) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
     if (text !== undefined && text !== null) e.textContent = String(text);
     return e;
   }
-  load().then(function (b) {
+  function add(parent) {
+    for (var i = 1; i < arguments.length; i++) if (arguments[i]) parent.appendChild(arguments[i]);
+    return parent;
+  }
+  function s(tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) if (Object.prototype.hasOwnProperty.call(attrs, k)) e.setAttribute(k, String(attrs[k]));
+    if (text !== undefined && text !== null) e.textContent = String(text);
+    return e;
+  }
+  function ms(iso) { var t = Date.parse(iso || ""); return isNaN(t) ? null : t; }
+  function clock(iso) { return iso ? String(iso).slice(11, 19) + "Z" : "-"; }
+  function dur(sec) {
+    if (sec === null || sec === undefined || isNaN(sec)) return "-";
+    sec = Math.round(sec);
+    if (sec < 0) return "-" + dur(-sec);
+    if (sec < 120) return sec + "s";
+    var m = Math.floor(sec / 60), r = sec % 60;
+    if (m < 120) return m + "m" + (r ? " " + r + "s" : "");
+    var h = Math.floor(m / 60);
+    return h + "h " + (m % 60) + "m";
+  }
+  function short(id) {
+    id = String(id || "");
+    return id.length > 22 ? id.slice(0, 10) + "…" + id.slice(-8) : id;
+  }
+  function count(list, f) { var n = 0; (list || []).forEach(function (x) { if (f(x)) n++; }); return n; }
+  function stateDir() {
+    var r = (B.read || []).filter(function (x) { return x.kind === "actions" || x.kind === "asks"; })[0];
+    if (!r) return ".reflex";
+    var parts = String(r.file).split("/");
+    parts.pop();
+    return parts.length ? parts.join("/") : ".";
+  }
+  function cmd(verb, id) { return "reflex " + verb + " " + id + " --state " + stateDir(); }
+  function dirOf(kind) {
+    var r = (B.read || []).filter(function (x) { return x.kind === kind; })[0];
+    if (!r) return stateDir();
+    var parts = String(r.file).split("/");
+    parts.pop();
+    return parts.length ? parts.join("/") : ".";
+  }
+  function grouped(list) {
+    var seen = {}, order = [];
+    (list || []).forEach(function (x) { if (!seen[x]) { seen[x] = 0; order.push(x); } seen[x]++; });
+    return order.map(function (x) { return seen[x] > 1 ? seen[x] + " × " + x : x; }).join("; ");
+  }
+
+  // -- Copy, toast, tooltip --------------------------------------------------------------------
+
+  function notify(text) {
+    toast.textContent = text;
+    toast.classList.add("on");
+    clearTimeout(notify.t);
+    notify.t = setTimeout(function () { toast.classList.remove("on"); }, 1800);
+  }
+  function copy(text) {
+    function fallback() {
+      var ta = el("textarea", "offscreen");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); notify("Copied"); } catch (e) { notify("Select and copy it by hand"); }
+      ta.remove();
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () { notify("Copied: " + text); }, fallback);
+    } else fallback();
+  }
+  function command(text, note) {
+    var row = el("div", "cmd");
+    var code = el("code", null, text);
+    var b = el("button", "copy", "Copy");
+    b.type = "button";
+    b.title = "Copy the command. Arc runs nothing: you do.";
+    b.addEventListener("click", function () { copy(text); });
+    add(row, code, b);
+    if (note) row.appendChild(el("span", "cmd-note", note));
+    return row;
+  }
+  function tipOn(target, lines) {
+    target.addEventListener("mouseenter", function () {
+      tip.replaceChildren();
+      lines.forEach(function (l, i) { tip.appendChild(el("div", i ? "tip-line" : "tip-head", l)); });
+      tip.classList.add("on");
+    });
+    target.addEventListener("mousemove", function (e) {
+      var x = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+      var y = Math.min(e.clientY + 14, window.innerHeight - tip.offsetHeight - 8);
+      tip.style.left = x + "px";
+      tip.style.top = y + "px";
+    });
+    target.addEventListener("mouseleave", function () { tip.classList.remove("on"); });
+  }
+
+  // -- Shell -----------------------------------------------------------------------------------
+
+  function mark() {
+    var m = s("svg", { viewBox: "0 0 64 64", "class": "mark", "aria-hidden": "true" });
+    add(m,
+      s("rect", { width: 64, height: 64, rx: 14, "class": "mark-bg" }),
+      s("path", { d: "M9 37H22", "class": "mark-calm" }),
+      s("path", { d: "M22 37L29 11", "class": "mark-heat" }),
+      s("path", { d: "M29 11L36 50L41 37", "class": "mark-ice" }),
+      s("path", { d: "M41 37H55", "class": "mark-after" }));
+    return m;
+  }
+
+  function exposure() {
+    var arc = {};
+    (B.arc || []).forEach(function (a) { arc[a.stage] = a; });
+    var start = ms((arc["first use"] || {}).at), stop = ms((arc.contain || {}).at);
+    if (start === null) return { text: "No attacker activity read", cls: "calm" };
+    if (stop === null) return { text: "Exposed, not contained", cls: "hot" };
+    return { text: "Exposed " + dur((stop - start) / 1000), cls: "cold" };
+  }
+
+  function shell() {
     var app = document.getElementById("app");
-    app.replaceChildren(el("h1", null, b.title));
+    var top = el("header", "top");
+    var brand = el("div", "brand");
+    add(brand, mark(), el("span", "brand-name", "ARC"), el("span", "brand-by", "by Reflex"));
+    var title = el("div", "incident");
+    add(title, el("div", "incident-title", B.title));
+    var meta = el("div", "incident-meta");
+    if (B.simulated) meta.appendChild(el("span", "badge amber", "Simulated"));
+    meta.appendChild(el("span", "badge", "Read-only"));
+    meta.appendChild(el("span", "badge", "Reflex " + B.reflex_version));
+    title.appendChild(meta);
+    var ex = exposure();
+    var clockBox = el("div", "exposure " + ex.cls);
+    add(clockBox, el("span", "exposure-k", "Exposure"), el("span", "exposure-v", ex.text));
+    var keys = el("button", "keys", "Ctrl K");
+    keys.type = "button";
+    keys.title = "Command palette";
+    keys.addEventListener("click", openPalette);
+    add(top, brand, title, clockBox, keys);
+
+    nav = el("nav", "rail");
+    VIEWS.forEach(function (v) {
+      var a = el("button", "rail-item");
+      a.type = "button";
+      a.dataset.view = v.id;
+      add(a, el("span", "rail-key", v.key), el("span", "rail-name", v.name), el("span", "rail-count", badgeFor(v.id)));
+      a.title = v.hint + " (" + v.key + ")";
+      a.addEventListener("click", function () { go(v.id); });
+      nav.appendChild(a);
+    });
+    var foot = el("div", "rail-foot");
+    add(foot, el("div", null, "Arc changes nothing."), el("div", null, "Press ? for keys."));
+    nav.appendChild(foot);
+
+    main = el("main", "view");
+    tip = el("div", "tip");
+    toast = el("div", "toast");
+    toast.setAttribute("role", "status");
+    palette = buildPalette();
+    help = buildHelp();
+    var body = el("div", "frame");
+    add(body, nav, main);
+    app.replaceChildren(top, body, tip, toast, palette, help);
+  }
+
+  function badgeFor(id) {
+    if (id === "asks") { var n = openAsks().length; return n ? String(n) : ""; }
+    if (id === "gaps") { var g = (B.not_read || []).length; return g ? String(g) : ""; }
+    if (id === "queue") { var q = (B.actions || []).length; return q ? String(q) : ""; }
+    if (id === "timeline") return String((B.timeline || []).length || "");
+    if (id === "blast") return String(((B.lineage || {}).nodes || []).length || "");
+    return "";
+  }
+
+  function go(id) {
+    if (!VIEWS.some(function (v) { return v.id === id; })) id = "arc";
+    current = id;
+    if (location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
+    Array.prototype.forEach.call(nav.querySelectorAll(".rail-item"), function (b) {
+      b.classList.toggle("on", b.dataset.view === id);
+      if (b.dataset.view === id) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    });
+    stopPlay();
+    main.replaceChildren();
+    ({ arc: viewArc, timeline: viewTimeline, blast: viewBlast, queue: viewQueue, gaps: viewGaps, asks: viewAsks })[id]();
+    main.focus({ preventScroll: true });
+  }
+
+  function heading(title, sub) {
+    var h = el("div", "view-head");
+    add(h, el("h1", null, title), sub ? el("p", "sub", sub) : null);
+    return h;
+  }
+  function tile(k, v, cls, note) {
+    var t = el("div", "tile " + (cls || ""));
+    add(t, el("div", "tile-k", k), el("div", "tile-v", v), note ? el("div", "tile-n", note) : null);
+    return t;
+  }
+  function empty(text) { return el("p", "empty", text); }
+
+  // -- Arc -------------------------------------------------------------------------------------
+
+  function viewArc() {
+    main.appendChild(heading("The arc", "Leak to dark, as the reflex arc runs. Solid is seen in the data; dashed amber is unknown."));
+    var stages = B.arc || [];
+    var W = 1000, H = 250, base = 150, x0 = 70, x1 = 930;
+    var svg = s("svg", { viewBox: "0 0 " + W + " " + H, "class": "arc-svg", role: "img", "aria-label": "The incident's arc" });
+    var times = stages.map(function (a) { return ms(a.at); });
+    var known = times.filter(function (t) { return t !== null; });
+    var lo = known.length ? Math.min.apply(null, known) : 0, hi = known.length ? Math.max.apply(null, known) : 1;
+    // Even spacing reads better than true scale; the true gaps are written on the segments.
+    var xs = stages.map(function (_, i) { return x0 + (x1 - x0) * (stages.length > 1 ? i / (stages.length - 1) : 0); });
+    var containAt = times[3];
+    for (var i = 0; i < stages.length - 1; i++) {
+      var a = times[i], b = times[i + 1];
+      var hot = containAt === null || (b !== null && b <= containAt) || i < 3;
+      var cls = "arc-seg " + (hot ? "hot" : "cold") + (a === null || b === null ? " unknown" : "");
+      var midx = (xs[i] + xs[i + 1]) / 2;
+      var d = i === 2 && times[2] !== null
+        ? "M" + xs[i] + " " + base + "L" + (midx - 18) + " " + base + "L" + (midx - 4) + " " + (base - 70) + "L" + (midx + 10) + " " + (base + 36) + "L" + (midx + 22) + " " + base + "L" + xs[i + 1] + " " + base
+        : "M" + xs[i] + " " + base + "L" + xs[i + 1] + " " + base;
+      var seg = s("path", { d: d, "class": cls });
+      svg.appendChild(seg);
+      var gap = a !== null && b !== null ? dur((b - a) / 1000) : "?";
+      svg.appendChild(s("text", { x: midx, y: base + 58, "class": "arc-gap", "text-anchor": "middle" }, gap));
+    }
+    stages.forEach(function (st, i) {
+      var g = s("g", { "class": "arc-node " + st.grade + " n" + i });
+      add(g,
+        s("circle", { cx: xs[i], cy: base, r: 13, "class": "arc-dot" }),
+        s("text", { x: xs[i], y: base - 34, "text-anchor": "middle", "class": "arc-name" }, st.stage.toUpperCase()),
+        s("text", { x: xs[i], y: base + 34, "text-anchor": "middle", "class": "arc-at" }, st.at ? clock(st.at) : "unknown"));
+      tipOn(g, [st.stage, st.at ? st.at : "Unknown", st.note]);
+      svg.appendChild(g);
+    });
+    var wrap = el("div", "panel arc-panel" + (reduced ? "" : " animate"));
+    wrap.appendChild(svg);
+    main.appendChild(wrap);
+
+    var tiles = el("div", "tiles");
+    var o = B.race ? B.race.outcome || {} : null;
+    var arc = {};
+    stages.forEach(function (a) { arc[a.stage] = a; });
+    function since(st) {
+      var f = ms((arc["first use"] || {}).at), t = ms((arc[st] || {}).at);
+      return f !== null && t !== null ? dur((t - f) / 1000) : "-";
+    }
+    add(tiles,
+      tile("First use to alert", since("alert"), arc.alert && arc.alert.at ? "amber" : "hot", "Logs in transit count here"),
+      tile("First use to contain", since("contain"), arc.contain && arc.contain.at ? "cold" : "hot", "Includes the ratify window"));
+    if (o) {
+      add(tiles,
+        tile("Attacker objective calls", String(o.objective_calls), o.objective_calls ? "hot" : "cold", "Working calls toward its goal"),
+        tile("Still working at the end", String((o.survived || []).length), (o.survived || []).length ? "hot" : "cold", grouped(o.survived_kinds) || "Nothing it held"));
+    } else {
+      add(tiles,
+        tile("Alerts", String((B.alerts || []).length), (B.alerts || []).length ? "amber" : "", "Read from alerts.jsonl"),
+        tile("Actions applied", String(count(B.actions, function (a) { return a.status === "applied"; })), "cold", "From React state"));
+    }
+    tiles.appendChild(tile("Open asks", String(openAsks().length), openAsks().length ? "amber" : "", "Steps only a human takes"));
+    main.appendChild(tiles);
+
+    var story = el("div", "panel");
+    story.appendChild(el("h2", null, B.race ? "How the race ended" : "What the folder says"));
+    var list = el("ul", "story");
+    if (o) {
+      list.appendChild(el("li", o.winner === "reflex" ? "cold" : "hot", (o.winner === "reflex" ? "Reflex won. " : "The attacker won. ") + "It reached " + o.stage_reached + "; " + B.race.finished + "."));
+      (o.reasons || []).forEach(function (r) { list.appendChild(el("li", null, r)); });
+    } else {
+      (B.alerts || []).slice(0, 8).forEach(function (a) {
+        list.appendChild(el("li", a.severity === "critical" ? "hot" : "amber", a.severity + " · " + (a.detectors || []).join(", ") + " · " + short(a.credential)));
+      });
+      if (!(B.alerts || []).length) list.appendChild(el("li", null, "No alert in this folder."));
+    }
+    story.appendChild(list);
+    main.appendChild(story);
+  }
+
+  // -- Timeline --------------------------------------------------------------------------------
+
+  var play = { timer: null, at: null };
+  var zoom = { span: 0 };
+  var ZOOMS = [["All", 0], ["5 min", 300000], ["15 min", 900000], ["1 hour", 3600000]];
+  function stopPlay() { if (play.timer) { clearInterval(play.timer); play.timer = null; } }
+
+  function viewTimeline() {
+    main.appendChild(heading("Timeline", "Every attacker call is drawn from when it happened to when its log could be read. The gap is where a responder loses the race."));
+    var tl = B.timeline || [];
+    if (!tl.length) { main.appendChild(empty("Nothing with a time in this folder.")); return; }
+    var times = [];
+    tl.forEach(function (e) { var t = ms(e.t), d = ms(e.d); if (t !== null) times.push(t); if (d !== null) times.push(d); });
+    var lo = Math.min.apply(null, times), full = Math.max.apply(null, times);
+    if (B.race && ms(B.race.end) !== null) full = Math.min(full, ms(B.race.end));
+    if (full <= lo) full = lo + 60000;
+    var hi = lo + Math.min(full - lo, zoom.span || full - lo);
+    var W = 1100, L = 110, R = 24, H = 300;
+    var Y = { attacker: 70, logs: 150, reflex: 230 };
+    function x(t) { return L + (W - L - R) * (t - lo) / (hi - lo); }
+
+    var svg = s("svg", { viewBox: "0 0 " + W + " " + H, "class": "tl-svg", role: "img", "aria-label": "Timeline" });
+    var ticks = 8;
+    for (var i = 0; i <= ticks; i++) {
+      var tt = lo + (hi - lo) * i / ticks;
+      svg.appendChild(s("line", { x1: x(tt), x2: x(tt), y1: 30, y2: H - 30, "class": "tl-grid" }));
+      svg.appendChild(s("text", { x: x(tt), y: H - 10, "text-anchor": "middle", "class": "tl-tick" }, new Date(tt).toISOString().slice(11, hi - lo < 1800000 ? 19 : 16)));
+    }
+    [["attacker", "Attacker"], ["logs", "Logs readable"], ["reflex", "Reflex"]].forEach(function (l) {
+      svg.appendChild(s("line", { x1: L, x2: W - R, y1: Y[l[0]], y2: Y[l[0]], "class": "tl-lane " + l[0] }));
+      svg.appendChild(s("text", { x: 10, y: Y[l[0]] + 4, "class": "tl-lane-name" }, l[1]));
+    });
+    var items = [];
+    tl.forEach(function (e) {
+      var t = ms(e.t);
+      if (t === null || t > hi) return;
+      if (e.lane === "attacker") {
+        var d = ms(e.d);
+        var g = s("g", { "class": "tl-item" });
+        if (d !== null && d <= hi) {
+          g.appendChild(s("line", { x1: x(t), y1: Y.attacker, x2: x(d), y2: Y.logs, "class": "tl-transit" }));
+          g.appendChild(s("circle", { cx: x(d), cy: Y.logs, r: 2.6, "class": "tl-arrive" }));
+        } else if (e.d === null && B.race) {
+          g.appendChild(s("line", { x1: x(t), y1: Y.attacker, x2: x(t) + 8, y2: Y.attacker + 26, "class": "tl-lost" }));
+        }
+        g.appendChild(s("circle", { cx: x(t), cy: Y.attacker, r: e.made ? 6 : 4, "class": "tl-call " + (e.what === "refused" ? "refused" : "ok") + (e.made ? " made" : "") }));
+        tipOn(g, [clock(e.t) + " · " + (e.op || e.what), (e.what === "refused" ? "Refused" : "Worked") + " · " + short(e.credential),
+          e.made ? "Made " + e.made : "", e.d ? "Log readable at " + clock(e.d) + " (" + dur((d - t) / 1000) + " later)" : (B.race ? "Its log was never delivered" : "")].filter(Boolean));
+        svg.appendChild(g);
+        items.push({ t: t, node: g });
+      } else {
+        var kind = e.what === "alert" ? "alert" : (e.what === "capped" || e.what === "suppressed") ? "held" : "act";
+        var g2 = s("g", { "class": "tl-item" });
+        var cx = x(t), cy = Y.reflex;
+        g2.appendChild(kind === "alert"
+          ? s("path", { d: "M" + cx + " " + (cy - 8) + "L" + (cx + 8) + " " + cy + "L" + cx + " " + (cy + 8) + "L" + (cx - 8) + " " + cy + "Z", "class": "tl-alert" })
+          : s("rect", { x: cx - 5, y: cy - 5, width: 10, height: 10, rx: 2, "class": "tl-act " + kind + " " + String(e.what || "") }));
+        tipOn(g2, [clock(e.t) + " · " + e.what, short(e.credential), e.detail || ""].filter(Boolean));
+        svg.appendChild(g2);
+        items.push({ t: t, node: g2 });
+      }
+    });
+    var cursor = s("line", { x1: L, x2: L, y1: 30, y2: H - 30, "class": "tl-cursor" });
+    svg.appendChild(cursor);
+
+    var bar = el("div", "tl-bar");
+    var btn = el("button", "play", "Play");
+    btn.type = "button";
+    var range = el("input");
+    range.type = "range"; range.min = "0"; range.max = "1000"; range.value = "1000";
+    range.setAttribute("aria-label", "Replay position");
+    var now = el("span", "tl-now", clock(new Date(hi).toISOString()));
+    function show(pos) {
+      var at = lo + (hi - lo) * pos / 1000;
+      items.forEach(function (it) { it.node.classList.toggle("future", it.t > at); });
+      cursor.setAttribute("x1", x(at)); cursor.setAttribute("x2", x(at));
+      now.textContent = clock(new Date(at).toISOString());
+      range.value = String(pos);
+    }
+    range.addEventListener("input", function () { stopPlay(); btn.textContent = "Play"; show(+range.value); });
+    btn.addEventListener("click", function () {
+      if (play.timer) { stopPlay(); btn.textContent = "Play"; return; }
+      var pos = +range.value >= 1000 ? 0 : +range.value;
+      btn.textContent = "Pause";
+      play.timer = setInterval(function () {
+        pos += reduced ? 50 : 4;
+        if (pos >= 1000) { pos = 1000; stopPlay(); btn.textContent = "Play"; }
+        show(pos);
+      }, 30);
+    });
+    play.toggle = function () { btn.click(); };
+    play.step = function (dx) { stopPlay(); btn.textContent = "Play"; show(Math.max(0, Math.min(1000, +range.value + dx))); };
+    var zooms = el("div", "zooms");
+    zooms.setAttribute("role", "group");
+    zooms.setAttribute("aria-label", "Zoom");
+    ZOOMS.forEach(function (z) {
+      var zb = el("button", "zoom" + (zoom.span === z[1] ? " on" : ""), z[0]);
+      zb.type = "button";
+      zb.title = z[1] ? "The first " + z[0] + " from the first event" : "The whole incident";
+      zb.addEventListener("click", function () { zoom.span = z[1]; go("timeline"); });
+      zooms.appendChild(zb);
+    });
+    add(bar, btn, range, now, zooms);
+    var panel = el("div", "panel");
+    add(panel, bar, svg);
+    main.appendChild(panel);
+
+    var legend = el("div", "legend");
+    [["dot ok", "Attacker call worked"], ["dot refused", "Refused"], ["line transit", "Record in transit"], ["dot arrive", "Readable"], ["diamond", "Alert"], ["square act", "Reflex queued, applied"], ["square held", "Capped or held"]].forEach(function (l) {
+      var item = el("span", "lg");
+      add(item, el("i", "sw " + l[0]), el("span", null, l[1]));
+      legend.appendChild(item);
+    });
+    main.appendChild(legend);
+    var hint = el("p", "sub", "Space plays and pauses; the arrow keys step.");
+    main.appendChild(hint);
+  }
+
+  // -- Blast -----------------------------------------------------------------------------------
+
+  function viewBlast() {
+    main.appendChild(heading("Blast radius", "The leaked credential at the centre, what the attacker held or made around it, footholds outside. Heat still works; ice is contained; amber waits for a human."));
+    var nodes = (B.lineage || {}).nodes || [], edges = (B.lineage || {}).edges || [];
+    if (!nodes.length) { main.appendChild(empty("No lineage in this folder: no race, decisions or asks that name a parent.")); return; }
+    var W = 640, H = 540, cx = W / 2, cy = H / 2;
+    var ring = { leaked: 0, held: 130, made: 130, foothold: 225 };
+    var groups = { leaked: [], held: [], made: [], foothold: [] };
+    nodes.forEach(function (n) { (groups[n.kind] || groups.made).push(n); });
+    var pos = {};
+    groups.leaked.forEach(function (n, i) { pos[n.id] = [cx + i * 30, cy]; });
+    var inner = groups.held.concat(groups.made).filter(function (n) { return !pos[n.id]; });
+    inner.forEach(function (n, i) {
+      var a = -Math.PI / 2 + 2 * Math.PI * i / Math.max(inner.length, 1);
+      pos[n.id] = [cx + ring.made * Math.cos(a), cy + ring.made * Math.sin(a)];
+    });
+    groups.foothold.forEach(function (n, i) {
+      var a = -Math.PI / 4 + 2 * Math.PI * i / Math.max(groups.foothold.length, 1);
+      pos[n.id] = [cx + ring.foothold * Math.cos(a), cy + ring.foothold * 0.82 * Math.sin(a)];
+    });
+    var svg = s("svg", { viewBox: "0 0 " + W + " " + H, "class": "blast-svg", role: "img", "aria-label": "Blast radius" });
+    svg.appendChild(s("circle", { cx: cx, cy: cy, r: ring.made, "class": "blast-ring" }));
+    svg.appendChild(s("ellipse", { cx: cx, cy: cy, rx: ring.foothold, ry: ring.foothold * 0.82, "class": "blast-ring outer" }));
+    edges.forEach(function (e) {
+      var a = pos[e.from], b = pos[e.to];
+      if (!a || !b) return;
+      svg.appendChild(s("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], "class": "blast-edge" }));
+    });
+    var detail = el("div", "panel blast-detail");
+    function pick(n) {
+      detail.replaceChildren(el("h2", null, n.kind === "leaked" ? "The leaked credential" : n.kind === "foothold" ? "A foothold" : n.kind === "made" ? "Made by the attacker" : "Held by the attacker"));
+      add(detail, el("code", "big", n.id), el("p", "state " + n.state, stateText(n.state)));
+      var made = edges.filter(function (e) { return e.to === n.id; });
+      made.forEach(function (e) { detail.appendChild(el("p", "sub", "Made with " + (e.op || "?") + " by " + short(e.from))); });
+      var acts = (B.actions || []).filter(function (a) { return a.credential === n.id; });
+      acts.forEach(function (a) {
+        detail.appendChild(el("p", null, a.action + " · " + a.status + (a.applied_at ? " at " + clock(a.applied_at) : "")));
+        if (a.status === "applied") detail.appendChild(command(cmd("undo", a.id), "Only if this was a mistake"));
+        if (a.status === "pending") { detail.appendChild(command(cmd("approve", a.id))); detail.appendChild(command(cmd("veto", a.id))); }
+      });
+      var asks = (B.asks || []).filter(function (k) { return k.credential === n.id && !k.done_at; });
+      asks.forEach(function (k) { detail.appendChild(command(cmd("done", k.id) + " --reason \"…\"", "After you take the step")); });
+      if (n.state === "live" && !acts.length) detail.appendChild(el("p", "hot", "Nothing in this folder contains it."));
+    }
+    nodes.forEach(function (n) {
+      var p = pos[n.id];
+      if (!p) return;
+      var g = s("g", { "class": "blast-node " + n.kind + " " + n.state, tabindex: 0, role: "button", "aria-label": n.kind + " " + n.id + ", " + n.state });
+      var r = n.kind === "leaked" ? 26 : 14;
+      if (n.kind === "foothold") {
+        g.appendChild(s("path", { d: "M" + p[0] + " " + (p[1] - 15) + "L" + (p[0] + 15) + " " + p[1] + "L" + p[0] + " " + (p[1] + 15) + "L" + (p[0] - 15) + " " + p[1] + "Z", "class": "shape" }));
+      } else if (n.kind === "held") {
+        g.appendChild(s("rect", { x: p[0] - 12, y: p[1] - 12, width: 24, height: 24, rx: 4, "class": "shape" }));
+      } else {
+        if (n.state === "live" && !reduced) g.appendChild(s("circle", { cx: p[0], cy: p[1], r: r + 8, "class": "halo" }));
+        g.appendChild(s("circle", { cx: p[0], cy: p[1], r: r, "class": "shape" }));
+      }
+      var label = n.kind === "foothold" ? String(n.id).split(":").slice(1).join(":") : short(n.id);
+      g.appendChild(s("text", { x: p[0], y: p[1] + r + 18, "text-anchor": "middle", "class": "blast-label" }, label));
+      g.addEventListener("click", function () { pick(n); });
+      g.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(n); } });
+      tipOn(g, [n.id, n.kind + " · " + stateText(n.state)]);
+      svg.appendChild(g);
+    });
+    var grid = el("div", "split");
+    var left = el("div", "panel");
+    left.appendChild(svg);
+    add(grid, left, detail);
+    main.appendChild(grid);
+    var leaked = nodes.filter(function (n) { return n.kind === "leaked"; })[0] || nodes[0];
+    pick(leaked);
+    var legend = el("div", "legend");
+    [["dot live", "Still works"], ["dot contained", "Contained"], ["dot asked", "Waits for a human"], ["shape-sq", "Held (also leaked)"], ["shape-di", "Foothold"]].forEach(function (l) {
+      var item = el("span", "lg");
+      add(item, el("i", "sw " + l[0]), el("span", null, l[1]));
+      legend.appendChild(item);
+    });
+    main.appendChild(legend);
+  }
+  function stateText(st) {
+    return ({ live: "Still works, as far as this folder shows", contained: "Contained", asked: "Waits for a human", done: "A human marked it done", unknown: "Unknown" })[st] || st;
+  }
+
+  // -- Queue -----------------------------------------------------------------------------------
+
+  function viewQueue() {
+    main.appendChild(heading("Queue", "What Reflex queued, when it was due, and what it did. The ratify window is the wait between queued and due: time for a human to veto."));
+    var acts = (B.actions || []).slice().sort(function (a, b) { return String(a.queued_at).localeCompare(String(b.queued_at)); });
+    var caps = B.caps;
+    var held = (B.timeline || []).filter(function (e) { return e.lane === "reflex" && (e.what === "capped" || e.what === "suppressed"); });
+    (B.decisions || []).forEach(function (d) { if (d.outcome === "capped") held.push({ t: d.fires_at, credential: d.credential, detail: d.action + ": " + (d.guard || "capped"), what: "capped" }); });
+
+    var meter = el("div", "panel");
+    meter.appendChild(el("h2", null, "Caps"));
+    if (!caps) {
+      meter.appendChild(el("p", "amber", "No policy read: give --policy to see its caps. Gap, not quiet."));
+    } else {
+      var applied = acts.map(function (a) { return ms(a.applied_at); }).filter(function (t) { return t !== null; }).sort();
+      var busiest = 0;
+      applied.forEach(function (t) { var n = count(applied, function (u) { return u >= t && u < t + 3600000; }); if (n > busiest) busiest = n; });
+      var reserve = caps.reserve_critical || 0, per = caps.per_hour || 0;
+      var slots = el("div", "slots");
+      for (var i = 0; i < per; i++) {
+        var cls = "slot" + (i < busiest ? " used" : "") + (i >= per - reserve ? " reserve" : "");
+        var slot = el("div", cls);
+        slot.title = i >= per - reserve ? "Kept for critical alerts" : "Any severity";
+        slots.appendChild(slot);
+      }
+      add(meter, slots,
+        el("p", "sub", busiest + " of " + per + " used in the busiest hour; " + reserve + " kept for critical alerts (amber edge). " + (caps.per_day ? caps.per_day + " a day. " : "") + "Order: " + (caps.order || "time") + "."));
+      if (held.length) meter.appendChild(el("p", "amber", held.length + " decision(s) held back by a cap or suppressed. They are listed below."));
+    }
+    main.appendChild(meter);
+
+    var table = el("div", "panel");
+    table.appendChild(el("h2", null, "Actions"));
+    if (!acts.length) table.appendChild(empty("No React state in this folder."));
+    var span = 0;
+    acts.forEach(function (a) { var q = ms(a.queued_at), e = ms(a.applied_at || a.due_at); if (q !== null && e !== null) span = Math.max(span, e - q); });
+    acts.forEach(function (a) {
+      var row = el("div", "act-row " + a.status);
+      var who = el("div", "act-who");
+      add(who, el("span", "sev " + (a.severity || ""), a.severity || "?"), el("code", null, short(a.credential)), el("span", "sub", a.action));
+      var q = ms(a.queued_at), due = ms(a.due_at), done = ms(a.applied_at || a.undone_at);
+      var track = el("div", "track");
+      if (q !== null && due !== null && span) {
+        var w = el("div", "window");
+        w.style.width = Math.max(2, 100 * (due - q) / span) + "%";
+        track.appendChild(w);
+        if (done !== null) {
+          var m = el("div", "done-at");
+          m.style.left = Math.min(100, 100 * (done - q) / span) + "%";
+          track.appendChild(m);
+        }
+      }
+      var when = el("div", "act-when", "queued " + clock(a.queued_at) + " · due " + clock(a.due_at) + (a.applied_at ? " · applied " + clock(a.applied_at) : ""));
+      var st = el("span", "status " + a.status, a.status);
+      add(row, who, track, when, st);
+      if (a.status === "pending") { row.appendChild(command(cmd("veto", a.id), "Cancel it")); row.appendChild(command(cmd("approve", a.id), "Make it due now")); }
+      if (a.status === "applied") row.appendChild(command(cmd("undo", a.id), "Only if it was wrong"));
+      tipOn(row, [a.id, a.policy, a.principal || ""].filter(Boolean));
+      table.appendChild(row);
+    });
+    main.appendChild(table);
+
+    if (held.length) {
+      var h = el("div", "panel");
+      h.appendChild(el("h2", null, "Held back"));
+      held.forEach(function (e) {
+        var r = el("div", "held-row");
+        add(r, el("span", "mono", clock(e.t)), el("code", null, short(e.credential)), el("span", null, e.detail || e.what));
+        h.appendChild(r);
+      });
+      main.appendChild(h);
+    }
+  }
+
+  // -- Gaps ------------------------------------------------------------------------------------
+
+  function viewGaps() {
+    main.appendChild(heading("Gaps", "What this folder holds and what it doesn't. A missing source is a gap, not quiet."));
+    var names = { alerts: "Sense alerts", decisions: "Shadow decisions", actions: "React actions", asks: "Asks", ledger: "Ledger", cases: "Cases", debt: "Debt page", race: "A race" };
+    var grid = el("div", "cards");
+    (B.not_read || []).forEach(function (k) {
+      var c = el("div", "card gap");
+      add(c, el("div", "card-k", "Not read"), el("div", "card-v", names[k] || k), el("div", "sub", "Gap, not quiet."));
+      grid.appendChild(c);
+    });
+    (B.read || []).forEach(function (r) {
+      var c = el("div", "card " + (r.error ? "gap" : "ok"));
+      add(c, el("div", "card-k", r.error ? "Could not read" : "Read"), el("div", "card-v", names[r.kind] || r.kind), el("code", "sub", r.file), el("div", "sub", r.error ? r.error : (r.count + " item(s)")));
+      grid.appendChild(c);
+    });
+    main.appendChild(grid);
+    var imp = (B.alerts || []).filter(function (a) { return (a.detectors || []).indexOf("RFX-S-010") >= 0; });
+    var p = el("div", "panel");
+    p.appendChild(el("h2", null, "Defences impaired"));
+    if (imp.length) imp.forEach(function (a) { p.appendChild(el("p", "hot", clock(a.first_event) + " · " + short(a.credential) + " · " + (a.reasons || []).join(" "))); });
+    else if (B.race && B.race.outcome && B.race.outcome.contested && B.race.outcome.contested.trail_stopped) p.appendChild(el("p", "hot", "The attacker stopped the trail at " + clock(B.race.outcome.contested.trail_stopped) + ". Nothing it did after was logged."));
+    else p.appendChild(el("p", "sub", (B.not_read || []).indexOf("alerts") >= 0 && !B.race ? "Unknown: no alerts read." : "No RFX-S-010 alert in what was read."));
+    main.appendChild(p);
+    var l = el("div", "panel");
+    l.appendChild(el("h2", null, "Ledger"));
+    var lg = B.ledger || {};
+    if (lg.entries) {
+      add(l, el("p", null, lg.entries + " entries; head"), el("code", "big", lg.head || "-"));
+      l.appendChild(command("reflex verify " + dirOf("ledger") + " --expect " + (lg.head || "<head>"), "Check nobody rewrote it"));
+    } else l.appendChild(el("p", "amber", "No ledger read."));
+    main.appendChild(l);
+    var u = el("p", "sub untrusted", B.untrusted_note);
+    main.appendChild(u);
+  }
+
+  // -- Asks ------------------------------------------------------------------------------------
+
+  function openAsks() {
+    var out = (B.asks || []).filter(function (k) { return !k.done_at; }).map(function (k) { return { id: k.id, what: k.action, credential: k.credential, parent: k.parent, at: k.asked_at, kind: "ask" }; });
+    var have = {};
+    out.forEach(function (k) { have[k.credential] = true; });
+    ((B.lineage || {}).nodes || []).forEach(function (n) {
+      if (n.state === "asked" && !have[n.id]) out.push({ id: null, what: "Remove the foothold", credential: n.id, kind: "foothold" });
+    });
+    (B.debt || []).forEach(function (d) { out.push({ id: null, what: d.title || d.kind, credential: d.credential || d.subject || "", at: d.opened_at, kind: "debt" }); });
+    return out;
+  }
+
+  function viewAsks() {
+    main.appendChild(heading("Asks", "Steps Reflex never takes itself: irreversible, or outside its rails. Take each, then mark it done."));
+    var list = openAsks();
+    if (!list.length) { main.appendChild(empty("Nothing waits for a human in this folder.")); return; }
+    list.forEach(function (k, i) {
+      var c = el("div", "panel ask");
+      add(c, el("div", "ask-n", String(i + 1).padStart(2, "0")));
+      var body = el("div", "ask-body");
+      add(body, el("div", "ask-what", k.what), el("code", null, k.credential));
+      if (k.parent) body.appendChild(el("div", "sub", "Made by " + k.parent));
+      if (k.at) body.appendChild(el("div", "sub", "Since " + clock(k.at)));
+      if (k.id) body.appendChild(command(cmd("done", k.id) + " --reason \"…\"", "After you take the step"));
+      else if (k.kind === "foothold") body.appendChild(el("div", "sub", "Seen in the race; a real run writes it to asks.json with its own ID."));
+      c.appendChild(body);
+      main.appendChild(c);
+    });
+  }
+
+  // -- Palette and keys ------------------------------------------------------------------------
+
+  function entries() {
+    var out = VIEWS.map(function (v) { return { label: "Go to " + v.name, sub: v.hint, run: function () { go(v.id); } }; });
+    (B.actions || []).forEach(function (a) {
+      if (a.status === "applied") out.push({ label: "Copy: " + cmd("undo", a.id), sub: a.action + " on " + short(a.credential), run: function () { copy(cmd("undo", a.id)); } });
+      if (a.status === "pending") out.push({ label: "Copy: " + cmd("veto", a.id), sub: a.action + " on " + short(a.credential), run: function () { copy(cmd("veto", a.id)); } });
+    });
+    (B.asks || []).forEach(function (k) { if (!k.done_at) out.push({ label: "Copy: " + cmd("done", k.id), sub: k.action, run: function () { copy(cmd("done", k.id) + " --reason \"…\""); } }); });
+    ((B.lineage || {}).nodes || []).forEach(function (n) { out.push({ label: "Show " + n.id, sub: n.kind + " · " + stateText(n.state), run: function () { go("blast"); } }); });
+    (B.alerts || []).forEach(function (a) { out.push({ label: "Alert " + a.id, sub: a.severity + " · " + (a.detectors || []).join(", ") + " · " + short(a.credential), run: function () { go("arc"); } }); });
+    return out;
+  }
+
+  function buildPalette() {
+    var wrap = el("div", "overlay");
+    wrap.setAttribute("role", "dialog");
+    wrap.setAttribute("aria-label", "Command palette");
+    var box = el("div", "palette");
+    var input = el("input", "palette-in");
+    input.placeholder = "Go to a view, find a credential, copy a command…";
+    input.setAttribute("aria-label", "Search");
+    var list = el("ol", "palette-list");
+    var sel = 0, shown = [];
+    function render() {
+      var q = input.value.toLowerCase();
+      shown = entries().filter(function (e) { return !q || (e.label + " " + e.sub).toLowerCase().indexOf(q) >= 0; }).slice(0, 40);
+      sel = Math.min(sel, Math.max(shown.length - 1, 0));
+      list.replaceChildren();
+      shown.forEach(function (e, i) {
+        var li = el("li", i === sel ? "on" : "");
+        add(li, el("div", null, e.label), el("div", "sub", e.sub));
+        li.addEventListener("click", function () { close(); e.run(); });
+        list.appendChild(li);
+      });
+      if (!shown.length) list.appendChild(el("li", "sub", "Nothing matches."));
+    }
+    function close() { wrap.classList.remove("on"); }
+    input.addEventListener("input", function () { sel = 0; render(); });
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown") { sel = Math.min(sel + 1, shown.length - 1); render(); e.preventDefault(); }
+      else if (e.key === "ArrowUp") { sel = Math.max(sel - 1, 0); render(); e.preventDefault(); }
+      else if (e.key === "Enter" && shown[sel]) { var run = shown[sel].run; close(); run(); }
+      else if (e.key === "Escape") close();
+    });
+    wrap.addEventListener("click", function (e) { if (e.target === wrap) close(); });
+    add(box, input, list);
+    wrap.appendChild(box);
+    wrap.open = function () { wrap.classList.add("on"); input.value = ""; sel = 0; render(); input.focus(); };
+    return wrap;
+  }
+  function openPalette() { palette.open(); }
+
+  function buildHelp() {
+    var wrap = el("div", "overlay");
+    wrap.setAttribute("role", "dialog");
+    wrap.setAttribute("aria-label", "Keys");
+    var box = el("div", "palette help");
+    box.appendChild(el("h2", null, "Keys"));
+    [["1 to 6", "Views"], ["Ctrl K or /", "Command palette"], ["Space", "Play or pause the timeline"], ["← →", "Step the timeline"], ["?", "This help"], ["Esc", "Close"]].forEach(function (k) {
+      var r = el("div", "help-row");
+      add(r, el("kbd", null, k[0]), el("span", null, k[1]));
+      box.appendChild(r);
+    });
+    box.appendChild(el("p", "sub", "Arc reads one folder and changes nothing. Every action is a command you run yourself."));
+    wrap.appendChild(box);
+    wrap.addEventListener("click", function () { wrap.classList.remove("on"); });
+    return wrap;
+  }
+
+  function keys(e) {
+    var typing = e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA");
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openPalette(); return; }
+    if (e.key === "Escape") { palette.classList.remove("on"); help.classList.remove("on"); return; }
+    if (typing) return;
+    if (e.key === "/") { e.preventDefault(); openPalette(); return; }
+    if (e.key === "?") { help.classList.toggle("on"); return; }
+    var v = VIEWS.filter(function (x) { return x.key === e.key; })[0];
+    if (v) { go(v.id); return; }
+    if (current === "timeline" && play.toggle) {
+      if (e.key === " ") { e.preventDefault(); play.toggle(); }
+      if (e.key === "ArrowRight") play.step(20);
+      if (e.key === "ArrowLeft") play.step(-20);
+    }
+  }
+
+  // -- Start -----------------------------------------------------------------------------------
+
+  function load() {
+    var inline = document.getElementById("bundle");
+    if (inline) return Promise.resolve(JSON.parse(inline.textContent));
+    var src = document.documentElement.dataset.bundle || "bundle.json";
+    return fetch(src, { credentials: "same-origin", cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("Could not read the bundle: " + r.status);
+      return r.json();
+    });
+  }
+
+  load().then(function (b) {
+    B = b;
+    shell();
+    main.tabIndex = -1;
+    document.addEventListener("keydown", keys);
+    window.addEventListener("hashchange", function () { go(location.hash.slice(1)); });
+    go(location.hash.slice(1) || "arc");
   }).catch(function (e) {
-    document.getElementById("app").replaceChildren(el("p", "loading", String(e)));
+    document.getElementById("app").replaceChildren(el("p", "loading", String(e && e.message || e)));
   });
 })();

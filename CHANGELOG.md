@@ -14,6 +14,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The console's bundle and server (v4.0 D2): `reflex console FOLDER` serves one folder of
   Reflex output on 127.0.0.1, read-only, with a per-run token, a Host check and GET only;
   `--export` writes it as one self-contained file. See `docs/console.md`.
+- Arc (v4.0 D3): the console's six views (Arc, Timeline, Blast, Queue, Gaps, Asks), a command
+  palette and keys. Plain JavaScript and SVG, no dependencies, under 150 KB; every action is a
+  command to copy.
 
 ### Changed
 

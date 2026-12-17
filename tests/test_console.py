@@ -255,7 +255,8 @@ def test_the_script_sets_text_only_as_text() -> None:
 def test_the_page_loads_nothing_from_elsewhere() -> None:
     for name in ("index.html", "app.js", "style.css", "tokens.css"):
         text = static(name).decode("utf-8")
-        assert not re.search(r"https?://", text), name
+        # The SVG namespace is an identifier, never fetched.
+        assert not re.search(r"https?://(?!www\.w3\.org/2000/svg\b)", text), name
         assert "@import" not in text, name
         assert "url(" not in text, name
 
@@ -263,3 +264,18 @@ def test_the_page_loads_nothing_from_elsewhere() -> None:
 def test_bundle_input_type() -> None:
     sample: dict[str, Any] = {"a": "x"}
     assert dumps(sample) == '{"a":"x"}'
+
+
+def test_the_page_is_small_and_has_every_view() -> None:
+    total = sum(
+        len(static(n)) for n in ("index.html", "app.js", "style.css", "tokens.css", "mark.svg")
+    )
+    assert total < 150_000
+    script = static("app.js").decode("utf-8")
+    for view in ("arc", "timeline", "blast", "queue", "gaps", "asks"):
+        assert f'id: "{view}"' in script
+    for verb in ("undo", "veto", "approve", "done"):
+        assert f'"{verb}"' in script  # actions are commands to copy, never requests
+    assert "fetch(" in script
+    assert script.count("fetch(") == 1  # the bundle, and nothing else
+    assert "method:" not in script

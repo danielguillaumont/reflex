@@ -18,6 +18,20 @@ uv run reflex console out/ --export incident.html
 The file opens offline and makes no request. It holds the incident's data: treat it like the
 case folder it came from.
 
+## The views
+
+| Key | View | Shows |
+|---|---|---|
+| 1 | **Arc** | The incident as the reflex arc runs: leak, first use, alert, containment, dark. Solid is seen in the data; dashed amber is unknown, with what would settle it |
+| 2 | **Timeline** | Attacker, logs and Reflex in lanes. Each attacker call is drawn from when it happened to when its log could be read. Play it back; zoom to the first minutes |
+| 3 | **Blast** | The leaked credential at the centre, what the attacker held or made around it, footholds outside. Pick one for its actions and commands |
+| 4 | **Queue** | Each action from queued to due to applied, the ratify window as a band, the caps as slots with the reserve marked, and what a cap held back |
+| 5 | **Gaps** | What was read and what wasn't, defences impaired, the ledger head with its `verify --expect` command |
+| 6 | **Asks** | Steps only a human takes, each with its `reflex done` command |
+
+Ctrl-K (or `/`) opens the palette: jump to a view, find a credential, copy a command. `?` lists
+the keys. Colour follows the brand: heat is the attacker, ice is Reflex, amber is look here.
+
 ## What it reads
 
 | Kind | File |
