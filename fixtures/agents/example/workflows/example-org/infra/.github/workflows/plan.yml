@@ -1,0 +1,14 @@
+# FAKE. An agent plans infrastructure changes when a member starts it by hand.
+name: plan
+on: workflow_dispatch
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    environment: prod
+    steps:
+      - uses: example-org/review-agent@v2
+        env:
+          ENTRA_SECRET: ${{ secrets.ENTRA_SECRET }}

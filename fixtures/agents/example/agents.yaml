@@ -1,0 +1,6 @@
+# FAKE. Which workflow steps are AI agents. Reflex never guesses an agent from a name.
+actions:
+  - example-org/review-agent
+  - example-org/triage-agent
+model_secrets:
+  - MODEL_API_KEY

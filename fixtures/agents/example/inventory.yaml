@@ -1,0 +1,7 @@
+# FAKE inventory: key IDs and fingerprints only, never values. Account 111111111111.
+secrets:
+  - {name: MODEL_API_KEY, scope: org, visibility: all, credential: "sha256:00000000000000f1", kind: openai_api_key, label: model key}
+  - {name: AWS_ACCESS_KEY_ID, scope: repo, repo: example-org/api, credential: AKIA000000091EXAMPLE, kind: aws_access_key, label: review bot key, principal: "arn:aws:iam::111111111111:user/review-bot"}
+  - {name: AWS_SECRET_ACCESS_KEY, scope: repo, repo: example-org/api, credential: AKIA000000091EXAMPLE, kind: aws_access_key, label: review bot key}
+  - {name: DEPLOY_TOKEN, scope: repo, repo: example-org/web, credential: "sha256:00000000000000f2", kind: github_fine_grained_pat, label: web deploy token}
+  - {name: ENTRA_SECRET, scope: environment, repo: example-org/infra, environment: prod, credential: "sha256:00000000000000f3", kind: entra_client_secret, label: infra app secret, principal: 00000000-0000-4000-8000-0000000000f3}
