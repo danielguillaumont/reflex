@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-16
+
 ### Added
 
 - BUILD_PLAN section 24: the v4.0 plan, The Arc; `docs/landscape-v4.md`, the research behind

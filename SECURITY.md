@@ -32,6 +32,10 @@ Especially welcome:
   Footholds are asks; `reflex mcp` serves read-only tools and fences log text off as untrusted.
   Releases are built and attested by `.github/workflows/release.yml`; check one with
   [docs/verify-release.md](docs/verify-release.md).
+- **v4.0 adds no write.** Arc (`reflex console`) binds 127.0.0.1 with a per-run token, refuses
+  another Host, cross-site requests and every method but `GET` and `HEAD`, and imports nothing
+  that can reach a cloud. A way for a web page or log text to make Arc act or run script is
+  especially welcome.
 - **Your credentials only.** Reflex is for investigating credentials that belong to your own
   organization, using a least-privilege responder identity.
 

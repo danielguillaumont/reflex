@@ -11,12 +11,13 @@ hot stove before your brain feels the pain. Reflex gives your cloud the same ref
 token or app secret is abused, it makes a safe, reversible move straight away, then hands a
 human the full story.
 
-> **Status: v3.0.0 (Contested) is released. It has never been run against a real account.**
+> **Status: v4.0.0 (The Arc) is released. It has never been run against a real account.**
 > v0.4 can switch off a leaked credential on its own and undo it; v0.5 walks the owner through
 > replacing it and proves the old one is dead; v1.0 races Reflex against an emulated attacker in
 > a simulation; v2.0 acts on a provider's leak report, contains what the attacker made and
-> catches slow attackers; v3.0 holds up against an attacker who has read Reflex's source. All of
-> it has been tested only against stubbed and fake APIs
+> catches slow attackers; v3.0 holds up against an attacker who has read Reflex's source; v4.0
+> draws it all in Arc, a local, read-only console. All of it has been tested only against
+> stubbed and fake APIs
 > ([v0.4 results](docs/results-v0.4.md), [v0.5 results](docs/results-v0.5.md),
 > [v1.0 results](docs/results-v1.0.md), [v2.0 results](docs/results-v2.0.md),
 > [v3.0 results](docs/results-v3.0.md)). Releases from v3.0.0 are signed by the build that made
