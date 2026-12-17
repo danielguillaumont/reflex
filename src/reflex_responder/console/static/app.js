@@ -154,7 +154,8 @@
 
   function shell() {
     var app = document.getElementById("app");
-    var top = el("header", "top");
+    var ex = exposure();
+    var top = el("header", "top " + ex.cls);
     var brand = el("div", "brand");
     add(brand, mark(), el("span", "brand-name", "ARC"), el("span", "brand-by", "by Reflex"));
     var title = el("div", "incident");
@@ -164,7 +165,6 @@
     meta.appendChild(el("span", "badge", "Read-only"));
     meta.appendChild(el("span", "badge", "Reflex " + B.reflex_version));
     title.appendChild(meta);
-    var ex = exposure();
     var clockBox = el("div", "exposure " + ex.cls);
     add(clockBox, el("span", "exposure-k", "Exposure"), el("span", "exposure-v", ex.text));
     var keys = el("button", "keys", "Ctrl K");
@@ -273,7 +273,7 @@
       var g = s("g", { "class": "arc-node " + st.grade + " n" + i });
       add(g,
         s("circle", { cx: xs[i], cy: base, r: 13, "class": "arc-dot" }),
-        s("text", { x: xs[i], y: base - 34, "text-anchor": "middle", "class": "arc-name" }, st.stage.toUpperCase()),
+        s("text", { x: xs[i], y: base - 34, "text-anchor": "middle", "class": "arc-name" }, st.stage.charAt(0).toUpperCase() + st.stage.slice(1)),
         s("text", { x: xs[i], y: base + 34, "text-anchor": "middle", "class": "arc-at" }, st.at ? clock(st.at) : "unknown"));
       tipOn(g, [st.stage, st.at ? st.at : "Unknown", st.note]);
       svg.appendChild(g);

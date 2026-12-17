@@ -21,6 +21,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   elsewhere and runs no script. Its security policy allows one stylesheet by hash and no inline
   style.
 - The README banner and docs/brand.md follow the same identity.
+- Arc, restyled in the same identity, still dark:
+  - the top bar is the incident's state as a colour field: heat while the attacker has access,
+    ice once contained, amber to look here;
+  - figures large on a coloured rule, flat panels, pill controls, sentence-case headings, and no
+    grid, glow or tracked capitals;
+  - on a phone, the top bar and the view rail no longer squash together.
 
 ## [8.0.0] - 2026-12-17
 
