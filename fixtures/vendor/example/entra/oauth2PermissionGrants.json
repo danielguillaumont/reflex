@@ -1,0 +1,29 @@
+{
+  "_fake": "FAKE: synthetic export for Reflex tests. Every ID, name and tenant is made up.",
+  "value": [
+    {
+      "id": "pg-1",
+      "clientId": "00000000-0000-4000-8000-000000000101",
+      "consentType": "Principal",
+      "principalId": "00000000-0000-4000-8000-000000000301",
+      "resourceId": "00000000-0000-4000-8000-000000000100",
+      "scope": "openid User.Read Mail.Read offline_access"
+    },
+    {
+      "id": "pg-2",
+      "clientId": "00000000-0000-4000-8000-000000000101",
+      "consentType": "Principal",
+      "principalId": "00000000-0000-4000-8000-000000000302",
+      "resourceId": "00000000-0000-4000-8000-000000000100",
+      "scope": "openid User.Read Mail.Read offline_access"
+    },
+    {
+      "id": "pg-3",
+      "clientId": "00000000-0000-4000-8000-000000000104",
+      "consentType": "AllPrincipals",
+      "principalId": null,
+      "resourceId": "00000000-0000-4000-8000-000000000100",
+      "scope": "openid profile User.Read"
+    }
+  ]
+}

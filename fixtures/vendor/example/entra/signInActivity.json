@@ -1,0 +1,29 @@
+{
+  "_fake": "FAKE: synthetic export for Reflex tests. Every ID, name and tenant is made up.",
+  "value": [
+    {
+      "appId": "00000000-0000-4000-8000-0000000000d1",
+      "lastSignInActivity": {
+        "lastSignInDateTime": "2026-12-14T09:00:00Z"
+      }
+    },
+    {
+      "appId": "00000000-0000-4000-8000-0000000000d2",
+      "lastSignInActivity": {
+        "lastSignInDateTime": "2026-12-13T09:00:00Z"
+      }
+    },
+    {
+      "appId": "00000000-0000-4000-8000-0000000000d3",
+      "lastSignInActivity": {
+        "lastSignInDateTime": "2026-12-14T08:00:00Z"
+      }
+    },
+    {
+      "appId": "00000000-0000-4000-8000-0000000000d4",
+      "lastSignInActivity": {
+        "lastSignInDateTime": "2026-05-01T08:00:00Z"
+      }
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "_fake": "FAKE: synthetic export for Reflex tests. Every ID, name and tenant is made up.",
+  "value": [
+    {
+      "id": "00000000-0000-4000-8000-000000000100",
+      "appId": "00000003-0000-0000-c000-000000000000",
+      "displayName": "Microsoft Graph",
+      "appOwnerOrganizationId": "f8cdef31-a31e-4b4a-93e4-5f571e91255a",
+      "accountEnabled": true,
+      "appRoles": [
+        {
+          "id": "00000000-0000-4000-8000-000000000201",
+          "value": "Mail.Read"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000202",
+          "value": "Directory.ReadWrite.All"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000203",
+          "value": "Files.Read.All"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000204",
+          "value": "User.Read.All"
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000101",
+      "appId": "00000000-0000-4000-8000-0000000000d1",
+      "displayName": "Example Chat",
+      "appOwnerOrganizationId": "00000000-0000-4000-8000-00000000b000",
+      "publisherName": "Example Chat Inc.",
+      "verifiedPublisher": {
+        "displayName": "Example Chat Inc.",
+        "verifiedPublisherId": "9100001"
+      },
+      "accountEnabled": true,
+      "createdDateTime": "2025-02-01T10:00:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000102",
+      "appId": "00000000-0000-4000-8000-0000000000d2",
+      "displayName": "Example Chat Analytics",
+      "appOwnerOrganizationId": "00000000-0000-4000-8000-00000000b000",
+      "publisherName": "Example Chat Inc.",
+      "verifiedPublisher": {
+        "displayName": "Example Chat Inc.",
+        "verifiedPublisherId": "9100001"
+      },
+      "accountEnabled": true,
+      "createdDateTime": "2025-06-11T10:00:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000103",
+      "appId": "00000000-0000-4000-8000-0000000000d3",
+      "displayName": "internal-deployer",
+      "appOwnerOrganizationId": "00000000-0000-4000-8000-00000000a000",
+      "accountEnabled": true,
+      "createdDateTime": "2024-01-05T10:00:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000104",
+      "appId": "00000000-0000-4000-8000-0000000000d4",
+      "displayName": "Paper Forms",
+      "appOwnerOrganizationId": "00000000-0000-4000-8000-00000000c000",
+      "publisherName": "Paper Forms Ltd",
+      "accountEnabled": true,
+      "createdDateTime": "2023-03-02T10:00:00Z"
+    }
+  ]
+}
