@@ -41,6 +41,12 @@ Especially welcome:
   ones pinned at v1.0.0. A declaration is made only on the command line, ends within 48 hours
   and is ledgered. `outbreak/` imports nothing that can reach a cloud. A way to get a credential
   onto the list, or containment off it, without a person declaring it is especially welcome.
+- **v6.0 adds no operation.** `vendor/` reads exports you make and imports nothing that can
+  reach a cloud. An exposed Entra app is disabled with v0.4's Tier 1 action, through every
+  existing guard; GitHub Apps and Salesforce connected apps are asks. `reflex vendor loot` keeps
+  no value it finds and checks every file it writes. A way to get a value from an export into
+  any output, or to make scope call a grant Confirmed on a publisher name alone, is especially
+  welcome.
 - **Your credentials only.** Reflex is for investigating credentials that belong to your own
   organization, using a least-privilege responder identity.
 
