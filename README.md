@@ -273,6 +273,23 @@ from 40 wrong actions to 0, and the flooder's real key from never contained to c
 of 20, at the cost of decoy keys left for a human. Benign cost is unchanged. See
 [docs/results-v3.0.md](docs/results-v3.0.md).
 
+## What v4.0 adds
+
+**The Arc:** a brand, a console and a showroom. Arc runs on your machine and draws any folder
+Reflex wrote, a case, a Sense or React run, or a race, as six views: the incident as the reflex
+arc, a timeline where each log record travels from the attacker's call to when it could be read,
+the blast radius, the queue against its caps, the gaps, and the asks.
+
+```bash
+uv run reflex console race
+uv run reflex console race --export race.html
+```
+
+It is read-only and local: 127.0.0.1, a per-run token, `GET` only, no request to anywhere, and
+every action is a command to copy. The showroom (`scripts/build_site.py`) is the same views on
+the published, simulated races, with the scoreboard. See [docs/console.md](docs/console.md) and
+[docs/brand.md](docs/brand.md).
+
 ## Roadmap
 
 | Version | Theme | What it adds |
@@ -285,6 +302,7 @@ of 20, at the cost of decoy keys left for a human. Benign cost is unchanged. See
 | v1.0 | The Race | Public benchmark: emulated agentic attacker against Reflex |
 | v2.0 | Ahead of the Leak | Act on the leak report, contain what the attacker made, catch slow attacks, shrink credentials |
 | v3.0 | Contested | Hold up against an attacker who has read Reflex: self-defence, blind spots, footholds, AI-era keys, signed releases |
+| v4.0 | The Arc | A brand, Arc (a local, read-only console of six views), and a showroom of the published races |
 
 ## Development
 
