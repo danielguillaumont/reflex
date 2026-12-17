@@ -71,6 +71,8 @@ class Baseline(BaseModel):
     schema_version: Literal[1] = 1
     until: datetime | None = Field(None, description="Events before this time were learned")
     credentials: dict[str, CredentialBaseline] = Field(default_factory=dict)
+    # v9.0: each role's web identity subjects (RFX-S-021), by role ARN.
+    subjects: dict[str, list[str]] = Field(default_factory=dict)
 
     def get(self, credential: str | None) -> CredentialBaseline | None:
         return self.credentials.get(credential) if credential else None
@@ -103,6 +105,10 @@ class Baseline(BaseModel):
     def merge(self, other: Baseline) -> Baseline:
         """Union of two baselines: sets are joined, counts added, times widened."""
         out = Baseline(until=max((t for t in (self.until, other.until) if t), default=None))
+        for role in {*self.subjects, *other.subjects}:
+            out.subjects[role] = sorted(
+                {*self.subjects.get(role, []), *other.subjects.get(role, [])}
+            )
         for cb in [*self.credentials.values(), *other.credentials.values()]:
             have = out.credentials.get(cb.credential)
             if have is None:

@@ -16,6 +16,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   from CloudTrail. `check` fails on a trust that is too wide and prints the narrowed trust, which
   keeps what deploys today and only removes reach. It is files only, and Reflex edits no trust.
   See [docs/trust.md](docs/trust.md).
+- Sense reads GitHub web identity exchanges (v9.0 K2). The baseline learns each role's subjects.
+  - `RFX-S-021`, new subject: a role minted credentials for an owner, repository or pull request
+    run it never saw (high), or for a new branch of a repository it knows (medium).
+  - `RFX-S-022`, off the runners: a token exchanged outside GitHub's Actions ranges and your
+    runner networks (high).
+  - `--oidc oidc.yaml` on `sense`, `shadow` and `react`.
+  - The example policy revokes the role's sessions on `RFX-S-022` and asks a person
+    (`aws.close_trust`, Tier 2) on `RFX-S-021`. No new operation.
 
 ### Changed
 

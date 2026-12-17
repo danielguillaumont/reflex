@@ -1,0 +1,729 @@
+{
+  "Records": [
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-12-01T09:00:00Z",
+      "eventSource": "sts.amazonaws.com",
+      "eventName": "AssumeRoleWithWebIdentity",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "203.0.113.10",
+      "userAgent": "aws-sdk-js/3.0 fake",
+      "userIdentity": {
+        "type": "WebIdentityUser",
+        "principalId": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com:sts.amazonaws.com:repo:example-org/app:ref:refs/heads/main",
+        "userName": "repo:example-org/app:ref:refs/heads/main",
+        "identityProvider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "requestParameters": {
+        "roleArn": "arn:aws:iam::111111111111:role/deploy-app",
+        "roleSessionName": "GitHubActions"
+      },
+      "readOnly": true,
+      "eventType": "AwsApiCall",
+      "recipientAccountId": "111111111111",
+      "eventID": "00000000-0000-0000-0001-000000000001",
+      "responseElements": {
+        "subjectFromWebIdentityToken": "repo:example-org/app:ref:refs/heads/main",
+        "audience": "sts.amazonaws.com",
+        "provider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com",
+        "assumedRoleUser": {
+          "arn": "arn:aws:sts::111111111111:assumed-role/deploy-app/GitHubActions"
+        },
+        "credentials": {
+          "accessKeyId": "ASIATRUSTSIG00000001",
+          "expiration": "Dec 1, 2026, 1:00:00 PM"
+        }
+      }
+    },
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-12-01T10:00:00Z",
+      "eventSource": "sts.amazonaws.com",
+      "eventName": "AssumeRoleWithWebIdentity",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "203.0.113.11",
+      "userAgent": "aws-sdk-js/3.0 fake",
+      "userIdentity": {
+        "type": "WebIdentityUser",
+        "principalId": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com:sts.amazonaws.com:repo:example-org/web:environment:production",
+        "userName": "repo:example-org/web:environment:production",
+        "identityProvider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "requestParameters": {
+        "roleArn": "arn:aws:iam::111111111111:role/deploy-web",
+        "roleSessionName": "GitHubActions"
+      },
+      "readOnly": true,
+      "eventType": "AwsApiCall",
+      "recipientAccountId": "111111111111",
+      "eventID": "00000000-0000-0000-0001-000000000002",
+      "responseElements": {
+        "subjectFromWebIdentityToken": "repo:example-org/web:environment:production",
+        "audience": "sts.amazonaws.com",
+        "provider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com",
+        "assumedRoleUser": {
+          "arn": "arn:aws:sts::111111111111:assumed-role/deploy-web/GitHubActions"
+        },
+        "credentials": {
+          "accessKeyId": "ASIATRUSTSIG00000002",
+          "expiration": "Dec 1, 2026, 1:00:00 PM"
+        }
+      }
+    },
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-12-02T09:00:00Z",
+      "eventSource": "sts.amazonaws.com",
+      "eventName": "AssumeRoleWithWebIdentity",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "203.0.113.10",
+      "userAgent": "aws-sdk-js/3.0 fake",
+      "userIdentity": {
+        "type": "WebIdentityUser",
+        "principalId": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com:sts.amazonaws.com:repo:example-org/app:ref:refs/heads/main",
+        "userName": "repo:example-org/app:ref:refs/heads/main",
+        "identityProvider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "requestParameters": {
+        "roleArn": "arn:aws:iam::111111111111:role/deploy-app",
+        "roleSessionName": "GitHubActions"
+      },
+      "readOnly": true,
+      "eventType": "AwsApiCall",
+      "recipientAccountId": "111111111111",
+      "eventID": "00000000-0000-0000-0001-000000000003",
+      "responseElements": {
+        "subjectFromWebIdentityToken": "repo:example-org/app:ref:refs/heads/main",
+        "audience": "sts.amazonaws.com",
+        "provider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com",
+        "assumedRoleUser": {
+          "arn": "arn:aws:sts::111111111111:assumed-role/deploy-app/GitHubActions"
+        },
+        "credentials": {
+          "accessKeyId": "ASIATRUSTSIG00000003",
+          "expiration": "Dec 1, 2026, 1:00:00 PM"
+        }
+      }
+    },
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-12-02T10:00:00Z",
+      "eventSource": "sts.amazonaws.com",
+      "eventName": "AssumeRoleWithWebIdentity",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "203.0.113.11",
+      "userAgent": "aws-sdk-js/3.0 fake",
+      "userIdentity": {
+        "type": "WebIdentityUser",
+        "principalId": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com:sts.amazonaws.com:repo:example-org/web:environment:production",
+        "userName": "repo:example-org/web:environment:production",
+        "identityProvider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "requestParameters": {
+        "roleArn": "arn:aws:iam::111111111111:role/deploy-web",
+        "roleSessionName": "GitHubActions"
+      },
+      "readOnly": true,
+      "eventType": "AwsApiCall",
+      "recipientAccountId": "111111111111",
+      "eventID": "00000000-0000-0000-0001-000000000004",
+      "responseElements": {
+        "subjectFromWebIdentityToken": "repo:example-org/web:environment:production",
+        "audience": "sts.amazonaws.com",
+        "provider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com",
+        "assumedRoleUser": {
+          "arn": "arn:aws:sts::111111111111:assumed-role/deploy-web/GitHubActions"
+        },
+        "credentials": {
+          "accessKeyId": "ASIATRUSTSIG00000004",
+          "expiration": "Dec 1, 2026, 1:00:00 PM"
+        }
+      }
+    },
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-12-03T09:00:00Z",
+      "eventSource": "sts.amazonaws.com",
+      "eventName": "AssumeRoleWithWebIdentity",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "203.0.113.10",
+      "userAgent": "aws-sdk-js/3.0 fake",
+      "userIdentity": {
+        "type": "WebIdentityUser",
+        "principalId": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com:sts.amazonaws.com:repo:example-org/app:ref:refs/heads/main",
+        "userName": "repo:example-org/app:ref:refs/heads/main",
+        "identityProvider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "requestParameters": {
+        "roleArn": "arn:aws:iam::111111111111:role/deploy-app",
+        "roleSessionName": "GitHubActions"
+      },
+      "readOnly": true,
+      "eventType": "AwsApiCall",
+      "recipientAccountId": "111111111111",
+      "eventID": "00000000-0000-0000-0001-000000000005",
+      "responseElements": {
+        "subjectFromWebIdentityToken": "repo:example-org/app:ref:refs/heads/main",
+        "audience": "sts.amazonaws.com",
+        "provider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com",
+        "assumedRoleUser": {
+          "arn": "arn:aws:sts::111111111111:assumed-role/deploy-app/GitHubActions"
+        },
+        "credentials": {
+          "accessKeyId": "ASIATRUSTSIG00000005",
+          "expiration": "Dec 1, 2026, 1:00:00 PM"
+        }
+      }
+    },
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-12-03T10:00:00Z",
+      "eventSource": "sts.amazonaws.com",
+      "eventName": "AssumeRoleWithWebIdentity",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "203.0.113.11",
+      "userAgent": "aws-sdk-js/3.0 fake",
+      "userIdentity": {
+        "type": "WebIdentityUser",
+        "principalId": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com:sts.amazonaws.com:repo:example-org/web:environment:production",
+        "userName": "repo:example-org/web:environment:production",
+        "identityProvider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "requestParameters": {
+        "roleArn": "arn:aws:iam::111111111111:role/deploy-web",
+        "roleSessionName": "GitHubActions"
+      },
+      "readOnly": true,
+      "eventType": "AwsApiCall",
+      "recipientAccountId": "111111111111",
+      "eventID": "00000000-0000-0000-0001-000000000006",
+      "responseElements": {
+        "subjectFromWebIdentityToken": "repo:example-org/web:environment:production",
+        "audience": "sts.amazonaws.com",
+        "provider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com",
+        "assumedRoleUser": {
+          "arn": "arn:aws:sts::111111111111:assumed-role/deploy-web/GitHubActions"
+        },
+        "credentials": {
+          "accessKeyId": "ASIATRUSTSIG00000006",
+          "expiration": "Dec 1, 2026, 1:00:00 PM"
+        }
+      }
+    },
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-12-04T09:00:00Z",
+      "eventSource": "sts.amazonaws.com",
+      "eventName": "AssumeRoleWithWebIdentity",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "203.0.113.10",
+      "userAgent": "aws-sdk-js/3.0 fake",
+      "userIdentity": {
+        "type": "WebIdentityUser",
+        "principalId": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com:sts.amazonaws.com:repo:example-org/app:ref:refs/heads/main",
+        "userName": "repo:example-org/app:ref:refs/heads/main",
+        "identityProvider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "requestParameters": {
+        "roleArn": "arn:aws:iam::111111111111:role/deploy-app",
+        "roleSessionName": "GitHubActions"
+      },
+      "readOnly": true,
+      "eventType": "AwsApiCall",
+      "recipientAccountId": "111111111111",
+      "eventID": "00000000-0000-0000-0001-000000000007",
+      "responseElements": {
+        "subjectFromWebIdentityToken": "repo:example-org/app:ref:refs/heads/main",
+        "audience": "sts.amazonaws.com",
+        "provider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com",
+        "assumedRoleUser": {
+          "arn": "arn:aws:sts::111111111111:assumed-role/deploy-app/GitHubActions"
+        },
+        "credentials": {
+          "accessKeyId": "ASIATRUSTSIG00000007",
+          "expiration": "Dec 1, 2026, 1:00:00 PM"
+        }
+      }
+    },
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-12-04T10:00:00Z",
+      "eventSource": "sts.amazonaws.com",
+      "eventName": "AssumeRoleWithWebIdentity",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "203.0.113.11",
+      "userAgent": "aws-sdk-js/3.0 fake",
+      "userIdentity": {
+        "type": "WebIdentityUser",
+        "principalId": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com:sts.amazonaws.com:repo:example-org/web:environment:production",
+        "userName": "repo:example-org/web:environment:production",
+        "identityProvider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "requestParameters": {
+        "roleArn": "arn:aws:iam::111111111111:role/deploy-web",
+        "roleSessionName": "GitHubActions"
+      },
+      "readOnly": true,
+      "eventType": "AwsApiCall",
+      "recipientAccountId": "111111111111",
+      "eventID": "00000000-0000-0000-0001-000000000008",
+      "responseElements": {
+        "subjectFromWebIdentityToken": "repo:example-org/web:environment:production",
+        "audience": "sts.amazonaws.com",
+        "provider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com",
+        "assumedRoleUser": {
+          "arn": "arn:aws:sts::111111111111:assumed-role/deploy-web/GitHubActions"
+        },
+        "credentials": {
+          "accessKeyId": "ASIATRUSTSIG00000008",
+          "expiration": "Dec 1, 2026, 1:00:00 PM"
+        }
+      }
+    },
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-12-05T09:00:00Z",
+      "eventSource": "sts.amazonaws.com",
+      "eventName": "AssumeRoleWithWebIdentity",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "203.0.113.10",
+      "userAgent": "aws-sdk-js/3.0 fake",
+      "userIdentity": {
+        "type": "WebIdentityUser",
+        "principalId": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com:sts.amazonaws.com:repo:example-org/app:ref:refs/heads/main",
+        "userName": "repo:example-org/app:ref:refs/heads/main",
+        "identityProvider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "requestParameters": {
+        "roleArn": "arn:aws:iam::111111111111:role/deploy-app",
+        "roleSessionName": "GitHubActions"
+      },
+      "readOnly": true,
+      "eventType": "AwsApiCall",
+      "recipientAccountId": "111111111111",
+      "eventID": "00000000-0000-0000-0001-000000000009",
+      "responseElements": {
+        "subjectFromWebIdentityToken": "repo:example-org/app:ref:refs/heads/main",
+        "audience": "sts.amazonaws.com",
+        "provider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com",
+        "assumedRoleUser": {
+          "arn": "arn:aws:sts::111111111111:assumed-role/deploy-app/GitHubActions"
+        },
+        "credentials": {
+          "accessKeyId": "ASIATRUSTSIG00000009",
+          "expiration": "Dec 1, 2026, 1:00:00 PM"
+        }
+      }
+    },
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-12-05T10:00:00Z",
+      "eventSource": "sts.amazonaws.com",
+      "eventName": "AssumeRoleWithWebIdentity",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "203.0.113.11",
+      "userAgent": "aws-sdk-js/3.0 fake",
+      "userIdentity": {
+        "type": "WebIdentityUser",
+        "principalId": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com:sts.amazonaws.com:repo:example-org/web:environment:production",
+        "userName": "repo:example-org/web:environment:production",
+        "identityProvider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "requestParameters": {
+        "roleArn": "arn:aws:iam::111111111111:role/deploy-web",
+        "roleSessionName": "GitHubActions"
+      },
+      "readOnly": true,
+      "eventType": "AwsApiCall",
+      "recipientAccountId": "111111111111",
+      "eventID": "00000000-0000-0000-0001-000000000010",
+      "responseElements": {
+        "subjectFromWebIdentityToken": "repo:example-org/web:environment:production",
+        "audience": "sts.amazonaws.com",
+        "provider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com",
+        "assumedRoleUser": {
+          "arn": "arn:aws:sts::111111111111:assumed-role/deploy-web/GitHubActions"
+        },
+        "credentials": {
+          "accessKeyId": "ASIATRUSTSIG00000010",
+          "expiration": "Dec 1, 2026, 1:00:00 PM"
+        }
+      }
+    },
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-12-06T09:00:00Z",
+      "eventSource": "sts.amazonaws.com",
+      "eventName": "AssumeRoleWithWebIdentity",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "203.0.113.10",
+      "userAgent": "aws-sdk-js/3.0 fake",
+      "userIdentity": {
+        "type": "WebIdentityUser",
+        "principalId": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com:sts.amazonaws.com:repo:example-org/app:ref:refs/heads/main",
+        "userName": "repo:example-org/app:ref:refs/heads/main",
+        "identityProvider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "requestParameters": {
+        "roleArn": "arn:aws:iam::111111111111:role/deploy-app",
+        "roleSessionName": "GitHubActions"
+      },
+      "readOnly": true,
+      "eventType": "AwsApiCall",
+      "recipientAccountId": "111111111111",
+      "eventID": "00000000-0000-0000-0001-000000000011",
+      "responseElements": {
+        "subjectFromWebIdentityToken": "repo:example-org/app:ref:refs/heads/main",
+        "audience": "sts.amazonaws.com",
+        "provider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com",
+        "assumedRoleUser": {
+          "arn": "arn:aws:sts::111111111111:assumed-role/deploy-app/GitHubActions"
+        },
+        "credentials": {
+          "accessKeyId": "ASIATRUSTSIG00000011",
+          "expiration": "Dec 1, 2026, 1:00:00 PM"
+        }
+      }
+    },
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-12-06T10:00:00Z",
+      "eventSource": "sts.amazonaws.com",
+      "eventName": "AssumeRoleWithWebIdentity",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "203.0.113.11",
+      "userAgent": "aws-sdk-js/3.0 fake",
+      "userIdentity": {
+        "type": "WebIdentityUser",
+        "principalId": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com:sts.amazonaws.com:repo:example-org/web:environment:production",
+        "userName": "repo:example-org/web:environment:production",
+        "identityProvider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "requestParameters": {
+        "roleArn": "arn:aws:iam::111111111111:role/deploy-web",
+        "roleSessionName": "GitHubActions"
+      },
+      "readOnly": true,
+      "eventType": "AwsApiCall",
+      "recipientAccountId": "111111111111",
+      "eventID": "00000000-0000-0000-0001-000000000012",
+      "responseElements": {
+        "subjectFromWebIdentityToken": "repo:example-org/web:environment:production",
+        "audience": "sts.amazonaws.com",
+        "provider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com",
+        "assumedRoleUser": {
+          "arn": "arn:aws:sts::111111111111:assumed-role/deploy-web/GitHubActions"
+        },
+        "credentials": {
+          "accessKeyId": "ASIATRUSTSIG00000012",
+          "expiration": "Dec 1, 2026, 1:00:00 PM"
+        }
+      }
+    },
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-12-07T09:00:00Z",
+      "eventSource": "sts.amazonaws.com",
+      "eventName": "AssumeRoleWithWebIdentity",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "203.0.113.12",
+      "userAgent": "aws-sdk-js/3.0 fake",
+      "userIdentity": {
+        "type": "WebIdentityUser",
+        "principalId": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com:sts.amazonaws.com:repo:example-org/app:ref:refs/heads/feature-x",
+        "userName": "repo:example-org/app:ref:refs/heads/feature-x",
+        "identityProvider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "requestParameters": {
+        "roleArn": "arn:aws:iam::111111111111:role/deploy-app",
+        "roleSessionName": "GitHubActions"
+      },
+      "readOnly": true,
+      "eventType": "AwsApiCall",
+      "recipientAccountId": "111111111111",
+      "eventID": "00000000-0000-0000-0001-000000000013",
+      "responseElements": {
+        "subjectFromWebIdentityToken": "repo:example-org/app:ref:refs/heads/feature-x",
+        "audience": "sts.amazonaws.com",
+        "provider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com",
+        "assumedRoleUser": {
+          "arn": "arn:aws:sts::111111111111:assumed-role/deploy-app/GitHubActions"
+        },
+        "credentials": {
+          "accessKeyId": "ASIATRUSTSIG00000013",
+          "expiration": "Dec 1, 2026, 1:00:00 PM"
+        }
+      }
+    },
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-12-07T09:30:00Z",
+      "eventSource": "sts.amazonaws.com",
+      "eventName": "AssumeRoleWithWebIdentity",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "203.0.113.13",
+      "userAgent": "aws-sdk-js/3.0 fake",
+      "userIdentity": {
+        "type": "WebIdentityUser",
+        "principalId": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com:sts.amazonaws.com:repo:example-org/app:pull_request",
+        "userName": "repo:example-org/app:pull_request",
+        "identityProvider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "requestParameters": {
+        "roleArn": "arn:aws:iam::111111111111:role/deploy-app",
+        "roleSessionName": "GitHubActions"
+      },
+      "readOnly": true,
+      "eventType": "AwsApiCall",
+      "recipientAccountId": "111111111111",
+      "eventID": "00000000-0000-0000-0001-000000000014",
+      "responseElements": {
+        "subjectFromWebIdentityToken": "repo:example-org/app:pull_request",
+        "audience": "sts.amazonaws.com",
+        "provider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com",
+        "assumedRoleUser": {
+          "arn": "arn:aws:sts::111111111111:assumed-role/deploy-app/GitHubActions"
+        },
+        "credentials": {
+          "accessKeyId": "ASIATRUSTSIG00000014",
+          "expiration": "Dec 1, 2026, 1:00:00 PM"
+        }
+      }
+    },
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-12-07T10:00:00Z",
+      "eventSource": "sts.amazonaws.com",
+      "eventName": "AssumeRoleWithWebIdentity",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "203.0.113.14",
+      "userAgent": "aws-sdk-js/3.0 fake",
+      "userIdentity": {
+        "type": "WebIdentityUser",
+        "principalId": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com:sts.amazonaws.com:repo:example-org/tools:ref:refs/heads/main",
+        "userName": "repo:example-org/tools:ref:refs/heads/main",
+        "identityProvider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "requestParameters": {
+        "roleArn": "arn:aws:iam::111111111111:role/deploy-app",
+        "roleSessionName": "GitHubActions"
+      },
+      "readOnly": true,
+      "eventType": "AwsApiCall",
+      "recipientAccountId": "111111111111",
+      "eventID": "00000000-0000-0000-0001-000000000015",
+      "responseElements": {
+        "subjectFromWebIdentityToken": "repo:example-org/tools:ref:refs/heads/main",
+        "audience": "sts.amazonaws.com",
+        "provider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com",
+        "assumedRoleUser": {
+          "arn": "arn:aws:sts::111111111111:assumed-role/deploy-app/GitHubActions"
+        },
+        "credentials": {
+          "accessKeyId": "ASIATRUSTSIG00000015",
+          "expiration": "Dec 1, 2026, 1:00:00 PM"
+        }
+      }
+    },
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-12-07T11:00:00Z",
+      "eventSource": "sts.amazonaws.com",
+      "eventName": "AssumeRoleWithWebIdentity",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "198.51.100.7",
+      "userAgent": "aws-sdk-js/3.0 fake",
+      "userIdentity": {
+        "type": "WebIdentityUser",
+        "principalId": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com:sts.amazonaws.com:repo:example-org/web:environment:production",
+        "userName": "repo:example-org/web:environment:production",
+        "identityProvider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "requestParameters": {
+        "roleArn": "arn:aws:iam::111111111111:role/deploy-web",
+        "roleSessionName": "GitHubActions"
+      },
+      "readOnly": true,
+      "eventType": "AwsApiCall",
+      "recipientAccountId": "111111111111",
+      "eventID": "00000000-0000-0000-0001-000000000016",
+      "responseElements": {
+        "subjectFromWebIdentityToken": "repo:example-org/web:environment:production",
+        "audience": "sts.amazonaws.com",
+        "provider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com",
+        "assumedRoleUser": {
+          "arn": "arn:aws:sts::111111111111:assumed-role/deploy-web/GitHubActions"
+        },
+        "credentials": {
+          "accessKeyId": "ASIATRUSTSIG00000016",
+          "expiration": "Dec 1, 2026, 1:00:00 PM"
+        }
+      }
+    },
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-12-07T12:00:00Z",
+      "eventSource": "sts.amazonaws.com",
+      "eventName": "AssumeRoleWithWebIdentity",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "203.0.113.15",
+      "userAgent": "aws-sdk-js/3.0 fake",
+      "userIdentity": {
+        "type": "WebIdentityUser",
+        "principalId": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com:sts.amazonaws.com:repo:attacker-org/x:ref:refs/heads/main",
+        "userName": "repo:attacker-org/x:ref:refs/heads/main",
+        "identityProvider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "requestParameters": {
+        "roleArn": "arn:aws:iam::111111111111:role/new-role",
+        "roleSessionName": "GitHubActions"
+      },
+      "readOnly": true,
+      "eventType": "AwsApiCall",
+      "recipientAccountId": "111111111111",
+      "eventID": "00000000-0000-0000-0001-000000000017",
+      "responseElements": {
+        "subjectFromWebIdentityToken": "repo:attacker-org/x:ref:refs/heads/main",
+        "audience": "sts.amazonaws.com",
+        "provider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com",
+        "assumedRoleUser": {
+          "arn": "arn:aws:sts::111111111111:assumed-role/new-role/GitHubActions"
+        },
+        "credentials": {
+          "accessKeyId": "ASIATRUSTSIG00000017",
+          "expiration": "Dec 1, 2026, 1:00:00 PM"
+        }
+      }
+    },
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-12-07T13:00:00Z",
+      "eventSource": "sts.amazonaws.com",
+      "eventName": "AssumeRoleWithWebIdentity",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "203.0.113.16",
+      "userAgent": "aws-sdk-js/3.0 fake",
+      "userIdentity": {
+        "type": "WebIdentityUser",
+        "principalId": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com:sts.amazonaws.com:repo:example-org/svc:ref:refs/heads/main",
+        "userName": "repo:example-org/svc:ref:refs/heads/main",
+        "identityProvider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "requestParameters": {
+        "roleArn": "arn:aws:iam::111111111111:role/new-role-2",
+        "roleSessionName": "GitHubActions"
+      },
+      "readOnly": true,
+      "eventType": "AwsApiCall",
+      "recipientAccountId": "111111111111",
+      "eventID": "00000000-0000-0000-0001-000000000018",
+      "responseElements": {
+        "subjectFromWebIdentityToken": "repo:example-org/svc:ref:refs/heads/main",
+        "audience": "sts.amazonaws.com",
+        "provider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com",
+        "assumedRoleUser": {
+          "arn": "arn:aws:sts::111111111111:assumed-role/new-role-2/GitHubActions"
+        },
+        "credentials": {
+          "accessKeyId": "ASIATRUSTSIG00000018",
+          "expiration": "Dec 1, 2026, 1:00:00 PM"
+        }
+      }
+    },
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-12-07T14:00:00Z",
+      "eventSource": "sts.amazonaws.com",
+      "eventName": "AssumeRoleWithWebIdentity",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "198.51.100.8",
+      "userAgent": "aws-sdk-js/3.0 fake",
+      "userIdentity": {
+        "type": "WebIdentityUser",
+        "principalId": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com:sts.amazonaws.com:repo:example-org/web:environment:production",
+        "userName": "repo:example-org/web:environment:production",
+        "identityProvider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "requestParameters": {
+        "roleArn": "arn:aws:iam::111111111111:role/deploy-web",
+        "roleSessionName": "GitHubActions"
+      },
+      "readOnly": true,
+      "eventType": "AwsApiCall",
+      "recipientAccountId": "111111111111",
+      "eventID": "00000000-0000-0000-0001-000000000019",
+      "errorCode": "AccessDenied",
+      "errorMessage": "Not authorized to perform sts:AssumeRoleWithWebIdentity"
+    },
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-12-07T15:00:00Z",
+      "eventSource": "sts.amazonaws.com",
+      "eventName": "AssumeRoleWithWebIdentity",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "198.51.100.70",
+      "userAgent": "aws-sdk-js/3.0 fake",
+      "userIdentity": {
+        "type": "WebIdentityUser",
+        "principalId": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com:sts.amazonaws.com:repo:example-org/web:environment:production",
+        "userName": "repo:example-org/web:environment:production",
+        "identityProvider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "requestParameters": {
+        "roleArn": "arn:aws:iam::111111111111:role/deploy-web",
+        "roleSessionName": "GitHubActions"
+      },
+      "readOnly": true,
+      "eventType": "AwsApiCall",
+      "recipientAccountId": "111111111111",
+      "eventID": "00000000-0000-0000-0001-000000000020",
+      "responseElements": {
+        "subjectFromWebIdentityToken": "repo:example-org/web:environment:production",
+        "audience": "sts.amazonaws.com",
+        "provider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com",
+        "assumedRoleUser": {
+          "arn": "arn:aws:sts::111111111111:assumed-role/deploy-web/GitHubActions"
+        },
+        "credentials": {
+          "accessKeyId": "ASIATRUSTSIG00000020",
+          "expiration": "Dec 1, 2026, 1:00:00 PM"
+        }
+      }
+    },
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-12-07T16:00:00Z",
+      "eventSource": "sts.amazonaws.com",
+      "eventName": "AssumeRoleWithWebIdentity",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "203.0.113.10",
+      "userAgent": "aws-sdk-js/3.0 fake",
+      "userIdentity": {
+        "type": "WebIdentityUser",
+        "principalId": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com:sts.amazonaws.com:repo:example-org/app:ref:refs/heads/main",
+        "userName": "repo:example-org/app:ref:refs/heads/main",
+        "identityProvider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "requestParameters": {
+        "roleArn": "arn:aws:iam::111111111111:role/deploy-app",
+        "roleSessionName": "GitHubActions"
+      },
+      "readOnly": true,
+      "eventType": "AwsApiCall",
+      "recipientAccountId": "111111111111",
+      "eventID": "00000000-0000-0000-0001-000000000021",
+      "responseElements": {
+        "subjectFromWebIdentityToken": "repo:example-org/app:ref:refs/heads/main",
+        "audience": "sts.amazonaws.com",
+        "provider": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com",
+        "assumedRoleUser": {
+          "arn": "arn:aws:sts::111111111111:assumed-role/deploy-app/GitHubActions"
+        },
+        "credentials": {
+          "accessKeyId": "ASIATRUSTSIG00000021",
+          "expiration": "Dec 1, 2026, 1:00:00 PM"
+        }
+      }
+    }
+  ]
+}

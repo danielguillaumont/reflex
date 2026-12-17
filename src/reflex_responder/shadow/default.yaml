@@ -83,6 +83,15 @@ policies:
     when: {detectors: [RFX-S-018], provider: aws}
     do: aws.revoke_role_sessions
   # GitHub has no reversible action, so every GitHub policy asks a human.
+  # v9.0: a GitHub token minted from outside the runners: revoke the role's sessions now; the
+  # trust itself waits for a person (reflex trust close).
+  - name: aws-token-off-the-runners
+    when: {detectors: [RFX-S-022], provider: aws}
+    do: aws.revoke_role_sessions
+  # v9.0: a subject the role never saw. A new branch deploying is normal, so a person decides.
+  - name: aws-new-subject
+    when: {detectors: [RFX-S-021], provider: aws, min_severity: high}
+    do: aws.close_trust
   # v8.0: a phished person. No reversible action exists for a person's sign-in, so the rule
   # asks; the answer is reflex sessions scope, then plan.
   - name: phished-person

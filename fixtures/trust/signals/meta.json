@@ -1,0 +1,6 @@
+{
+  "verifiable_password_authentication": false,
+  "actions": [
+    "203.0.113.0/26"
+  ]
+}

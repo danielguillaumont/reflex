@@ -43,6 +43,7 @@ from reflex_responder.sense.salesforce import Pull
 
 if TYPE_CHECKING:
     from reflex_responder.sessions.signins import Records
+    from reflex_responder.trust.exchanges import Exchange
 
 GZIP_MAGIC = b"\x1f\x8b"
 
@@ -51,8 +52,8 @@ class LogFormatError(ValueError):
     """A file Sense can't read. The message names the file, never its contents."""
 
 
-# Calls whose responseElements name a new credential. AssumeRoleWithSAML's record shows
-# credentials in AWS's CloudTrail examples; TODO(verify): AssumeRoleWithWebIdentity's.
+# Calls whose responseElements name a new credential, as AWS's CloudTrail examples show for
+# AssumeRoleWithSAML and AssumeRoleWithWebIdentity (checked 2026-12-17, docs/landscape-v9.md).
 # https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html
 SESSION_ISSUERS = {
     "AssumeRole",
@@ -126,6 +127,7 @@ class LogFile:
     runs: list[WorkflowRun] = field(default_factory=list)  # v7.0: who started which workflow
     secret_reads: list[SecretRead] = field(default_factory=list)  # v7.0: secrets read
     people: Records | None = None  # v8.0: people's sign-ins and what followed them
+    exchanges: list[Exchange] = field(default_factory=list)  # v9.0: web identity exchanges
 
 
 @dataclass(frozen=True)
@@ -576,8 +578,10 @@ def _records(path: Path, fmt: str, records: list[Any]) -> LogFile:
     if fmt == "records":
         out.format = "+".join(sorted(kinds)) or "empty"
     from reflex_responder.sessions.signins import from_records as people_of  # no import cycle
+    from reflex_responder.trust.exchanges import from_records as exchanges_of
 
     out.people = people_of(records)
+    out.exchanges = exchanges_of(records)
     return out
 
 

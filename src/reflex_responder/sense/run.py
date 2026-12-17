@@ -27,6 +27,8 @@ from reflex_responder.sense.salesforce import Pull
 from reflex_responder.sense.signals import Signal
 from reflex_responder.sessions.signins import Records
 from reflex_responder.timeline import DEFAULT, Responders, is_responder
+from reflex_responder.trust.exchanges import Exchange
+from reflex_responder.trust.oidc import OidcConfig
 
 
 @dataclass
@@ -57,6 +59,7 @@ class SenseRun:
     runs: list[WorkflowRun] = field(default_factory=list)  # v7.0
     secret_reads: list[SecretRead] = field(default_factory=list)  # v7.0
     people: Records = field(default_factory=Records)  # v8.0: people's sign-ins, apart
+    exchanges: list[Exchange] = field(default_factory=list)  # v9.0: web identity exchanges
 
     @property
     def skipped(self) -> int:
@@ -115,6 +118,14 @@ def run(
     newest = events[-1].time if events else max(times) if times else datetime.now(UTC)
     start = since or newest - window
     learned = build([e for e in events if e.time < start], until=start, maturity=maturity)
+    exchanges = sorted((x for f in files for x in f.exchanges), key=lambda x: (x.at, x.ref or ""))
+    for x in exchanges:  # v9.0: each role's subjects, learned like everything else
+        if x.at < start and x.subject and not x.refused and x.provider == "aws":
+            known = learned.subjects.setdefault(x.target, [])
+            if x.subject not in known:
+                known.append(x.subject)
+    for role in learned.subjects:
+        learned.subjects[role].sort()
     if baseline is not None:
         learned = baseline.merge(learned)
     return SenseRun(
@@ -135,6 +146,7 @@ def run(
             (x for f in files for x in f.secret_reads), key=lambda s: (s.time, s.raw_ref or "")
         ),
         people=people,
+        exchanges=exchanges,
     )
 
 
@@ -183,6 +195,7 @@ def detect(
     agents: dict[str, Any] | None = None,
     members: set[str] | None = None,
     links: dict[str, str] | None = None,
+    oidc: OidcConfig | None = None,
 ) -> list[Signal]:
     """Run every detector over the window. Signals come back in log-time order. ``ranges``
     (a policy's known networks) count as known places for the burst and new-network rules."""
@@ -206,6 +219,12 @@ def detect(
     if result.people.signins:  # v8.0
         signals += detectors.phished_signin(result.people, since=result.since)
         signals += detectors.person_foothold(result.people, since=result.since, links=links)
+    if result.exchanges:  # v9.0
+        signals += detectors.new_subject(
+            result.exchanges, result.baseline, since=result.since, oidc=oidc
+        )
+        if oidc is not None and oidc.has_ranges:
+            signals += detectors.off_runners(result.exchanges, oidc, since=result.since)
     signals += detectors.footholds(
         result.footholds, result.window, result.baseline, since=result.since
     )
