@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- BUILD_PLAN section 26: the v6.0 plan, Third Party, and `docs/landscape-v6.md`, the research
+  behind it.
+
 ## [5.0.0] - 2026-12-16
 
 ### Added
