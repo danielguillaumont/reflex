@@ -85,3 +85,28 @@ action exists for a person's sign-in, so the example policy asks: `entra.evict_p
 people doing ordinary things (`fixtures/sessions/benign`) raise neither. GitHub-only phishing,
 with no Entra sign-in before it, raises neither: `reflex sessions scope` finds it from the
 incident's networks.
+
+## 3. Evict, mark and status
+
+```bash
+uv run reflex sessions plan --dir sessions/
+uv run reflex sessions mark 1 --reason "deleted MH-… in Entra" --dir sessions/
+uv run reflex sessions status after/*.json --users users.json --dir sessions/
+```
+
+`plan` writes `evict.md`: per person and provider, the steps in the order that holds.
+
+| Provider | Order | Why this order |
+|---|---|---|
+| Entra | delete each device, remove each method, revoke sign-in sessions, reset the password | A device's Primary Refresh Token survives the reset and the revoke, and a device left in place gets back in; an attacker's method lets it pass MFA after the reset |
+| GitHub | revoke each OAuth authorisation, review what it pushed | A token left working undoes the review |
+| AWS | delete the person's Identity Center sessions, end each role session | A portal session hands out new role credentials |
+
+Reflex takes none of these steps. `mark` records one done (`--at` for when, if not now) and
+refuses it while an earlier step of the same person and provider is open. `status` reads logs
+from after the marks. A device signing in, a revoked session or OAuth token used, or a sign-in or
+Identity Center call from an incident network after its step reopens that step and every later
+one in the chain. A provider whose logs end before its last mark is a gap. Exits 0 only when
+every step is done, nothing is reopened and there is no gap; 9 otherwise. Removing a method and
+reviewing pushes can't be seen in logs: their marks are taken as given. The console paths and
+commands in each step carry `TODO(verify)` in `sessions/evict.py`.

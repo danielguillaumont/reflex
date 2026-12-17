@@ -2812,3 +2812,91 @@ def sessions_scope(
     typer.echo(f"Written: {md} and {js}")
     if confirmed:
         raise typer.Exit(code=EXIT_SIGNALS)
+
+
+@sessions_app.command("plan")
+def sessions_plan(
+    folder: Annotated[
+        Path, typer.Option("--dir", help="The folder reflex sessions scope wrote.")
+    ] = Path("sessions"),
+) -> None:
+    """Write evict.md and evict.json: per person and provider, the steps in the order that
+    holds (devices before sessions before the password). Reflex takes none of them."""
+    from reflex_responder.sanitize import UnsafeFixture
+    from reflex_responder.sessions import evict as ev
+    from reflex_responder.sessions import scope as ss
+
+    try:
+        data = ev.plan(ss.read(folder))
+        md = ev.write(data, folder)
+    except UnsafeFixture:
+        typer.echo("Error: a step still looked like a secret; nothing was written.", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    except (OSError, ValueError, KeyError) as e:
+        typer.echo(f"Error: {e}", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    people = {s["person"] for s in data["steps"]}
+    typer.echo(f"{len(data['steps'])} step(s) for {len(people)} person(s). Written: {md}")
+
+
+@sessions_app.command("mark")
+def sessions_mark(
+    step: Annotated[str, typer.Argument(help="The step's number, as evict.md shows it.")],
+    reason: Annotated[str, typer.Option(help="How it was done. Required.")],
+    folder: Annotated[Path, typer.Option("--dir", help="The sessions folder.")] = Path("sessions"),
+    at: Annotated[
+        str | None, typer.Option(help="When it was done (ISO 8601); default now.")
+    ] = None,
+) -> None:
+    """Record a step done. Refuses while an earlier step of the same person and provider is
+    open: a device left in place gets back in after sessions are revoked."""
+    from reflex_responder.sessions import evict as ev
+
+    when = _parse_time(at) if at else datetime.now(UTC)
+    try:
+        done = ev.mark(folder, step, reason, when or datetime.now(UTC))
+    except (OSError, ValueError, KeyError) as e:
+        typer.echo(f"Error: {e}", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    typer.echo(f"Marked step {done['id']} done ({done['kind']}, {done['person']}).")
+
+
+@sessions_app.command("status")
+def sessions_status(
+    logs: Annotated[
+        list[Path] | None,
+        typer.Argument(
+            help="Sign-in, audit, GitHub audit and Identity Center logs from after the marks.",
+            exists=True,
+            dir_okay=False,
+        ),
+    ] = None,
+    folder: Annotated[Path, typer.Option("--dir", help="The sessions folder.")] = Path("sessions"),
+    users: Annotated[
+        Path | None, typer.Option(help="The users.json scope was given.", exists=True)
+    ] = None,
+) -> None:
+    """Is it over? Exits 0 only when every step is marked, nothing switched off is used again
+    in the logs given, and each provider's logs reach past its last mark; 9 otherwise."""
+    from reflex_responder.sessions import evict as ev
+    from reflex_responder.sessions import scope as ss
+    from reflex_responder.sessions import signins as si
+
+    try:
+        s = ev.status(
+            folder,
+            si.load(logs or []),
+            ss.read_people(users) if users else None,
+        )
+    except (OSError, ValueError, KeyError) as e:
+        typer.echo(f"Error: {e}", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    for r in s["reopened"]:
+        typer.echo(f"Reopened step {r['id']}: {r['why']}")
+    for g in s["gaps"]:
+        typer.echo(f"Gap: {g}")
+    if s["over"]:
+        typer.echo(f"Over: all {s['steps']} step(s) done, and nothing evicted was used again.")
+        return
+    typer.echo(f"Not over: {len(s['open'])} of {s['steps']} step(s) open.")
+    raise typer.Exit(code=EXIT_OUTBREAK_OPEN)

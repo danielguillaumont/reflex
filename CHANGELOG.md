@@ -17,6 +17,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   sign-in) and `RFX-S-020` a device, security info or new GitHub token after a risky sign-in.
   People's sign-ins are kept apart from credential events. `--users` on sense, shadow and react;
   two Tier 2 asks (`entra.evict_person`, `github.evict_person`) and the rules that use them.
+- `reflex sessions plan`, `mark` and `status` (v8.0 H3): eviction per person and provider in
+  the order that holds (device, method, sessions, password; OAuth grant, review; portal, role
+  sessions). `mark` refuses a step while an earlier one is open; `status` reopens a step when
+  what it switched off is used again, calls a provider without logs after its marks a gap, and
+  exits 9 until it is over.
 
 ## [7.0.0] - 2026-12-17
 
