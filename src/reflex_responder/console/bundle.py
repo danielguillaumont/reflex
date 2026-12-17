@@ -33,6 +33,16 @@ SOURCES = {
     "debt": "debt.json",
     "race": "race.json",
 }
+# v5.0: an outbreak's files. Read when present; their absence is a gap only in the Outbreak view,
+# so a folder with no outbreak gains no gaps.
+OUTBREAK_SOURCES = {
+    "exposure": "exposure.json",
+    "plan": "plan.json",
+    "marks": "marks.jsonl",
+    "declaration": "outbreak.json",
+    "proofs": "prove-dead.json",
+    "outbreak_race": "outbreak-race.json",
+}
 # A race's contender and the policy it ran (race/engine.py); others have no single policy file.
 RACE_POLICIES = {
     "react-v3": ("react", "example.yaml"),
@@ -92,7 +102,7 @@ class Builder:
         self.found: dict[str, list[Any]] = {}
 
     def _load(self, kind: str) -> list[Any]:
-        name = SOURCES[kind]
+        name = SOURCES.get(kind) or OUTBREAK_SOURCES[kind]
         rows: list[Any] = []
         for path in _find(self.root, name):
             try:
@@ -115,8 +125,13 @@ class Builder:
     def build(self, policy: Path | None = None) -> dict[str, Any]:
         for kind in SOURCES:
             self._load(kind)
+        for kind in OUTBREAK_SOURCES:
+            self._load(kind)
         races = self.found["race"]
         race = races[0] if races else None
+        ob_races = [r for r in self.found["outbreak_race"] if isinstance(r, dict)]
+        ob_race = ob_races[0] if ob_races else None
+        outbreak = _outbreak(self.found, ob_race, self.found["actions"])
         caps = _caps(policy) if policy else (_race_caps(race) if race else None)
         alerts = self.found["alerts"]
         actions = self.found["actions"]
@@ -124,8 +139,9 @@ class Builder:
         bundle = {
             "schema": SCHEMA,
             "reflex_version": __version__,
-            "title": _title(race, alerts),
+            "title": _title(race, alerts) if race or not ob_race else _ob_title(ob_race),
             "simulated": race is not None
+            or ob_race is not None
             or any(bool(c.get("synthetic")) for c in self.found["cases"]),
             "read": self.read,
             "not_read": [k for k in SOURCES if not self.found[k]],
@@ -140,7 +156,10 @@ class Builder:
             "caps": caps,
             "timeline": timeline,
             "lineage": _lineage(race, self.found["decisions"], self.found["asks"], actions),
-            "arc": _arc(race, alerts, actions, self.found["cases"]),
+            "arc": _ob_arc(ob_race)
+            if ob_race and not race
+            else _arc(race, alerts, actions, self.found["cases"]),
+            "outbreak": outbreak,
             "untrusted_note": UNTRUSTED_NOTE,
         }
         out: dict[str, Any] = _inert(clean(bundle))
@@ -439,3 +458,201 @@ def _arc(
             "Not shown here: run reflex heal verify to prove the old credential dead.",
         ),
     ]
+
+
+# -- Outbreak (v5.0) -----------------------------------------------------------------------------
+
+
+def _ob_title(r: dict[str, Any]) -> str:
+    return f"Outbreak race: {r.get('contender')}, seed {r.get('seed')}"
+
+
+def _at(r: dict[str, Any], minute: Any) -> str | None:
+    t0 = _ts(r.get("t0"))
+    if t0 is None or not isinstance(minute, int):
+        return None
+    return _iso(t0 + timedelta(minutes=minute))
+
+
+def _ob_arc(r: dict[str, Any]) -> list[dict[str, Any]]:
+    """The arc of an outbreak race: the first poisoned run, the first theft, the IOC, the first
+    credential switched off, and the moment nothing stolen still worked."""
+    s = r.get("stages") or {}
+
+    def stage(name: str, key: str, note: str, unknown: str) -> dict[str, Any]:
+        at = _at(r, s.get(key))
+        if at is None:
+            return {"stage": name, "at": None, "grade": "unknown", "note": unknown}
+        return {"stage": name, "at": at, "grade": "confirmed", "note": note}
+
+    return [
+        stage("leak", "first_run", "The first job that ran the poisoned version.", "-"),
+        stage("first use", "first_theft", "The worm's first stolen secret.", "Nothing stolen."),
+        stage(
+            "alert",
+            "first_alert",
+            "The first alert on a stolen credential, or the IOC going public if that came first.",
+            "-",
+        ),
+        stage(
+            "contain",
+            "first_contain",
+            "The first stolen credential switched off or rotated.",
+            "Nothing was switched off or rotated.",
+        ),
+        stage(
+            "dark",
+            "all_dead",
+            "Nothing stolen still worked, and no pushed workflow was left.",
+            "Something stolen still worked at the end.",
+        ),
+    ]
+
+
+def _outbreak(
+    found: dict[str, list[Any]], race: dict[str, Any] | None, actions: list[dict[str, Any]]
+) -> dict[str, Any] | None:
+    if race is not None:
+        return _outbreak_race(race)
+    exposure = next((x for x in found["exposure"] if isinstance(x, dict)), None)
+    plan = next((x for x in found["plan"] if isinstance(x, dict)), None)
+    if exposure is None and plan is None:
+        return None
+    gaps = list((exposure or {}).get("gaps") or []) + [
+        g for g in (plan or {}).get("gaps") or [] if g not in ((exposure or {}).get("gaps") or [])
+    ]
+    if plan is None:
+        gaps.append("No plan.json: run reflex outbreak plan for the waves.")
+    if not found["proofs"]:
+        gaps.append("No prove-dead.json read: nothing here is proven dead, only marked.")
+    marks = {m.get("credential"): m for m in found["marks"] if isinstance(m, dict)}
+    proofs: dict[str, str] = {}
+    for pr in found["proofs"]:
+        if isinstance(pr, dict):
+            for key in (pr.get("credential_id"), pr.get("fingerprint")):
+                if key:
+                    proofs[str(key)] = str(pr.get("verdict"))
+    contained = {a.get("credential") for a in actions if a.get("status") == "applied"}
+    rows = {e["credential"]: e for e in (exposure or {}).get("exposures") or []}
+    tiles: list[dict[str, Any]] = []
+    wave_rows: list[dict[str, Any]] = []
+    for w in (plan or {}).get("waves") or []:
+        cmds = []
+        for c in w.get("credentials") or []:
+            cred = c.get("credential")
+            st = (
+                "dead"
+                if proofs.get(cred) == "dead"
+                else "live"
+                if proofs.get(cred) == "alive"
+                else "marked"
+                if cred in marks
+                else "contained"
+                if cred in contained
+                else "open"
+            )
+            tiles.append(
+                {
+                    "id": cred,
+                    "label": c.get("label"),
+                    "kind": c.get("kind"),
+                    "grade": c.get("grade"),
+                    "wave": w.get("wave"),
+                    "state": st,
+                    "with": c.get("with") or [],
+                }
+            )
+            cmds.append({"credential": cred, "do": c.get("command")})
+        wave_rows.append({"wave": w.get("wave"), "credentials": cmds})
+    if plan is None:
+        for cred, e in sorted(rows.items()):
+            tiles.append(
+                {
+                    "id": cred,
+                    "label": e.get("label"),
+                    "kind": e.get("kind"),
+                    "grade": e.get("grade"),
+                    "wave": None,
+                    "state": "open",
+                    "with": [],
+                }
+            )
+    times = sorted(
+        str(v.get("started")) for e in rows.values() for v in e.get("via") or [] if v.get("started")
+    )
+    spread = [{"at": at, "exposed": n} for n, at in enumerate(times, start=1)]
+    decl = next((x for x in found["declaration"] if isinstance(x, dict)), None)
+    return {
+        "source": "files",
+        "name": ((exposure or {}).get("ioc") or {}).get("name") or (plan or {}).get("name"),
+        "tiles": tiles,
+        "waves": wave_rows,
+        "expired": (plan or {}).get("expired") or [],
+        "meter": dict(Counter(x["state"] for x in tiles)),
+        "spread": spread,
+        "declaration": {
+            k: decl.get(k) for k in ("id", "reason", "declared_at", "expires_at", "ended_at")
+        }
+        if decl
+        else None,
+        "gaps": gaps,
+        "outcome": None,
+    }
+
+
+def _outbreak_race(r: dict[str, Any]) -> dict[str, Any]:
+    creds: list[dict[str, Any]] = [c for c in r.get("credentials") or [] if isinstance(c, dict)]
+    shown = [c for c in creds if c.get("state") != "never stolen"]
+    tiles: list[dict[str, Any]] = [
+        {
+            "id": c.get("id"),
+            "label": c.get("kind"),
+            "kind": c.get("kind"),
+            "grade": "confirmed" if c.get("stolen_at") is not None else "possible",
+            "wave": c.get("wave"),
+            "state": c.get("state"),
+            "with": [],
+            "re_stolen": c.get("re_stolen"),
+        }
+        for c in shown
+    ]
+    waves = []
+    for n, wave in enumerate(r.get("waves") or [], start=1):
+        waves.append(
+            {
+                "wave": n,
+                "credentials": [
+                    {
+                        "credential": x,
+                        "do": "clean the pushed workflow"
+                        if str(x).startswith("push:")
+                        else "contain or rotate, then prove it dead",
+                    }
+                    for x in wave
+                ],
+            }
+        )
+    spread = [
+        {
+            "at": _at(r, p.get("t")),
+            "stolen": p.get("stolen"),
+            "live": p.get("live"),
+            "pushed": p.get("pushed"),
+        }
+        for p in r.get("series") or []
+        if isinstance(p, dict)
+    ]
+    return {
+        "source": "race",
+        "name": _ob_title(r),
+        "contender": r.get("contender"),
+        "ioc": _at(r, r.get("ioc_minute")),
+        "tiles": tiles,
+        "waves": waves,
+        "expired": [],
+        "meter": dict(Counter(str(x["state"]) for x in tiles)),
+        "spread": spread,
+        "declaration": None,
+        "gaps": [],
+        "outcome": r.get("outcome"),
+    }

@@ -272,7 +272,7 @@ def test_the_page_is_small_and_has_every_view() -> None:
     )
     assert total < 150_000
     script = static("app.js").decode("utf-8")
-    for view in ("arc", "timeline", "blast", "queue", "gaps", "asks"):
+    for view in ("arc", "timeline", "blast", "queue", "gaps", "asks", "outbreak"):
         assert f'id: "{view}"' in script
     for verb in ("undo", "veto", "approve", "done"):
         assert f'"{verb}"' in script  # actions are commands to copy, never requests

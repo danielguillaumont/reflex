@@ -31,6 +31,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   7.5 hours after the IOC); the others are re-stolen 128 and 70 times and never finish in 48
   hours. Simulated. `reflex outbreak plan` now also lists credentials a stolen one can read,
   as Possible.
+- Arc's Outbreak view (v5.0 E6): view 7, from `exposure.json`, `plan.json`, `marks.jsonl`,
+  `outbreak.json` and `prove-dead.json`, or from an outbreak race (`reflex race outbreak`):
+  credentials by state, a completeness meter, the waves with commands, and the spread over
+  time. The showroom adds the outbreak race's scoreboard and Arc on one race per contender.
 - README links the showroom, now live at https://danielguillaumont.github.io/reflex/.
 - `docs/versions.md`: what each version added, with its commands, moved out of the README.
 

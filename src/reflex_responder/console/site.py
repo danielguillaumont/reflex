@@ -3,6 +3,8 @@
 - ``index.html``: the brand, what Reflex does, the contested race's scoreboard (from
   ``docs/results-v3.0.json``), and the races to open.
 - ``races/<adversary>-<contender>.html``: Arc on one race, self-contained (``export``).
+- v5.0: the outbreak race's scoreboard (from ``docs/results-v5.0.json``) and
+  ``races/outbreak-<contender>.html``, Arc's Outbreak view on one outbreak race.
 
 Every page says Simulated. Nothing loads from elsewhere; links out go only to the repository.
 """
@@ -171,7 +173,74 @@ def _row(r: dict[str, Any]) -> str:
     )
 
 
-def index(results: dict[str, Any], races: list[tuple[str, str]]) -> str:
+OUTBREAK_WHAT = {
+    "manual": "Rotates from a list in name order",
+    "react-v3": "The same people, and v3.0's alert-driven React",
+    "react-v5": "Waves, readers first; outbreak mode",
+}
+
+
+def outbreak_board(results: dict[str, Any]) -> list[dict[str, Any]]:
+    """Per contender, from the published v5.0 outbreak races."""
+    out = []
+    for c in ("manual", "react-v3", "react-v5"):
+        rs = [r for r in results["races"] if r["contender"] == c]
+        dead = [r["minutes_to_all_dead"] for r in rs if r["minutes_to_all_dead"] is not None]
+        out.append(
+            {
+                "contender": c,
+                "races": len(rs),
+                "stolen": statistics.median(r["stolen"] for r in rs),
+                "re_stolen": sum(r["re_stolen"] for r in rs),
+                "all_dead_hours": round(statistics.median(dead) / 60, 1) if dead else None,
+                "not_over": sum(r["minutes_to_all_dead"] is None for r in rs),
+                "still_working": sum(len(r["still_working"]) for r in rs),
+            }
+        )
+    return out
+
+
+def _outbreak_section(results: dict[str, Any]) -> str:
+    rows = []
+    for r in outbreak_board(results):
+        hot = r["contender"] != "react-v5"
+        dead = "never" if r["all_dead_hours"] is None else f"{r['all_dead_hours']} h"
+        rows.append(
+            f"<tr><td><b>{_e(r['contender'])}</b><small>{_e(OUTBREAK_WHAT[r['contender']])}"
+            f'</small></td><td class="n {"hot" if r["re_stolen"] else "cold"}">{r["re_stolen"]}'
+            f'</td><td class="n {"hot" if r["all_dead_hours"] is None else "cold"}">{dead}'
+            f"<small>{r['not_over']} of {r['races']} not over in 48 h</small></td>"
+            f'<td class="n {"hot" if hot and r["still_working"] else "cold"}">'
+            f"{r['still_working']}</td></tr>"
+        )
+    links = " ".join(
+        f'<a class="{"v3" if c == "react-v5" else "v2"}" href="races/outbreak-{c}.html">'
+        f"Arc · {_e(c)}</a>"
+        for c in ("manual", "react-v3", "react-v5")
+    )
+    seeds = results["seeds"]
+    return f"""
+<h2>The outbreak race (v5.0)</h2>
+<p class="sub">A poisoned GitHub Action runs in a simulated org's jobs until the IOC is public. A
+worm takes every secret those runs expose, pushes to every repository a stolen token can write,
+and reads every rotated value again through any reader still alive. Three ways to respond, the
+same people at the same pace, held-out seeds {seeds[0]} to {seeds[-1]}.</p>
+<table>
+<tr><th>Contender</th><th>Rotated values stolen again</th><th>Everything stolen dead (median)</th><th>Stolen credentials still working at 48 h</th></tr>
+{"".join(rows)}
+</table>
+<p class="sub">Rotation hands out a new value; if anything stolen can still read it, it is taken
+again. v5.0 rotates readers first, wave by wave, and contains what it can before anyone uses it.
+Simulated: a model, not a measurement.</p>
+<div class="races"><div class="race"><b>Seed {SEED}</b><p>Arc's Outbreak view: every credential, the waves, and the spread over time.</p>{links}</div></div>
+"""
+
+
+def index(
+    results: dict[str, Any],
+    races: list[tuple[str, str]],
+    outbreak: dict[str, Any] | None = None,
+) -> str:
     tokens = static("tokens.css").decode("utf-8")
     style = tokens + STYLE
     icon = "data:image/svg+xml;base64," + base64.b64encode(static("mark.svg")).decode()
@@ -244,6 +313,7 @@ switched off {applied} credentials that were never attacked. The attacker still 
 objective in {lost} of v3.0's {len(v3)} races: logs take minutes. Losses are published beside
 the wins.</p>
 
+{_outbreak_section(outbreak) if outbreak else ""}
 <h2>Open Arc on a race</h2>
 <p class="sub">Arc is Reflex's console: the incident as the reflex arc runs, a timeline where
 every log record travels from the attacker's call to when a responder could read it, the blast
@@ -274,9 +344,10 @@ per-run token, answers only GET, and changes nothing.</p>
 """
 
 
-def build(out: Path, results_path: Path) -> list[Path]:
+def build(out: Path, results_path: Path, outbreak_path: Path | None = None) -> list[Path]:
     """Write the showroom to ``out``. Returns the pages written."""
     results = json.loads(results_path.read_text("utf-8"))
+    outbreak = json.loads(outbreak_path.read_text("utf-8")) if outbreak_path else None
     out.mkdir(parents=True, exist_ok=True)
     (out / "races").mkdir(exist_ok=True)
     races = [(a, c) for a in ADVERSARIES for c in CONTENDERS]
@@ -288,7 +359,21 @@ def build(out: Path, results_path: Path) -> list[Path]:
             page = out / "races" / f"{adversary}-{contender}.html"
             page.write_text(export(folder, home="../index.html"), encoding="utf-8", newline="\n")
             pages.append(page)
+        if outbreak is not None:
+            from reflex_responder.race import outbreak as ro
+
+            for c in ro.CONTENDERS:
+                folder = Path(d) / f"outbreak-{c}"
+                folder.mkdir()
+                (folder / ro.RACE_FILE).write_text(
+                    json.dumps(ro.record(SEED, c)), encoding="utf-8", newline="\n"
+                )
+                page = out / "races" / f"outbreak-{c}.html"
+                page.write_text(
+                    export(folder, home="../index.html"), encoding="utf-8", newline="\n"
+                )
+                pages.append(page)
     home = out / "index.html"
-    home.write_text(index(results, races), encoding="utf-8", newline="\n")
+    home.write_text(index(results, races, outbreak), encoding="utf-8", newline="\n")
     (out / ".nojekyll").write_text("", encoding="utf-8")
     return [home, *pages]

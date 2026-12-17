@@ -19,7 +19,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=ROOT / "_site")
     args = parser.parse_args()
-    pages = build(args.out, ROOT / "docs" / "results-v3.0.json")
+    pages = build(
+        args.out, ROOT / "docs" / "results-v3.0.json", ROOT / "docs" / "results-v5.0.json"
+    )
     print(f"Wrote {len(pages)} pages to {args.out}")
 
 

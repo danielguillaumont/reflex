@@ -270,3 +270,21 @@ kbd { color: var(--bone); background: #0A0908; border: 1px solid var(--seam); bo
   .frame { display: block; }
   .panel, .tile, .card { background: #fff; border-color: #ccc; color: #000; }
 }
+
+/* Outbreak (v5.0) */
+.ob-meter { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--seam); gap: 2px; margin: 8px 0; }
+.ob-seg { display: block; background: var(--ash); }
+.ob-seg.hot { background: var(--heat); } .ob-seg.cold { background: var(--ice); } .ob-seg.amber { background: var(--amber); }
+.ob-key { display: inline-block; margin-right: 14px; padding-left: 8px; border-left: 3px solid var(--ash); font-size: 12px; color: var(--ash); }
+.ob-key.hot { border-color: var(--heat); } .ob-key.cold { border-color: var(--ice); } .ob-key.amber { border-color: var(--amber); }
+.ob-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.ob-cell { background: var(--char); border: 1px solid var(--seam); border-left: 3px solid var(--ash); border-radius: 8px; padding: 8px 10px; min-width: 0; }
+.ob-cell.hot { border-left-color: var(--heat); } .ob-cell.cold { border-left-color: var(--ice); } .ob-cell.amber { border-left-color: var(--amber); }
+.ob-cell code { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ob-state { font: 600 11px/1.2 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ash); margin-bottom: 4px; }
+.ob-cell.hot .ob-state { color: var(--heat); } .ob-cell.cold .ob-state { color: var(--ice); } .ob-cell.amber .ob-state { color: var(--amber); }
+.ob-wave { display: grid; grid-template-columns: 90px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--seam); }
+.ob-wave:first-of-type { border-top: 0; }
+.ob-wave-n { font: 700 18px/1.2 var(--display); color: var(--ice); }
+.ob-do { margin-bottom: 6px; }
+.ob-svg { width: 100%; height: auto; display: block; }
