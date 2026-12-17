@@ -5,6 +5,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- README links the showroom, now live at https://danielguillaumont.github.io/reflex/.
+- `docs/versions.md`: what each version added, with its commands, moved out of the README.
+
+### Changed
+
+- README rewritten in plain words: what Reflex is, how it works, results at a glance and
+  engineering highlights.
+
 ## [4.0.0] - 2026-12-16
 
 ### Added
