@@ -6,6 +6,8 @@
 
 **Contain in seconds. Explain in minutes. Heal for good.**
 
+**[See it in the showroom](https://danielguillaumont.github.io/reflex/)**: the published races, and Arc on each one. Simulated.
+
 Reflex is an open-source responder for leaked and stolen cloud credentials. Your hand leaves a
 hot stove before your brain feels the pain. Reflex gives your cloud the same reflex: when a key,
 token or app secret is abused, it makes a safe, reversible move straight away, then hands a
@@ -287,8 +289,9 @@ uv run reflex console race --export race.html
 ```
 
 It is read-only and local: 127.0.0.1, a per-run token, `GET` only, no request to anywhere, and
-every action is a command to copy. The showroom (`scripts/build_site.py`) is the same views on
-the published, simulated races, with the scoreboard. See [docs/console.md](docs/console.md) and
+every action is a command to copy. The
+[showroom](https://danielguillaumont.github.io/reflex/) (`scripts/build_site.py`) is the same
+views on the published, simulated races, with the scoreboard. See [docs/console.md](docs/console.md) and
 [docs/brand.md](docs/brand.md).
 
 ## Roadmap
