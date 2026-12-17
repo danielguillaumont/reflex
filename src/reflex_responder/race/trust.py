@@ -684,9 +684,9 @@ def record(seed: int, attacker: str, contender: str) -> dict[str, Any]:
         "unit": "minutes",
         "horizon_minute": HORIZON,
         "trusts": trusts,
-        "mints": r.mints,
+        "mint_log": r.mints,
         "refused": r.refused,
-        "alerts": r.alerts,
+        "alert_log": r.alerts,
         "steps": r.steps,
         "stages": {
             "attack": r.w.attack_at,

@@ -279,3 +279,17 @@ def test_before_keeps_the_attackers_subject_out_of_the_narrowed_trust(tmp_path: 
         ],
     )
     assert bad.exit_code == 1
+
+
+def test_a_hostile_name_stays_defanged_while_the_command_works(tmp_path: Path) -> None:
+    out = tmp_path / "trust"
+    run(app, ["trust", "map", "--aws", str(EX / "roles.json"), "--out", str(out)])
+    data = json.loads((out / "trust.json").read_text("utf-8"))
+    t = next(t for t in data["trusts"] if t["name"] == "deploy-prod")
+    t["name"] = "evil https://evil.example/x [link](https://evil.example)"
+    (out / "trust.json").write_text(json.dumps(data), encoding="utf-8")
+    assert run(app, ["trust", "close", "--dir", str(out), "--trust", t["id"]]).exit_code == 0
+    md = (out / "close.md").read_text("utf-8")
+    assert "https://evil" not in md
+    assert "](" not in md.replace("\\](", "")
+    assert "file://trust-policy.json" in md

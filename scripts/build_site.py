@@ -27,6 +27,7 @@ def main() -> None:
         ROOT / "docs" / "results-v7.0.json",
         ROOT / "docs" / "results-v8.0.json",
         first_path=ROOT / "docs" / "results-v1.0.json",
+        trust_path=ROOT / "docs" / "results-v9.0.json",
     )
     print(f"Wrote {len(pages)} pages to {args.out}")
 

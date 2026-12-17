@@ -27,7 +27,7 @@ from reflex_responder import __version__
 from reflex_responder.models import Event, Result
 from reflex_responder.sanitize import check_no_secrets
 from reflex_responder.sense.logs import Made
-from reflex_responder.text import defanged, md_text
+from reflex_responder.text import defanged, md_own, md_text
 from reflex_responder.trust import github as gh
 from reflex_responder.trust.exchanges import Exchange
 
@@ -105,7 +105,7 @@ def _step(n: int, trust: dict[str, Any], kind: str, fill: dict[str, str]) -> dic
         "trust": trust["id"],
         "provider": trust["provider"],
         "kind": kind,
-        "how": defanged(HOW[kind].format(**fill), 500),
+        "how": HOW[kind].format(**{k: defanged(v, 300) for k, v in fill.items()}),
         "done_at": None,
         "reason": None,
         "reopened": None,
@@ -320,7 +320,7 @@ def render_md(data: dict[str, Any]) -> str:
                 if s["done_at"]
                 else "open"
             )
-            lines.append(f"| {s['id']} | {md_text(s['how'], 500)} | {state} |")
+            lines.append(f"| {s['id']} | {md_own(s['how'], 700)} | {state} |")
         n = trust["narrowed"]
         fix = n.get("condition") or n.get("credentials")
         if fix:
