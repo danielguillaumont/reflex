@@ -1,0 +1,5 @@
+# FAKE. What the operator knows: one review run was the injection.
+name: Injected review on a pull request (fake)
+window: {from: "2026-12-14T00:00:00Z", to: "2026-12-15T00:00:00Z"}
+runs: [9001]
+actors: []
