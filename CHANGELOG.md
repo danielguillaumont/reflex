@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- v9.0 Trust plan: BUILD_PLAN section 29 and the research in
+  [docs/landscape-v9.md](docs/landscape-v9.md).
+
 ### Changed
 
 - The showroom, rebuilt around one finding. The first screen is a heat field showing the reflex arc

@@ -2330,3 +2330,158 @@ See `docs/landscape-v8.md` for links. In short:
 | **Honest** | Uses after a reset and alerts on real device code users are published; "Simulated" everywhere it applies |
 | **Deterministic** | v1.0 to v7.0 results reproduce; v8.0 bench pinned |
 | **Live** | Not measured. The release notes say so |
+
+## 29. v9.0 Trust
+
+**One line:** When the credential isn't a key but a trust: find every role a GitHub token can
+mint into, notice when a subject that shouldn't mints, and close the trust before revoking what
+it minted. By 2026 most cloud deploys had swapped stored keys for OpenID Connect. Attackers
+followed: worms read OIDC tokens out of runner memory and traded them elsewhere (TanStack,
+Miasma, ChainDrop), a stolen GitHub token ran a trusted workflow to AWS admin (UNC6426), and
+trusts that name a repository by name trust whoever owns that name next. There is no key to
+rotate. A responder that revokes the sessions and leaves the trust open is minted around in
+minutes.
+
+The research is in `docs/landscape-v9.md`.
+
+| What responders do today | v9.0 answer |
+|---|---|
+| Don't know which roles GitHub can mint into, or for whom | **Map:** `reflex trust map` lists every AWS role and Entra application a GitHub token can reach, graded by how much of GitHub it accepts |
+| Find out about a too-wide trust from an incident | **Check:** `reflex trust check` fails on a trust open to any repository, a whole owner, pull requests, or a repository that no longer exists |
+| See a role session in the logs and miss whose token made it | **Signals:** `RFX-S-021` a subject the role has never seen; `RFX-S-022` a token exchanged outside the runners |
+| Revoke the sessions and leave the trust open | **Close:** `reflex trust close` orders it: narrow the trust, then revoke what it minted, then review what those sessions made; `status` exits 9 until nothing re-mints |
+
+v9.0 stays a simulation and fakes, and adds no operation. Revoking a role's sessions is the
+Tier 1 action Reflex has had since v0.4; narrowing a trust policy or deleting a federated
+credential is printed for a person to do.
+
+### 29.1 What others do, and what v9.0 takes
+
+See `docs/landscape-v9.md` for links. In short:
+- CloudTrail's `AssumeRoleWithWebIdentity` carries the subject, audience and provider, and the
+  session key it issued. Entra's service principal sign-ins name the federated credential used
+  but not the subject presented. GitHub logs no token issuance.
+- IAM refuses a GitHub trust without a `sub` condition only when the policy is written; older
+  roles and `repo:ORG/*` still work. AWS and Google advise pinning numeric repository and owner
+  IDs; GitHub's immutable subjects (from 2026-07-15) carry them.
+- Taken: the trust map and check; two signals; an ordered close with proof; the trust race.
+- Left: Google Cloud and other issuers (GitLab, Terraform Cloud); any new cloud operation.
+
+### 29.2 Goals
+
+1. **Map.** `reflex trust map --aws AUTH.json [--entra FICS.json] [--repos REPOS.json] --out
+   trust/` writes `trust.json` and `trust.md`.
+   - AWS: the role list from `aws iam get-account-authorization-details --filter Role`
+     (`RoleDetailList`: `RoleName`, `Arn`, `AssumeRolePolicyDocument`, the attached and inline
+     policies' names). A statement that allows `sts:AssumeRoleWithWebIdentity` to the provider
+     `token.actions.githubusercontent.com` is a GitHub trust; others are listed, not graded.
+   - Entra: each application's federated identity credentials (`issuer`, `subject`,
+     `audiences`, or `claimsMatchingExpression`), as `az ad app federated-credential list`
+     prints them, gathered into one file per tenant (`docs/trust.md` says how).
+   - Repositories (optional): the owner's repositories with their numeric IDs and visibility,
+     from `gh api`. Without it, which repositories a pattern reaches is Unknown.
+   - Each trust gets a **reach**: `any` (no `sub` condition, or only a wildcard), `owner`
+     (every repository of an owner, including ones made tomorrow), `repo` (any branch, tag,
+     environment or pull request of one repository), `pull-request` (accepts the
+     `pull_request` subject), or `exact` (named branches, tags or environments). And
+     **flags**: `by-name` (subjects by name with no `repository_id` or `repository_owner_id`
+     condition: recyclable), `dangling` (names a repository the inventory doesn't have), `no-aud`
+     (no audience condition) and `wildcard` (a flexible Entra credential with `*` or `?`).
+   - Each trust lists what it grants: the role's policy names, or the application.
+2. **Check.** `reflex trust check --dir trust/` fails (exit 5) on any trust whose reach is
+   `any`, `owner` or `pull-request`, or that is `dangling`; warns on `by-name`, `no-aud` and
+   `wildcard`. For each it prints the narrowed condition block: the subjects it names today,
+   made exact, and the IDs to pin when the inventory gives them. It never edits a policy.
+3. **Signals.** Sense reads `AssumeRoleWithWebIdentity` as a credential event of the role.
+   - `RFX-S-021`, new subject: a role's web identity exchange whose subject it has never seen
+     before the window (the baseline learns each role's subjects). High when the subject's
+     owner is one the role has never seen, or the subject is `pull_request`; medium for a new
+     branch, tag or environment of a repository it knows. No baseline for the role: high only
+     when the owner isn't one the config lists under `github.owners`; otherwise nothing.
+   - `RFX-S-022`, exchanged off the runners: a GitHub subject's exchange from an address
+     outside GitHub's Actions ranges (`meta.json`, exported from GitHub's meta endpoint) and
+     outside the networks listed for self-hosted runners. High. With no `meta.json`, nothing is
+     raised and Sense names the gap.
+   - The session each exchange issued is followed like any role session, so `RFX-S-004` and the
+     lineage see what it did and made.
+   - The example policy contains the role's sessions (`aws.revoke_role_sessions`) on
+     `RFX-S-022` and asks a person on `RFX-S-021`: a new branch deploying is normal.
+4. **Close.** `reflex trust close --dir trust/ [LOGS...]` writes `close.md` and `close.json`,
+   per trust, in the order that holds:
+   - AWS: narrow the trust policy (the statement to write), then revoke the role's sessions
+     issued before it, then review what those sessions made (users, keys, roles, trusts) from
+     the logs.
+   - Entra: delete or narrow the federated credential, then review the application's sign-ins
+     after its last legitimate use. Its tokens can't be revoked: the plan says when they
+     expire. TODO(verify) the access token lifetime for a federated client credential.
+   - `reflex trust mark --dir trust/ STEP` refuses a step while an earlier one is open.
+   - `reflex trust status --dir trust/ LOGS...` exits 9 while a closed trust is exchanged again
+     by a subject it no longer allows, a session issued before the revoke is used after it, or
+     a provider has no logs after the last mark (a gap). Exits 0 when the trust holds.
+5. **The trust race.** `race/trust.py`, in minutes over three days: an org with repositories
+   and roles trusted by GitHub at mixed reach (some `owner`, some `repo` with pull requests,
+   some `exact`, a few `by-name` for repositories since deleted). Attackers:
+   - `token`: holds a stolen GitHub token with write to one repository and runs workflows on a
+     new branch to mint into every role that accepts it;
+   - `scrape`: steals an OIDC token from a pull request run and exchanges it from its own
+     network;
+   - `squat`: registers a deleted repository's name and mints into the roles that still trust
+     it.
+
+   Once in, each attacker makes footholds (an access key, a new role, a trust to its own
+   owner). Contenders:
+   - `manual`: rotate the stolen GitHub token and every stored key; trusts stay as they are;
+   - `revoke`: on an alert, revoke the role's sessions (v8.0's behaviour); the trust stays open;
+   - `react-v9`: on `RFX-S-021` or `RFX-S-022`, close in order: narrow, revoke, review;
+   - `narrowed`: `react-v9` with every trust passing `reflex trust check` before the race.
+
+   Measures: roles reached, hours of working cloud access (median), mints after a revoke,
+   footholds left at the end, alerts on legitimate deploys (a new branch, a new repository),
+   and hours until closed. Held-out seeds 111 to 120; `reflex race bench --release 9.0`; every
+   race published.
+6. **Arc and the showroom.** The bundle reads `trust/`. An eleventh view, **Trust** (key T):
+   each trust, its reach and flags, who minted through it and each close step's state; on a
+   race, when each role was reached and when each trust was closed. The showroom adds the trust
+   scoreboard and Arc on a trust race.
+
+### 29.3 Non-goals for v9.0
+
+- **No new operation.** Reflex never edits a trust policy, deletes an OIDC provider or a
+  federated credential, or changes a repository setting. The allowlists stay as pinned at
+  v1.0.0.
+- **No other issuers or clouds.** GitLab, Terraform Cloud and Google Cloud's workload identity
+  federation are a later version.
+- **No token values.** Reflex never reads, stores or asks for an OIDC token; it works from the
+  subject, audience and session key IDs the logs give.
+
+### 29.4 Safety rules for trusts
+
+- A subject, role name or credential name from a log is hostile text: defanged in reports and
+  used in a printed command only as a quoted argument.
+- The narrowed condition Reflex prints only removes reach: every subject it allows was already
+  allowed. A test proves it for every fixture.
+- A subject Reflex can't parse (a customised `sub`) is shown as given and graded Unknown,
+  never treated as benign.
+
+### 29.5 Milestones
+
+| # | Milestone | Build | Done when |
+|---|---|---|---|
+| **K1** | Map and check | `trust/` package, `reflex trust map`, `reflex trust check`, fixtures with labelled reach | Every labelled trust at its reach and flags; check exits 5 on the fixtures and 0 on the narrowed ones; every narrowing only removes reach |
+| **K2** | Signals | web identity exchanges in Sense; `RFX-S-021`, `RFX-S-022`; policy rules | Fixtures raise each; benign corpora (new branches, self-hosted runners) raise neither; earlier results unchanged |
+| **K3** | Close | `reflex trust close`, `mark`, `status` | Order enforced; status exits 9 on a re-mint and on a gap, 0 when held |
+| **K4** | The trust race | `race/trust.py`, bench `--release 9.0`, `docs/results-v9.0.md` | Published and pinned; every race reproduces |
+| **K5** | Arc and showroom | Trust view, bundle, showroom section | The view renders a trust race (browser check in the PR); pages under 150 KB |
+| **K6** | Gate and release | v9.0 gate; release notes; README | The v9.0 gate passes in CI |
+
+### 29.6 v9.0 release gate
+
+| Gate | Target |
+|---|---|
+| **Read-only** | Allowlists unchanged since v1.0.0 (pinned); nothing under `trust/` makes a network call, imports a provider or runs a process |
+| **Map** | 100% of labelled trusts at their reach and flags; every printed narrowing only removes reach |
+| **Signals** | Fixtures raise `RFX-S-021` and `RFX-S-022`; benign corpora raise neither; v1.0 to v8.0 results reproduce |
+| **Close** | No step can be marked before an earlier one; a re-mint after closing reopens; a missing log is a gap |
+| **Honest** | Mints after a revoke and alerts on legitimate deploys are published; "Simulated" everywhere it applies |
+| **Deterministic** | v1.0 to v8.0 results reproduce; v9.0 bench pinned |
+| **Live** | Not measured. The release notes say so |
