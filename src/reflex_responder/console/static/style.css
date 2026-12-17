@@ -1,0 +1,4 @@
+/* Arc, the console. Brand tokens are in tokens.css. */
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--char); color: var(--bone); font: 15px/1.5 var(--body); }
+.loading { padding: 24px; color: var(--ash); font-family: var(--mono); }

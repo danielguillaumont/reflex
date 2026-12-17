@@ -1,0 +1,56 @@
+# Arc, the console
+
+`reflex console` shows one folder of Reflex output as one incident, in the browser. It reads
+what Sense, Shadow, React, Heal and the race wrote, and changes nothing.
+
+```bash
+uv run reflex sense logs/*.json --out out/sense
+uv run reflex console out/
+```
+
+It prints a link like `http://127.0.0.1:53712/<token>/` and opens it. Rerun Sense and reload to
+see new output. To hand the view to someone else, write it as one file:
+
+```bash
+uv run reflex console out/ --export incident.html
+```
+
+The file opens offline and makes no request. It holds the incident's data: treat it like the
+case folder it came from.
+
+## What it reads
+
+| Kind | File |
+|---|---|
+| Alerts | `alerts.jsonl` (Sense, React) |
+| Decisions | `decisions.jsonl` (Shadow) |
+| Actions, asks, ledger | `actions.json`, `asks.json`, `ledger.jsonl` (React state) |
+| Cases | `case.json` (Explain) |
+| Debt | `debt.json` (Heal) |
+| A race | `race.json` (`reflex race run`) |
+
+Whatever isn't there is listed as **not read**. A missing source is a gap, not a sign that
+nothing happened. `--policy reflex.yaml` adds the policy's caps to the Queue view; a race
+brings its own.
+
+## Why it is safe to run
+
+Local web pages are attacked through the browser: any site you visit can send requests to
+`127.0.0.1`, and DNS rebinding can make them look same-origin. So:
+
+- it listens on `127.0.0.1` only, on a random port unless `--port` is given;
+- every request, assets included, needs the random token in the link; it lives in memory, and
+  requests are never logged;
+- the `Host` header must be `127.0.0.1:<port>` or `localhost:<port>`, so a rebound name is
+  refused (421), and a request marked `Sec-Fetch-Site: cross-site` is refused (403);
+- it answers `GET` and `HEAD` only (405 otherwise), and serves a fixed list of files: no path
+  comes from the request;
+- every response carries a CSP with no inline script or style, `frame-ancestors 'none'`,
+  `nosniff`, `no-referrer` and `no-store`, and no CORS headers;
+- log text is cleaned before it reaches the page (control and bidi characters removed, links
+  and script schemes broken), and the page sets text only as text.
+
+It has no button that changes anything. Where an action is possible, it shows the command to
+run (`reflex undo`, `reflex done`, a veto), so a human runs it, with the usual rails.
+
+Each rule has a test in `tests/test_console.py`.

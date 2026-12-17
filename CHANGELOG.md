@@ -11,6 +11,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   it; `docs/brand.md`, Reflex's brand.
 - The brand (v4.0 D1): the mark, wordmark and banner in `docs/brand/`, colour and type tokens,
   the README banner, and the race replay in the brand's dark palette.
+- The console's bundle and server (v4.0 D2): `reflex console FOLDER` serves one folder of
+  Reflex output on 127.0.0.1, read-only, with a per-run token, a Host check and GET only;
+  `--export` writes it as one self-contained file. See `docs/console.md`.
 
 ### Changed
 
