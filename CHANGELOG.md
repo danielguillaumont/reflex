@@ -22,6 +22,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   sessions). `mark` refuses a step while an earlier one is open; `status` reopens a step when
   what it switched off is used again, calls a provider without logs after its marks a gap, and
   exits 9 until it is over.
+- `reflex sessions check` (v8.0 H4): fails unless an enabled Conditional Access policy blocks
+  device code sign-in for all users; lists who is excluded; warns when security info or device
+  registration isn't protected; prints the policy that fixes it.
 
 ## [7.0.0] - 2026-12-17
 

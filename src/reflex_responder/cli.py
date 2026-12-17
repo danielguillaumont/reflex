@@ -2900,3 +2900,32 @@ def sessions_status(
         return
     typer.echo(f"Not over: {len(s['open'])} of {s['steps']} step(s) open.")
     raise typer.Exit(code=EXIT_OUTBREAK_OPEN)
+
+
+@sessions_app.command("check")
+def sessions_check(
+    ca: Annotated[
+        Path,
+        typer.Option(
+            help='Conditional Access policies exported from Graph, as {"value": [...]}.',
+            exists=True,
+        ),
+    ],
+) -> None:
+    """Fail (exit 5) unless an enabled Conditional Access policy blocks device code sign-in for
+    all users; warn when security info or device registration isn't protected. Prints the
+    policy that would fix it. Never edits a policy."""
+    from reflex_responder.sessions import check as sc
+
+    try:
+        result = sc.check(sc.read(ca))
+    except (OSError, ValueError) as e:
+        typer.echo(f"Error: {e}", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    typer.echo(f"Read {result.policies} Conditional Access polic(ies).")
+    for line in result.lines():
+        typer.echo(line)
+    if not result.ok:
+        typer.echo("Create this policy (report-only first, then enabled):")
+        typer.echo(sc.fix_json())
+        raise typer.Exit(code=EXIT_SIGNALS)
