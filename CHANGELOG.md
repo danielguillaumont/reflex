@@ -13,6 +13,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   steps (`agents.yaml` says which), the credentials each holds (key IDs, hashed tokens and
   fingerprints only), who can steer it, and its risks: injectable, plaintext, long-lived,
   reader, shared. See [docs/agents.md](docs/agents.md).
+- `reflex agents scope` (v7.0 G2): runs of an injectable agent started by a non-member expose
+  what it held (Confirmed only when the incident names the run or account), and `--host` makes
+  every credential in an infected machine's agent configs Confirmed. Writes v5.0's exposure list
+  for `reflex outbreak plan`.
 
 ## [6.0.0] - 2026-12-17
 

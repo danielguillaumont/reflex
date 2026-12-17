@@ -286,7 +286,11 @@ def make(
             "no reach file: who can read whom is unknown, so every credential is in one wave. "
             "Rotating one before a stolen reader of it lets the reader take the new value."
         )
-    if reach is not None and inventory is None and exposure.get("kind") != "vendor-scope":
+    if (
+        reach is not None
+        and inventory is None
+        and exposure.get("kind") not in ("vendor-scope", "agents-scope")
+    ):
         gaps.append("no inventory: tokens that can write repositories aren't tied to secrets")
     exposures = list(exposure.get("exposures") or [])
     for e in exposures:

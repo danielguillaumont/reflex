@@ -2468,3 +2468,71 @@ def agents_inventory(
         "credential in plain text."
     )
     typer.echo(f"Written: {md} and {js}")
+
+
+@agents_app.command("scope")
+def agents_scope(
+    agents: Annotated[
+        Path, typer.Option(help="The folder reflex agents inventory wrote.", exists=True)
+    ],
+    runs: Annotated[
+        list[Path] | None,
+        typer.Option(help="Workflow runs from GitHub's REST API, as JSON.", exists=True),
+    ] = None,
+    members: Annotated[
+        Path | None,
+        typer.Option(help="gh api orgs/ORG/members --paginate, as JSON.", exists=True),
+    ] = None,
+    incident: Annotated[
+        Path | None,
+        typer.Option(help="incident.yaml: the window, and runs or accounts known to be it."),
+    ] = None,
+    host: Annotated[
+        Path | None,
+        typer.Option(
+            help="Agent configs copied from an infected machine: all of it is exposed.",
+            exists=True,
+            file_okay=False,
+        ),
+    ] = None,
+    reach: Annotated[
+        Path | None,
+        typer.Option(help="What each credential can read (v5.0's reach.yaml).", exists=True),
+    ] = None,
+    out: Annotated[Path, typer.Option(help="Where exposure.json goes.")] = Path("outbreak"),
+) -> None:
+    """Turn an injection or an infected machine into an outbreak list, so reflex outbreak plan,
+    declare and status work unchanged. Exits 5 if anything is Confirmed exposed."""
+    from reflex_responder.agents import inventory as ai
+    from reflex_responder.agents import scope as asc
+    from reflex_responder.outbreak.plan import read_reach
+    from reflex_responder.sanitize import UnsafeFixture
+
+    try:
+        data, reach_rows = asc.scope(
+            ai.read(agents),
+            runs=asc.load_runs(runs) if runs else None,
+            members=asc.read_members(members) if members else None,
+            incident=asc.read_incident(incident) if incident else None,
+            host=ai.inventory(configs=host) if host else None,
+            reach=read_reach(reach) if reach else None,
+        )
+        js, md, _ = asc.write(data, reach_rows, out)
+    except UnsafeFixture:
+        typer.echo("Error: a finding still looked like a secret; nothing was written.", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    except (OSError, ValueError, KeyError) as e:
+        typer.echo(f"Error: {e}", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    for gap in data["gaps"]:
+        typer.echo(f"Gap: {gap}")
+    ex = data["exposures"]
+    confirmed = sum(e["grade"] == "confirmed" for e in ex)
+    typer.echo(
+        f"{data['outsider_runs']} outsider run(s) of an injectable agent. {len(ex)} credential(s) "
+        f"exposed: {confirmed} Confirmed, {len(ex) - confirmed} Possible."
+    )
+    typer.echo(f"Written: {md} and {js}")
+    typer.echo(f"Next: reflex outbreak plan --dir {out} --reach {out / asc.REACH_FILE}")
+    if confirmed:
+        raise typer.Exit(code=EXIT_SIGNALS)

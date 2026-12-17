@@ -55,3 +55,34 @@ For each agent, `agents.md` and `agents.json` list:
 A source you didn't give is a gap. Values are read in memory only: the outputs hold key IDs,
 GitHub hashed tokens and fingerprints, and are checked for secrets before they are written.
 Treat the copied configs as the sensitive files they are, and delete them when you are done.
+
+## 2. Scope: an injection or an infected machine
+
+```bash
+gh api repos/OWNER/REPO/actions/runs --paginate > runs.json
+gh api orgs/ORG/members --paginate > members.json
+uv run reflex agents scope --agents agents/ --runs runs.json --members members.json \
+  --incident incident.yaml --reach reach.yaml --out outbreak/
+uv run reflex outbreak plan --dir outbreak/ --reach outbreak/reach.yaml
+```
+
+- **Injection.** A run of an injectable agent's workflow, in the window, started by someone not
+  in `members.json` (the run's `triggering_actor`), exposes everything the agent held. It is
+  Confirmed only when `incident.yaml` names the run or the account; otherwise Possible, because
+  an injection may not have worked. A member's run exposes nothing.
+- **Infected machine.** `--host DIR` takes the agent configs copied from that machine: every
+  credential in them is Confirmed exposed, because the infostealer took the files.
+
+```yaml
+# incident.yaml
+name: Injected review on a pull request
+window: {from: "2026-12-14T00:00:00Z", to: "2026-12-15T00:00:00Z"}
+runs: [9001]          # runs known to be the attack
+actors: []            # accounts known to be the attacker
+```
+
+No members list means every run counts as an outsider's and none is Confirmed; no incident means
+no window and none is Confirmed. Both are gaps. A workflow's `GITHUB_TOKEN` is left out: it
+expires when its job ends. The output is v5.0's exposure list, so `outbreak plan`, `declare`,
+`mark` and `status` work unchanged, and the plan puts a held credential that reads other
+secrets in the first wave. `agents scope` exits 5 when anything is Confirmed exposed.
