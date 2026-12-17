@@ -1,0 +1,12 @@
+# Fake. What each exposed credential can read: repositories it can write (whose Actions secrets
+# it can then read) and stores it can read. Account 111111111111.
+reach:
+  - credential: AKIA000000051EXAMPLE          # api deploy key
+    reads: ["aws-secretsmanager:arn:aws:secretsmanager:us-east-1:111111111111:secret:*"]
+  - credential: "sha256:00000000000000d5"     # pages token, can write api and docs
+    write: [example-org/api, example-org/docs]
+  - credential: "aws-role:arn:aws:iam::111111111111:role/infra-deploy"
+    reads: ["aws-ssm:arn:aws:ssm:us-east-1:111111111111:parameter/infra/*"]
+  - credential: "sha256:00000000000000a1"     # npm token: reads nothing
+  - credential: "sha256:00000000000000c3"
+  - credential: "sha256:00000000000000e6"

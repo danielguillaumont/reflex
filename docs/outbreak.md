@@ -107,3 +107,55 @@ what each holds is yours to fill in.
 **Lockfiles** (`--lockfiles DIR`): `DIR/<owner>/<repo>/package-lock.json`, `yarn.lock`,
 `pnpm-lock.yaml`, `requirements.txt`, `uv.lock`, `poetry.lock` or `Pipfile.lock`, at the
 commit that ran.
+
+## Plan: rotate in waves
+
+```bash
+uv run reflex outbreak plan --dir outbreak/ --inventory inventory.yaml --reach reach.yaml
+```
+
+Rotating a credential while a stolen one that can read it is still alive hands the attacker the
+new value: the Trivy compromise went on because rotation was "not atomic" (see the
+[landscape](landscape-v5.md)). So the plan orders the exposed credentials by who can read whom:
+
+- a GitHub token that can **write** a repository can read every Actions secret that repository's
+  jobs can read, by changing a workflow;
+- a credential that can read a **store** (Secrets Manager, SSM Parameter Store) can read every
+  credential the inventory says is kept there (`stored_in`).
+
+Waves are the strongly connected components of that graph in reader order. A reader is always in
+an earlier wave than what it reads, or in the same one when they read each other; then they're
+rotated at the same time, and the plan says so. A credential nothing reads goes in wave 1. Each
+credential comes with what to run: Reflex's own `heal` commands where it has them, the vendor's
+console otherwise. Job tokens (`GITHUB_TOKEN`) are listed apart: they ended with the job.
+
+**Reach** (`--reach`): what each credential can read. Patterns use `*`. Without it every
+credential is in one wave, and the plan says why that is a gap.
+
+```yaml
+reach:
+  - credential: AKIA...EXAMPLE
+    reads: ["aws-secretsmanager:arn:aws:secretsmanager:us-east-1:111111111111:secret:*"]
+  - credential: "sha256:..."            # a token that can write two repositories
+    write: [example-org/api, example-org/docs]
+```
+
+For an AWS key or an Entra secret, `reflex explain` shows what it can reach. For a GitHub token,
+the repositories it can push to.
+
+## Mark and status: prove the end
+
+```bash
+uv run reflex outbreak mark sha256:... --reason "revoked on npmjs.com" --dir outbreak/
+uv run reflex outbreak status --dir outbreak/ --heal heal/ --state state/
+```
+
+`status` exits 0 only when every credential in the plan is **proven dead** (a `prove-dead.json`
+from `reflex heal verify` with verdict `dead`) or **marked** rotated with a reason, and every
+foothold ask React raised for them is done. Otherwise it exits 9 and names the current wave.
+A proof that the old value still works (`alive`) keeps it open.
+
+A mark is weaker than a proof, and the output counts them apart. Use one where Reflex can't
+retest: an npm or PyPI token, a webhook, a role's sessions. `mark` refuses a credential in a later
+wave while an earlier wave is still open (pass `--out-of-order` to say you know), and refuses
+anything that looks like a secret.

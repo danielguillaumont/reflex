@@ -82,6 +82,7 @@ NOT_BUILT = 4
 EXIT_SIGNALS = 5
 EXIT_ACTION = 6
 EXIT_ALIVE = 7
+EXIT_OUTBREAK_OPEN = 9  # v5.0: an outbreak with a credential not yet proven dead
 
 ARGV_REFUSAL = (
     "Refused: that looks like a secret on the command line. It is now in your shell history, "
@@ -1923,3 +1924,117 @@ def outbreak_scope(
     typer.echo(f"Written: {md} and {js}")
     if ex:
         raise typer.Exit(code=EXIT_SIGNALS)
+
+
+@outbreak_app.command("plan")
+def outbreak_plan(
+    folder: Annotated[
+        Path, typer.Option("--dir", help="The folder reflex outbreak scope wrote.")
+    ] = Path("outbreak"),
+    inventory: Annotated[
+        Path | None,
+        typer.Option(help="The secret inventory given to scope.", exists=True, dir_okay=False),
+    ] = None,
+    reach: Annotated[
+        Path | None,
+        typer.Option(
+            help="What each credential can read: repositories it writes, stores it reads.",
+            exists=True,
+            dir_okay=False,
+        ),
+    ] = None,
+) -> None:
+    """Order the exposed credentials into waves: a credential that can read another is rotated
+    first, and credentials that read each other together. Reads files only."""
+    from reflex_responder.outbreak import plan as op
+    from reflex_responder.outbreak import scope as sc
+
+    try:
+        exposure = op.read_exposure(folder)
+        data = op.make(
+            exposure,
+            inventory=sc.read_inventory(inventory) if inventory else None,
+            reach=op.read_reach(reach) if reach else None,
+        )
+    except (ValueError, OSError) as e:
+        typer.echo(f"Error: {e}", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    md = op.write(data, folder)
+    total = sum(len(w["credentials"]) for w in data["waves"])
+    typer.echo(f"{total} credential(s) to rotate in {len(data['waves'])} wave(s).")
+    for w in data["waves"]:
+        names = ", ".join(c["credential"] for c in w["credentials"])
+        typer.echo(f"Wave {w['wave']}: {names}")
+    for gap in data["gaps"]:
+        typer.echo(f"Gap: {gap}")
+    typer.echo(f"Written: {md}")
+
+
+@outbreak_app.command("mark")
+def outbreak_mark(
+    credential: Annotated[
+        str, typer.Argument(help="The key ID or fingerprint, as the plan names it.")
+    ],
+    reason: Annotated[str, typer.Option(help="How it was rotated. Required.")],
+    folder: Annotated[Path, typer.Option("--dir", help="The outbreak folder.")] = Path("outbreak"),
+    out_of_order: Annotated[
+        bool,
+        typer.Option(
+            "--out-of-order", help="Mark it even though an earlier wave still has open credentials."
+        ),
+    ] = False,
+    heal: Annotated[
+        Path | None, typer.Option(help="Where reflex heal verify wrote its proofs.")
+    ] = None,
+) -> None:
+    """Record that a credential was rotated in a way Reflex can't prove (a vendor console, a
+    role's sessions revoked). A mark is weaker than a proof, and status says which is which."""
+    from reflex_responder.outbreak import plan as op
+
+    try:
+        wave = op.mark(
+            folder, credential, reason, datetime.now(UTC), out_of_order=out_of_order, heal=heal
+        )
+    except (ValueError, OSError) as e:
+        typer.echo(f"Error: {e}", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    typer.echo(f"Marked rotated (wave {wave}).")
+
+
+@outbreak_app.command("status")
+def outbreak_status(
+    folder: Annotated[Path, typer.Option("--dir", help="The outbreak folder.")] = Path("outbreak"),
+    heal: Annotated[
+        Path | None, typer.Option(help="Where reflex heal verify wrote its proofs.")
+    ] = None,
+    state: Annotated[
+        Path | None, typer.Option(help="React's state folder, for open foothold asks.")
+    ] = None,
+) -> None:
+    """Is the outbreak over? Exits 0 only when every exposed credential is proven dead or marked
+    rotated, and every foothold ask is done; 9 otherwise. Reads files only."""
+    from reflex_responder.outbreak import plan as op
+
+    try:
+        s = op.status(folder, heal=heal, state=state)
+    except (ValueError, OSError) as e:
+        typer.echo(f"Error: {e}", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    total = len(s["credentials"])
+    typer.echo(
+        f"{s['dead']} of {total} proven dead, {s['marked']} marked rotated, {s['open']} open, "
+        f"{s['alive']} still alive. {len(s['asks'])} foothold ask(s) open."
+    )
+    for r in s["credentials"]:
+        if r["state"] in ("open", "alive"):
+            typer.echo(f"  wave {r['wave']}: {r['credential']} ({r['label']}): {r['how']}")
+    for a in s["asks"]:
+        typer.echo(f"  ask {a['id']}: {a['action']}")
+    for gap in s["gaps"]:
+        typer.echo(f"Gap: {gap}")
+    if s["complete"]:
+        typer.echo("Outbreak closed: every exposed credential is dead or marked rotated.")
+        return
+    if s["wave"] is not None:
+        typer.echo(f"Now: wave {s['wave']}.")
+    raise typer.Exit(code=EXIT_OUTBREAK_OPEN)

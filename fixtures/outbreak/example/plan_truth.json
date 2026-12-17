@@ -1,0 +1,8 @@
+{
+  "note": "Fake. The waves reflex outbreak plan must give with reach.yaml.",
+  "waves": [
+    ["AKIA000000051EXAMPLE", "aws-role:arn:aws:iam::111111111111:role/infra-deploy", "sha256:00000000000000d5"],
+    ["sha256:00000000000000a1", "sha256:00000000000000c3", "sha256:00000000000000e6"]
+  ],
+  "together": [["AKIA000000051EXAMPLE", "sha256:00000000000000d5"]]
+}

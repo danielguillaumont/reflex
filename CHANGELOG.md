@@ -15,6 +15,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Spread (v5.0 E2): npm (`npm_`) and PyPI (`pypi-`) tokens at intake, with a playbook;
   `RFX-S-013`, one GitHub credential spreading across repositories; `RFX-S-014`, five or more
   credentials reported exposed from one place within an hour.
+- Waves and proof (v5.0 E3): `reflex outbreak plan` orders exposed credentials into waves,
+  readers first and mutual readers together; `reflex outbreak mark` records a rotation Reflex
+  can't prove; `reflex outbreak status` exits 0 only when every one is proven dead or marked and
+  every foothold ask is done, 9 otherwise.
 - README links the showroom, now live at https://danielguillaumont.github.io/reflex/.
 - `docs/versions.md`: what each version added, with its commands, moved out of the README.
 
