@@ -1,0 +1,2 @@
+{"reflex_loot": 1, "credential": "AKIA000000071EXAMPLE", "kind": "aws_access_key", "store": "salesforce:Case", "where": "Case 500000000000071 (Description)", "grade": "confirmed", "found_at": "2026-12-15T10:00:00Z"}
+{"reflex_loot": 1, "credential": "sha256:00000000000000000000000000000000000000000000000000000000000000c8", "kind": "github_classic_pat", "store": "salesforce:Case", "where": "Case 500000000000072 (Comments)", "grade": "confirmed", "found_at": "2026-12-15T10:00:00Z"}

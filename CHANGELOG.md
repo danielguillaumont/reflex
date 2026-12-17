@@ -12,6 +12,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `reflex vendor grants` (v6.0 F1): every integration in Entra, GitHub and Salesforce from the
   operator's exports, with its publisher, permissions, a reach class (admin, write, read-all,
   read, unknown), consent and last use, and two standing risks. Files only; `docs/vendor.md`.
+- `reflex vendor scope` (v6.0 F2): matches a vendor advisory to the grants (by app ID,
+  Confirmed; by publisher, Possible), the credentials given to the vendor and loot findings, and
+  writes an outbreak list and a reach file. `outbreak plan` blocks each grant before the keys in
+  what it read; outbreak mode disables a Confirmed Entra grant's service principal; `status`
+  counts a disabled grant as done.
 
 ## [5.0.0] - 2026-12-16
 

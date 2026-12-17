@@ -2211,3 +2211,55 @@ def vendor_grants(
         f"{risky} with a standing risk."
     )
     typer.echo(f"Written: {md} and {js}")
+
+
+@vendor_app.command("scope")
+def vendor_scope(
+    advisory: Annotated[
+        Path,
+        typer.Option(help="What the vendor or an advisory says: docs/vendor.md.", exists=True),
+    ],
+    grants: Annotated[
+        Path, typer.Option(help="The folder reflex vendor grants wrote.", exists=True)
+    ] = Path("vendor"),
+    shared: Annotated[
+        Path | None,
+        typer.Option(
+            help="Credentials you gave the vendor: IDs or fingerprints, never values.",
+            exists=True,
+            dir_okay=False,
+        ),
+    ] = None,
+    loot: Annotated[
+        Path | None,
+        typer.Option(help="The folder reflex vendor loot wrote.", exists=True, file_okay=False),
+    ] = None,
+    out: Annotated[Path, typer.Option(help="The outbreak folder to write.")] = Path("outbreak"),
+) -> None:
+    """Match a vendor advisory to your grants, the credentials you gave the vendor and what was
+    found in the data, and write an outbreak list: then reflex outbreak plan, declare, status."""
+    from reflex_responder.vendor import scope as vs
+
+    try:
+        adv = vs.read_advisory(advisory)
+        data, reach = vs.scope(
+            adv,
+            vs.read_grants(grants),
+            shared=vs.read_shared(shared) if shared else None,
+            loot=vs.read_loot(loot) if loot else None,
+        )
+    except (OSError, ValueError, KeyError) as e:
+        typer.echo(f"Error: {e}", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    js, md, rf = vs.write(data, reach, out)
+    for gap in data["gaps"]:
+        typer.echo(f"Gap: {gap}")
+    ex = data["exposures"]
+    grants_n = sum(e["kind"] in vs.GRANT_KINDS.values() for e in ex)
+    confirmed = sum(e["grade"] == "confirmed" for e in ex)
+    typer.echo(
+        f"{grants_n} grant(s) and {len(ex) - grants_n} other credential(s) exposed: "
+        f"{confirmed} Confirmed, {len(ex) - confirmed} Possible."
+    )
+    typer.echo(f"Written: {md}, {js} and {rf}")
+    typer.echo(f"Next: reflex outbreak plan --dir {out} --reach {rf}")

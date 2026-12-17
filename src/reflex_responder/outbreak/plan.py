@@ -248,6 +248,23 @@ def command(credential: str, kind: str) -> str:
         )
     if kind in GITHUB_KINDS:
         return "revoke the token (owner's settings); then reflex heal verify --probe"
+    # v6.0: a vendor's grants. TODO(verify): the console paths, before each release.
+    if kind == "entra_app_grant":
+        return (
+            "outbreak mode disables its service principal (reflex undo restores it); by hand: "
+            "Entra admin center, Enterprise applications, the app, Properties, Enabled for "
+            "users to sign in: No. Then reflex outbreak mark it."
+        )
+    if kind == "github_app_installation":
+        return (
+            "org Settings, GitHub Apps, the app, Configure: Suspend (Unsuspend restores it) or "
+            "Uninstall. Then reflex outbreak mark it."
+        )
+    if kind == "salesforce_connected_app":
+        return (
+            "Setup, Connected Apps OAuth Usage, the app: Block (revokes its tokens; Unblock "
+            "allows new ones). Then reflex outbreak mark it."
+        )
     if kind == "aws_role":
         return (
             "revoke the role's sessions issued before now (IAM console, the role, Revoke "
@@ -269,7 +286,7 @@ def make(
             "no reach file: who can read whom is unknown, so every credential is in one wave. "
             "Rotating one before a stolen reader of it lets the reader take the new value."
         )
-    if reach is not None and inventory is None:
+    if reach is not None and inventory is None and exposure.get("kind") != "vendor-scope":
         gaps.append("no inventory: tokens that can write repositories aren't tied to secrets")
     exposures = list(exposure.get("exposures") or [])
     for e in exposures:
@@ -496,10 +513,26 @@ def _open_asks(state: Path | None, credentials: set[str]) -> list[dict[str, Any]
     ]
 
 
+def _disabled(state: Path | None) -> dict[str, str]:
+    """v6.0: Entra apps whose service principal React disabled and nobody re-enabled, by app
+    ID -> the action's ID. Disabling is the end state for a vendor's grant."""
+    if state is None or not (state / "actions.json").exists():
+        return {}
+    rows = json.loads((state / "actions.json").read_text("utf-8"))
+    out: dict[str, str] = {}
+    for a in rows if isinstance(rows, list) else []:
+        if a.get("action") == "entra.disable_service_principal" and a.get("status") == "applied":
+            app = (a.get("target") or {}).get("app_id")
+            if app:
+                out[str(app)] = str(a.get("id"))
+    return out
+
+
 def status(folder: Path, *, heal: Path | None, state: Path | None) -> dict[str, Any]:
     plan = read_plan(folder)
     proofs = _proofs(heal)
     marks = _marked(folder)
+    disabled = _disabled(state)
     rows = []
     for w in plan["waves"]:
         for c in w["credentials"]:
@@ -511,6 +544,9 @@ def status(folder: Path, *, heal: Path | None, state: Path | None) -> dict[str, 
             elif verdict == "alive":
                 state_ = "alive"
                 how = "reflex heal verify proved the old value still works"
+            elif c["kind"] == "entra_app_grant" and cred.split(":", 1)[-1] in disabled:
+                state_ = "dead"
+                how = f"service principal disabled by {disabled[cred.split(':', 1)[-1]]}"
             elif cred in marks:
                 state_ = "marked"
                 how = f"marked rotated: {marks[cred]['reason']}"

@@ -1,0 +1,9 @@
+# Fake: credentials given to Example Chat, by ID or fingerprint only. None of these work.
+shared:
+  - credential: AKIA000000061EXAMPLE
+    kind: aws_access_key
+    label: AWS key in Example Chat's S3 export setting
+    principal: arn:aws:iam::111111111111:user/chat-export
+  - credential: "sha256:00000000000000000000000000000000000000000000000000000000000000c7"
+    kind: openai_api_key
+    label: OpenAI key in Example Chat's AI assist setting
