@@ -28,6 +28,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The session race (v8.0 H5): `reflex race bench --release 8.0` and `reflex race sessions`.
   A week of device code phishing against `manual`, `revoke`, `react-v8` and `blocked`;
   results in docs/results-v8.0.md, seeds 111 to 120, pinned.
+- Arc's Sessions view (v8.0 H6, key 0): phished people, what the attacker holds, and the
+  eviction steps in order with the next command; on a session race, how long each foothold
+  worked and every time the attacker got back in. The showroom adds the session race.
 
 ## [7.0.0] - 2026-12-17
 

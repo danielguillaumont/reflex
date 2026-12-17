@@ -13,7 +13,8 @@
     { id: "asks", key: "6", name: "Asks", hint: "What waits for a human" },
     { id: "outbreak", key: "7", name: "Outbreak", hint: "Every exposed credential, wave by wave" },
     { id: "vendor", key: "8", name: "Vendor", hint: "Third parties: what they hold, what was taken" },
-    { id: "agents", key: "9", name: "Agents", hint: "AI agents: what they hold, who can steer them" }
+    { id: "agents", key: "9", name: "Agents", hint: "AI agents: what they hold, who can steer them" },
+    { id: "sessions", key: "0", name: "Sessions", hint: "Phished people: what the attacker holds, and the order to evict it" }
   ];
   var B = null;
   var current = "arc";
@@ -144,6 +145,8 @@
     if (start === null && vh.some(function (h) { return h.grade === "confirmed"; })) return { text: "Vendor activity seen", cls: "hot" };
     var ag = B.agents;
     if (start === null && ag && ag.source === "files" && count(ag.agents, function (a) { return a.injectable; })) return { text: count(ag.agents, function (a) { return a.injectable; }) + " injectable agent(s)", cls: "amber" };
+    var se = B.sessions;
+    if (start === null && se && se.source === "files" && (se.people || []).length) return se.over ? { text: "Evicted, and proved", cls: "cold" } : { text: se.people.length + " people phished", cls: "hot" };
     if (start === null) return { text: "No attacker activity read", cls: "calm" };
     if (stop === null) return { text: "Exposed, not contained", cls: "hot" };
     return { text: "Exposed " + dur((stop - start) / 1000), cls: "cold" };
@@ -209,6 +212,7 @@
     if (id === "blast") return String(((B.lineage || {}).nodes || []).length || "");
     if (id === "vendor") { var vv = B.vendor; return vv ? String(vv.source === "race" ? (vv.outcome || {}).loot_used || "" : count(vv.hits, function (x) { return x.grade === "confirmed"; }) + count(vv.loot, function (x) { return x.grade === "confirmed"; }) || "") : ""; }
     if (id === "agents") { var ga = B.agents; return ga ? String(ga.source === "race" ? (ga.outcome || {}).keys_used || "" : count(ga.agents, function (a) { return a.injectable; }) || "") : ""; }
+    if (id === "sessions") { var gs = B.sessions; return gs ? String(gs.source === "race" ? (gs.outcome || {}).phished || "" : count(gs.steps, function (x) { return !x.done_at || x.reopened; }) || "") : ""; }
     if (id === "outbreak") { var o = B.outbreak; return o ? String(count(o.tiles, function (x) { return OB_OPEN[x.state]; }) || "") : ""; }
     return "";
   }
@@ -223,7 +227,7 @@
     });
     stopPlay();
     main.replaceChildren();
-    ({ arc: viewArc, timeline: viewTimeline, blast: viewBlast, queue: viewQueue, gaps: viewGaps, asks: viewAsks, outbreak: viewOutbreak, vendor: viewVendor, agents: viewAgents })[id]();
+    ({ arc: viewArc, timeline: viewTimeline, blast: viewBlast, queue: viewQueue, gaps: viewGaps, asks: viewAsks, outbreak: viewOutbreak, vendor: viewVendor, agents: viewAgents, sessions: viewSessions })[id]();
     main.focus({ preventScroll: true });
   }
 
@@ -1024,6 +1028,132 @@
     main.appendChild(tl);
   }
 
+  // -- Sessions (v8.0) -------------------------------------------------------------------------
+
+  var FOOT = { session: "var(--heat)", device: "var(--heat)", "method": "var(--amber)", "oauth-token": "var(--amber)", workflow: "var(--ash)", "portal-session": "var(--ice)" };
+
+  function viewSessions() {
+    var v = B.sessions;
+    main.appendChild(heading("Sessions", "A phished person hands over a session, not a key. A device or a method left behind gets the attacker back in after the password reset, so the order matters."));
+    if (!v) { main.appendChild(empty("No sessions in this folder: no sessions.json or session race. Run reflex sessions scope.")); return; }
+    if (v.source === "race") { sessionRace(v); return; }
+    var people = v.people || [], steps = v.steps || [];
+    var holds = [];
+    people.forEach(function (p) { (p.holds || []).forEach(function (h) { holds.push(h); }); });
+    var open = count(steps, function (x) { return !x.done_at || x.reopened; });
+    var again = count(steps, function (x) { return x.reopened; });
+    var row = el("div", "tiles");
+    add(row,
+      tile("People phished", String(people.length), people.length ? "hot" : "cold", count(people, function (p) { return p.grade === "confirmed"; }) + " confirmed"),
+      tile("Held", String(holds.length), holds.length ? "hot" : "cold", count(holds, function (h) { return h.kind === "device"; }) + " device(s), " + count(holds, function (h) { return h.kind === "method"; }) + " method(s)"),
+      tile("Steps open", v.planned ? open + " / " + steps.length : "-", open ? "amber" : "cold", v.planned ? "in the order that holds" : "no eviction plan yet"),
+      tile("Reopened", String(again), again ? "hot" : "cold", "used again after the step"),
+      tile("Over", v.over === true ? "Yes" : v.over === false ? "No" : "-", v.over === true ? "cold" : "amber", v.over === null || v.over === undefined ? "no status yet" : "from the logs after the marks"));
+    main.appendChild(row);
+    var inc = v.incident || {};
+    if (inc.name) main.appendChild(el("p", "sub", inc.name + " · " + String(inc.from || "").slice(0, 10) + " to " + String(inc.to || "").slice(0, 10) + " · " + (inc.networks || []).join(", ")));
+
+    var dir = dirOf("sessions_scope");
+    people.forEach(function (p) {
+      var c = el("div", "panel");
+      add(c, el("h2", null, p.person), el("p", "sub", p.grade + " · " + (p.phished || []).map(function (x) { return x.provider + ": " + x.how; }).join("; ")));
+      var cells = el("div", "ob-grid");
+      (p.holds || []).forEach(function (h) {
+        var cell = el("div", "ob-cell " + (h.grade === "confirmed" ? "hot" : "amber"));
+        add(cell, el("div", "ob-state", h.provider + " " + h.kind), el("code", null, h.what), el("div", "sub", h.grade + " · last used " + (h.last_used ? String(h.last_used).slice(0, 16).replace("T", " ") : "-")));
+        tipOn(cell, [h.id, h.why]);
+        cells.appendChild(cell);
+      });
+      c.appendChild(cells);
+      var mine = steps.filter(function (x) { return x.person === p.person; });
+      if (mine.length) {
+        c.appendChild(el("h2", null, "Eviction, in order"));
+        mine.forEach(function (x) {
+          var state = x.reopened ? "reopened" : x.done_at ? "done" : "open";
+          var line = add(el("div", "ob-do"), el("code", null, x.id.padStart(2, "0")), el("span", state === "done" ? "cold" : state === "reopened" ? "hot" : "amber", "  " + state + "  "), el("span", null, x.provider + " · " + x.kind + " · " + x.what));
+          tipOn(line, [x.how].concat(x.reopened ? ["Reopened: " + x.reopened] : []));
+          c.appendChild(line);
+        });
+        var next = mine.filter(function (x) { return !x.done_at || x.reopened; })[0];
+        if (next) c.appendChild(command("reflex sessions mark " + next.id + " --reason \"…\" --dir " + dir, "After you take step " + next.id + ": " + next.kind));
+      }
+      main.appendChild(c);
+    });
+    var p = el("div", "panel");
+    p.appendChild(el("h2", null, "Next"));
+    if (!v.planned) p.appendChild(command("reflex sessions plan --dir " + dir, "The steps, per person, in the order that holds"));
+    p.appendChild(command("reflex sessions status <logs after the marks> --dir " + dir, "Proves it is over, or reopens what was used again"));
+    p.appendChild(command("reflex sessions check --ca <conditional-access.json>", "Is device code sign-in blocked?"));
+    main.appendChild(p);
+    vendorGaps(v);
+  }
+
+  function sessionRace(v) {
+    var oc = v.outcome || {};
+    var over = oc.minutes_to_all_evicted;
+    var by = oc.phished_by || {};
+    var row = el("div", "tiles");
+    add(row,
+      tile("Phished", (oc.phished || 0) + " / " + (oc.lures || 0), oc.phished ? "hot" : "cold", "entra " + (by.entra || 0) + " · github " + (by.github || 0) + " · aws " + (by.aws || 0)),
+      tile("Attacker hours", String(oc.attacker_hours || 0), oc.attacker_hours ? "hot" : "cold", "all people, anything working"),
+      tile("Back in", String(oc.reentries || 0), oc.reentries ? "hot" : "cold", "after a revoke or a reset"),
+      tile("Footholds left", (oc.footholds_left || 0) + " / " + (oc.footholds_made || 0), oc.footholds_left ? "hot" : "cold", "at the end of the week"),
+      tile("Alerts on real users", String(oc.false_alerts || 0), oc.false_alerts ? "amber" : "cold", (oc.blocked_benign || 0) + " blocked who needed device code"),
+      tile("Everyone evicted", over === null || over === undefined ? "never" : dur(over * 60), over === null || over === undefined ? "hot" : "cold", "after the first phish"));
+    main.appendChild(row);
+
+    var victims = v.victims || [];
+    var p = el("div", "panel");
+    p.appendChild(el("h2", null, "What each phished person handed over, and how long it worked"));
+    if (!victims.length) { p.appendChild(empty("Nobody was phished in this race.")); main.appendChild(p); }
+    else {
+      var lanes = [];
+      victims.forEach(function (vi) {
+        (vi.footholds || []).forEach(function (f, i) { lanes.push({ id: (i ? "" : vi.person + " · ") + f.kind, f: f, vi: vi, first: i === 0 }); });
+      });
+      var times = [];
+      victims.forEach(function (vi) {
+        times.push(ms(vi.phished));
+        (vi.footholds || []).forEach(function (f) { if (f.end) times.push(ms(f.end)); });
+        (vi.steps || []).forEach(function (x) { times.push(ms(x.at)); });
+      });
+      var t0 = Math.min.apply(null, times), t1 = Math.max.apply(null, times);
+      t1 += Math.max(600000, (t1 - t0) * 0.04);
+      var W = 900, L = 230, R = 16, RH = 20, H = 30 + RH * lanes.length;
+      var x = function (at) { return L + (W - L - R) * ((Math.max(t0, Math.min(ms(at), t1)) - t0) / Math.max(1, t1 - t0)); };
+      var svg = s("svg", { viewBox: "0 0 " + W + " " + H, class: "ob-svg", role: "img", "aria-label": "How long each foothold worked" });
+      if (v.first_alert && ms(v.first_alert) >= t0) {
+        var xa = x(v.first_alert);
+        svg.appendChild(s("line", { x1: xa, x2: xa, y1: 4, y2: H - 18, class: "tl-now" }));
+        svg.appendChild(s("text", { x: xa + 4, y: H - 6, class: "tl-tick" }, "first alert " + clock(v.first_alert)));
+      }
+      lanes.forEach(function (l, i) {
+        var y = 10 + i * RH;
+        svg.appendChild(s("text", { x: L - 8, y: y + 11, "text-anchor": "end", class: "tl-tick" }, l.id.length > 34 ? l.id.slice(0, 33) + "…" : l.id));
+        var a = x(l.f.at), b = l.f.end ? x(l.f.end) : W - R;
+        svg.appendChild(s("rect", { x: a, y: y + 2, width: Math.max(2, b - a), height: 11, rx: 3, fill: FOOT[l.f.kind] || "var(--heat)", opacity: l.f.end ? 0.85 : 0.45 }));
+        if (l.first) {
+          (l.vi.steps || []).forEach(function (st) { svg.appendChild(s("rect", { x: x(st.at) - 1, y: y - 1, width: 2, height: RH * (l.vi.footholds || []).length - 2, fill: "var(--ice)", opacity: 0.8 })); });
+          (l.vi.reentries || []).forEach(function (re) { svg.appendChild(s("circle", { cx: x(re.at), cy: y + 7, r: 4, fill: "var(--bone)" })); });
+        }
+      });
+      p.appendChild(svg);
+      p.appendChild(el("p", "sub", "From " + String(new Date(t0).toISOString()).slice(5, 16).replace("T", " ") + " to " + String(new Date(t1).toISOString()).slice(5, 16).replace("T", " ") + "Z: " + dur((t1 - t0) / 1000) + ". Pale bars still worked when the week ended."));
+      var lg = el("div", "legend");
+      add(lg, el("span", "ob-key hot", "Session or device"), el("span", "ob-key amber", "Method or OAuth token"), el("span", "ob-key cold", "Portal session; ice ticks: eviction steps; white dots: back in"));
+      p.appendChild(lg);
+      main.appendChild(p);
+    }
+
+    var tl = el("div", "panel");
+    tl.appendChild(el("h2", null, "What happened"));
+    (v.events || []).forEach(function (e) {
+      tl.appendChild(add(el("div", "ob-do"), el("code", null, String(e.at || "").slice(5, 10) + " " + clock(e.at)), el("span", e.who === "attacker" ? "hot" : e.who === "reflex" ? "cold" : "sub", "  " + e.who + ": "), el("span", null, e.what)));
+    });
+    if (!(v.events || []).length) tl.appendChild(empty("Nothing happened."));
+    main.appendChild(tl);
+  }
+
   // -- Asks ------------------------------------------------------------------------------------
 
   function openAsks() {
@@ -1114,7 +1244,7 @@
     wrap.setAttribute("aria-label", "Keys");
     var box = el("div", "palette help");
     box.appendChild(el("h2", null, "Keys"));
-    [["1 to 6", "Views"], ["Ctrl K or /", "Command palette"], ["Space", "Play or pause the timeline"], ["← →", "Step the timeline"], ["?", "This help"], ["Esc", "Close"]].forEach(function (k) {
+    [["1 to 9, 0", "Views"], ["Ctrl K or /", "Command palette"], ["Space", "Play or pause the timeline"], ["← →", "Step the timeline"], ["?", "This help"], ["Esc", "Close"]].forEach(function (k) {
       var r = el("div", "help-row");
       add(r, el("kbd", null, k[0]), el("span", null, k[1]));
       box.appendChild(r);

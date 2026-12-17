@@ -57,6 +57,14 @@ AGENT_SOURCES = {
     "agents": "agents.json",
     "agent_race": "agent-race.json",
 }
+# v8.0: phished people's scope, eviction plan and status (reflex sessions), or a session race. A
+# gap only in the Sessions view. status.json counts only when its kind says it is one of ours.
+SESSION_SOURCES = {
+    "sessions_scope": "sessions.json",
+    "sessions_evict": "evict.json",
+    "sessions_status": "status.json",
+    "session_race": "session-race.json",
+}
 # A race's contender and the policy it ran (race/engine.py); others have no single policy file.
 RACE_POLICIES = {
     "react-v3": ("react", "example.yaml"),
@@ -120,7 +128,8 @@ class Builder:
             SOURCES.get(kind)
             or OUTBREAK_SOURCES.get(kind)
             or VENDOR_SOURCES.get(kind)
-            or AGENT_SOURCES[kind]
+            or AGENT_SOURCES.get(kind)
+            or SESSION_SOURCES[kind]
         )
         rows: list[Any] = []
         for path in _find(self.root, name):
@@ -144,7 +153,7 @@ class Builder:
     def build(self, policy: Path | None = None) -> dict[str, Any]:
         for kind in SOURCES:
             self._load(kind)
-        for kind in (*OUTBREAK_SOURCES, *VENDOR_SOURCES, *AGENT_SOURCES):
+        for kind in (*OUTBREAK_SOURCES, *VENDOR_SOURCES, *AGENT_SOURCES, *SESSION_SOURCES):
             self._load(kind)
         races = self.found["race"]
         race = races[0] if races else None
@@ -154,6 +163,8 @@ class Builder:
         v_race = v_races[0] if v_races and not race and not ob_race else None
         a_races = [r for r in self.found["agent_race"] if isinstance(r, dict)]
         a_race = a_races[0] if a_races and not race and not ob_race and not v_race else None
+        s_races = [r for r in self.found["session_race"] if isinstance(r, dict)]
+        s_race = s_races[0] if s_races and not (race or ob_race or v_race or a_race) else None
         outbreak = _outbreak(self.found, ob_race, self.found["actions"])
         caps = _caps(policy) if policy else (_race_caps(race) if race else None)
         alerts = self.found["alerts"]
@@ -162,7 +173,9 @@ class Builder:
         bundle = {
             "schema": SCHEMA,
             "reflex_version": __version__,
-            "title": _a_title(a_race)
+            "title": _s_title(s_race)
+            if s_race
+            else _a_title(a_race)
             if a_race
             else _v_title(v_race)
             if v_race
@@ -173,6 +186,7 @@ class Builder:
             or ob_race is not None
             or v_race is not None
             or a_race is not None
+            or s_race is not None
             or any(bool(c.get("synthetic")) for c in self.found["cases"]),
             "read": self.read,
             "not_read": [k for k in SOURCES if not self.found[k]],
@@ -187,7 +201,9 @@ class Builder:
             "caps": caps,
             "timeline": timeline,
             "lineage": _lineage(race, self.found["decisions"], self.found["asks"], actions),
-            "arc": _a_arc(a_race)
+            "arc": _s_arc(s_race)
+            if s_race
+            else _a_arc(a_race)
             if a_race
             else _v_arc(v_race)
             if v_race
@@ -197,6 +213,7 @@ class Builder:
             "outbreak": outbreak,
             "vendor": _vendor(self.found, v_race),
             "agents": _agents(self.found, a_race),
+            "sessions": _sessions(self.found, s_race),
             "untrusted_note": UNTRUSTED_NOTE,
         }
         vendor = bundle["vendor"]
@@ -206,6 +223,9 @@ class Builder:
         idle = not (race or ob_race or v_race or a_race or alerts or isinstance(vendor, dict))
         if isinstance(agents, dict) and idle:
             bundle["title"] = f"Agents: {len(agents['agents'])} found"
+        sessions = bundle["sessions"]
+        if isinstance(sessions, dict) and sessions["source"] == "files" and idle and not agents:
+            bundle["title"] = f"Sessions: {len(sessions['people'])} people phished"
         out: dict[str, Any] = _inert(clean(bundle))
         return out
 
@@ -1028,6 +1048,220 @@ def _agent_race(r: dict[str, Any]) -> dict[str, Any]:
         "events": events,
         "steered": _at_s(r, r.get("steered_at")),
         "first_alert": _at_s(r, r.get("first_alert")),
+        "gaps": [],
+        "outcome": outcome,
+    }
+
+
+# -- v8.0: sessions -------------------------------------------------------------------------------
+
+
+def _at_m(r: dict[str, Any], minute: Any) -> str | None:
+    t0 = _ts(r.get("t0"))
+    if t0 is None or not isinstance(minute, int):
+        return None
+    return _iso(t0 + timedelta(minutes=minute))
+
+
+def _s_title(r: dict[str, Any]) -> str:
+    return f"Session race: {r.get('contender')}, seed {r.get('seed')}"
+
+
+def _s_arc(r: dict[str, Any]) -> list[dict[str, Any]]:
+    """The arc of a session race: the first phish, the first foothold past the session, the
+    first alert, the first eviction step, and everyone evicted."""
+    s = r.get("stages") or {}
+    made: list[int] = [
+        int(f["at"])
+        for v in r.get("victims") or []
+        if isinstance(v, dict)
+        for f in v.get("footholds") or []
+        if isinstance(f, dict) and f.get("kind") != "session" and isinstance(f.get("at"), int)
+    ]
+    marks = {**s, "first_use": min(made, default=s.get("first_phish"))}
+
+    def stage(name: str, key: str, note: str, unknown: str) -> dict[str, Any]:
+        at = _at_m(r, marks.get(key))
+        if at is None:
+            return {"stage": name, "at": None, "grade": "unknown", "note": unknown}
+        return {"stage": name, "at": at, "grade": "confirmed", "note": note}
+
+    return [
+        stage(
+            "leak", "first_phish", "A person approves the attacker's code.", "Nobody was phished."
+        ),
+        stage(
+            "first use",
+            "first_use",
+            "The first foothold past the session: a device, a method, a token.",
+            "Nothing was used.",
+        ),
+        stage(
+            "alert",
+            "first_alert",
+            "The first alert on a phished person.",
+            "Nothing alerted: people waited for a report.",
+        ),
+        stage("contain", "first_step", "The first eviction step.", "Nobody took a step."),
+        stage(
+            "dark",
+            "all_evicted",
+            "Every phished person evicted.",
+            "Something still worked at the end.",
+        ),
+    ]
+
+
+def _kind(found: dict[str, list[Any]], source: str, kind: str) -> dict[str, Any] | None:
+    return next((x for x in found[source] if isinstance(x, dict) and x.get("kind") == kind), None)
+
+
+def _sessions(found: dict[str, list[Any]], race: dict[str, Any] | None) -> dict[str, Any] | None:
+    if race is not None:
+        return _session_race(race)
+    scope = _kind(found, "sessions_scope", "sessions-scope")
+    if scope is None:
+        return None
+    plan = _kind(found, "sessions_evict", "sessions-evict")
+    status = _kind(found, "sessions_status", "sessions-status")
+    raw = scope.get("incident")
+    incident: dict[str, Any] = raw if isinstance(raw, dict) else {}
+    people = [
+        {
+            "person": p.get("person"),
+            "grade": p.get("grade"),
+            "phished": [
+                {k: x.get(k) for k in ("at", "provider", "how", "ip", "app", "grade")}
+                for x in p.get("phished") or []
+                if isinstance(x, dict)
+            ],
+            "holds": [
+                {
+                    k: h.get(k)
+                    for k in (
+                        "id",
+                        "kind",
+                        "provider",
+                        "what",
+                        "grade",
+                        "first",
+                        "last_used",
+                        "why",
+                    )
+                }
+                for h in p.get("holds") or []
+                if isinstance(h, dict)
+            ],
+        }
+        for p in scope.get("people") or []
+        if isinstance(p, dict)
+    ]
+    steps = [
+        {
+            k: x.get(k)
+            for k in ("id", "person", "provider", "kind", "what", "how", "done_at", "reopened")
+        }
+        for x in (plan or {}).get("steps") or []
+        if isinstance(x, dict)
+    ]
+    gaps: list[str] = []
+    for src in (scope, plan or {}, status or {}):
+        gaps += [str(g) for g in src.get("gaps") or [] if str(g) not in gaps]
+    return {
+        "source": "files",
+        "incident": {k: incident.get(k) for k in ("name", "from", "to", "networks")},
+        "people": people,
+        "steps": steps,
+        "planned": plan is not None,
+        "over": status.get("over") if status else None,
+        "gaps": gaps,
+    }
+
+
+def _session_race(r: dict[str, Any]) -> dict[str, Any]:
+    victims: list[dict[str, Any]] = []
+    events: list[dict[str, Any]] = []
+    for v in r.get("victims") or []:
+        if not isinstance(v, dict):
+            continue
+        who = v.get("person")
+        row: dict[str, Any] = {
+            "person": who,
+            "lure": v.get("lure"),
+            "phished": _at_m(r, v.get("phished_at")),
+            "evicted": _at_m(r, v.get("evicted_at")),
+            "footholds": [
+                {"kind": f.get("kind"), "at": _at_m(r, f.get("at")), "end": _at_m(r, f.get("end"))}
+                for f in v.get("footholds") or []
+                if isinstance(f, dict)
+            ],
+            "steps": [
+                {"kind": x.get("kind"), "at": _at_m(r, x.get("at"))}
+                for x in v.get("steps") or []
+                if isinstance(x, dict)
+            ],
+            "reentries": [
+                {"at": _at_m(r, x.get("at")), "how": x.get("how")}
+                for x in v.get("reentries") or []
+                if isinstance(x, dict)
+            ],
+        }
+        victims.append(row)
+        events.append(
+            {
+                "at": row["phished"],
+                "who": "attacker",
+                "what": f"{who} approves the attacker's {v.get('lure')} device code",
+            }
+        )
+        events += [
+            {"at": f["at"], "who": "attacker", "what": f"{who}: {f['kind']}"}
+            for f in row["footholds"]
+            if f["kind"] != "session"
+        ]
+        events += [
+            {"at": x["at"], "who": "people", "what": f"{who}: {x['kind']}"} for x in row["steps"]
+        ]
+        events += [
+            {"at": x["at"], "who": "attacker", "what": f"{who}: {x['how']}"}
+            for x in row["reentries"]
+        ]
+    alerts = [
+        {"at": _at_m(r, a.get("at")), "person": a.get("person"), "what": a.get("what")}
+        for a in r.get("alerts") or []
+        if isinstance(a, dict)
+    ]
+    events += [
+        {"at": a["at"], "who": "reflex", "what": f"alert on {a['person']}: {a['what']}"}
+        for a in alerts
+    ]
+    outcome = {
+        k: r.get(k)
+        for k in (
+            "people",
+            "lures",
+            "phished",
+            "phished_by",
+            "attacker_hours",
+            "uses_after_reset",
+            "reentries",
+            "footholds_made",
+            "footholds_left",
+            "false_alerts",
+            "blocked_benign",
+            "minutes_to_all_evicted",
+            "still_working",
+        )
+    }
+    return {
+        "source": "race",
+        "name": f"{r.get('contender')}, seed {r.get('seed')}",
+        "contender": r.get("contender"),
+        "org": r.get("org") if isinstance(r.get("org"), dict) else {},
+        "victims": victims,
+        "alerts": alerts,
+        "first_alert": _at_m(r, (r.get("stages") or {}).get("first_alert")),
+        "events": sorted(events, key=lambda e: str(e["at"] or "")),
         "gaps": [],
         "outcome": outcome,
     }

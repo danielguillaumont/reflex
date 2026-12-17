@@ -7,6 +7,8 @@
   ``races/vendor-<contender>.html``, Arc's Vendor view on one vendor race.
 - v7.0: the agent race's scoreboard (from ``docs/results-v7.0.json``) and
   ``races/agents-<contender>.html``, Arc's Agents view on one agent race.
+- v8.0: the session race's scoreboard (from ``docs/results-v8.0.json``) and
+  ``races/sessions-<contender>.html``, Arc's Sessions view on one session race.
 - v5.0: the outbreak race's scoreboard (from ``docs/results-v5.0.json``) and
   ``races/outbreak-<contender>.html``, Arc's Outbreak view on one outbreak race.
 
@@ -381,12 +383,86 @@ Simulated: a model, not a measurement.</p>
 """
 
 
+SESSION_WHAT = {
+    "manual": "The person reports it; the helpdesk resets",
+    "revoke": "Revoke sessions, reset the password",
+    "react-v8": "Scope, then evict in the order that holds",
+    "blocked": "react-v8 with Entra device code blocked",
+}
+
+
+def session_board(results: dict[str, Any]) -> list[dict[str, Any]]:
+    """Per contender, from the published v8.0 session races."""
+    from reflex_responder.race.sessions import CONTENDERS as SC
+    from reflex_responder.race.sessions import median_over
+
+    out = []
+    for c in SC:
+        rs = [r for r in results["races"] if r["contender"] == c]
+        over = median_over(rs)
+        out.append(
+            {
+                "contender": c,
+                "races": len(rs),
+                "phished": sum(r["phished"] for r in rs),
+                "hours": round(sum(r["attacker_hours"] for r in rs)),
+                "reentries": sum(r["reentries"] for r in rs),
+                "footholds_left": sum(r["footholds_left"] for r in rs),
+                "made": sum(r["footholds_made"] for r in rs),
+                "over_hours": None if over is None else round(over / 60, 1),
+                "not_over": sum(r["minutes_to_all_evicted"] is None for r in rs),
+            }
+        )
+    return out
+
+
+def _sessions_section(results: dict[str, Any]) -> str:
+    rows = []
+    for r in session_board(results):
+        over = "never" if r["over_hours"] is None else f"{r['over_hours']} h"
+        rows.append(
+            f"<tr><td><b>{_e(r['contender'])}</b><small>{_e(SESSION_WHAT[r['contender']])}"
+            f'</small></td><td class="n hot">{r["phished"]}<small>{r["hours"]:,} attacker '
+            f"hours</small></td>"
+            f'<td class="n {"hot" if r["reentries"] else "cold"}">{r["reentries"]}</td>'
+            f'<td class="n {"hot" if r["footholds_left"] else "cold"}">{r["footholds_left"]}'
+            f"<small>of {r['made']}</small></td>"
+            f'<td class="n {"hot" if r["over_hours"] is None else "cold"}">{over}'
+            f"<small>{r['not_over']} of {r['races']} not over</small></td></tr>"
+        )
+    links = " ".join(
+        f'<a class="{"v3" if c in ("react-v8", "blocked") else "v2"}" '
+        f'href="races/sessions-{c}.html#sessions">Arc · {_e(c)}</a>'
+        for c in SESSION_WHAT
+    )
+    seeds = results["seeds"]
+    return f"""
+<h2>The session race (v8.0)</h2>
+<p class="sub">No key leaks: a person approves the attacker's device code. The attacker holds a
+session, registers a device whose token outlives a password reset, adds an MFA method, and
+reaches GitHub and AWS through single sign-on. A week of phishing against a simulated org, four
+ways to respond, held-out seeds {seeds[0]} to {seeds[-1]}.</p>
+<table>
+<tr><th>Contender</th><th>People phished</th><th>Back in after a revoke or reset</th><th>Footholds left</th><th>Everyone evicted (median of all)</th></tr>
+{"".join(rows)}
+</table>
+<p class="sub">Revoking sessions and resetting the password is the common playbook, and a device
+left in place walks straight back in. v8.0 scopes every phished person, evicts in the order that
+holds (device, method, sessions, password; then GitHub and AWS) and proves it from the logs after.
+Blocking device code in Entra stops most of it; GitHub and IAM Identity Center have no such
+switch, so some people are still phished, as counted above. Simulated: a model, not a
+measurement.</p>
+<div class="races"><div class="race"><b>Seed {SEED}</b><p>Arc's Sessions view: what each phished person handed over, how long it worked, and every step and re-entry.</p>{links}</div></div>
+"""
+
+
 def index(
     results: dict[str, Any],
     races: list[tuple[str, str]],
     outbreak: dict[str, Any] | None = None,
     vendor: dict[str, Any] | None = None,
     agents: dict[str, Any] | None = None,
+    sessions: dict[str, Any] | None = None,
 ) -> str:
     tokens = static("tokens.css").decode("utf-8")
     style = tokens + STYLE
@@ -460,6 +536,7 @@ switched off {applied} credentials that were never attacked. The attacker still 
 objective in {lost} of v3.0's {len(v3)} races: logs take minutes. Losses are published beside
 the wins.</p>
 
+{_sessions_section(sessions) if sessions else ""}
 {_agents_section(agents) if agents else ""}
 {_vendor_section(vendor) if vendor else ""}
 {_outbreak_section(outbreak) if outbreak else ""}
@@ -499,12 +576,14 @@ def build(
     outbreak_path: Path | None = None,
     vendor_path: Path | None = None,
     agents_path: Path | None = None,
+    sessions_path: Path | None = None,
 ) -> list[Path]:
     """Write the showroom to ``out``. Returns the pages written."""
     results = json.loads(results_path.read_text("utf-8"))
     outbreak = json.loads(outbreak_path.read_text("utf-8")) if outbreak_path else None
     vendor = json.loads(vendor_path.read_text("utf-8")) if vendor_path else None
     agents = json.loads(agents_path.read_text("utf-8")) if agents_path else None
+    sessions = json.loads(sessions_path.read_text("utf-8")) if sessions_path else None
     out.mkdir(parents=True, exist_ok=True)
     (out / "races").mkdir(exist_ok=True)
     races = [(a, c) for a in ADVERSARIES for c in CONTENDERS]
@@ -558,7 +637,23 @@ def build(
                     export(folder, home="../index.html"), encoding="utf-8", newline="\n"
                 )
                 pages.append(page)
+        if sessions is not None:
+            from reflex_responder.race import sessions as rsess
+
+            for c in rsess.CONTENDERS:
+                folder = Path(d) / f"sessions-{c}"
+                folder.mkdir()
+                (folder / rsess.RACE_FILE).write_text(
+                    json.dumps(rsess.record(SEED, c)), encoding="utf-8", newline="\n"
+                )
+                page = out / "races" / f"sessions-{c}.html"
+                page.write_text(
+                    export(folder, home="../index.html"), encoding="utf-8", newline="\n"
+                )
+                pages.append(page)
     home = out / "index.html"
-    home.write_text(index(results, races, outbreak, vendor, agents), encoding="utf-8", newline="\n")
+    home.write_text(
+        index(results, races, outbreak, vendor, agents, sessions), encoding="utf-8", newline="\n"
+    )
     (out / ".nojekyll").write_text("", encoding="utf-8")
     return [home, *pages]
