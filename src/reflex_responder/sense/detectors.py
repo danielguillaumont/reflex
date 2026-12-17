@@ -1678,6 +1678,30 @@ def _trust_signal(x: Exchange, detector: str, title: str, sev: Severity, reason:
     )
 
 
+def subject_grade(
+    history: list[str], subject: str, owners: frozenset[str]
+) -> tuple[Severity, str] | None:
+    """How new a subject is to a role that minted for ``history`` before: the severity and
+    why, or None when it raises nothing. The trust race grades with this too."""
+    if subject in history:
+        return None
+    known = [p for k in history if (p := gh.parts(k))]
+    p = gh.parts(subject)
+    if known:
+        if p is None:
+            return Severity.MEDIUM, "a subject Reflex can't parse (customised?)"
+        if gh.is_pull_request(subject):
+            return Severity.HIGH, "a pull request run, which anyone who opens one can start"
+        if p.owner_name.lower() not in {k.owner_name.lower() for k in known}:
+            return Severity.HIGH, f"an owner the role never saw ({p.owner_name})"
+        if p.full_name.lower() not in {k.full_name.lower() for k in known}:
+            return Severity.HIGH, f"a repository the role never saw ({p.full_name})"
+        return Severity.MEDIUM, "a new branch, tag or environment of a known repository"
+    if owners and (p is None or p.owner_name.lower() not in owners):
+        return Severity.HIGH, "an owner oidc.yaml doesn't list"
+    return None
+
+
 def new_subject(
     exchanges: list[Exchange],
     baseline: Baseline,
@@ -1694,27 +1718,14 @@ def new_subject(
     owners = oidc.owners if oidc is not None else frozenset()
     for x in _minted(exchanges, since):
         subject = str(x.subject)
-        if (x.target, subject) in seen or subject in baseline.subjects.get(x.target, []):
+        if (x.target, subject) in seen:
             continue
         seen.add((x.target, subject))
-        known = [p for k in baseline.subjects.get(x.target, []) if (p := gh.parts(k))]
-        p = gh.parts(subject)
-        role = x.target.rsplit("/", 1)[-1]
-        if known:
-            if p is None:
-                sev, why = Severity.MEDIUM, "a subject Reflex can't parse (customised?)"
-            elif gh.is_pull_request(subject):
-                sev, why = Severity.HIGH, "a pull request run, which anyone who opens one can start"
-            elif p.owner_name.lower() not in {k.owner_name.lower() for k in known}:
-                sev, why = Severity.HIGH, f"an owner the role never saw ({p.owner_name})"
-            elif p.full_name.lower() not in {k.full_name.lower() for k in known}:
-                sev, why = Severity.HIGH, f"a repository the role never saw ({p.full_name})"
-            else:
-                sev, why = Severity.MEDIUM, "a new branch, tag or environment of a known repository"
-        elif owners and (p is None or p.owner_name.lower() not in owners):
-            sev, why = Severity.HIGH, "an owner oidc.yaml doesn't list"
-        else:
+        graded = subject_grade(baseline.subjects.get(x.target, []), subject, owners)
+        if graded is None:
             continue
+        sev, why = graded
+        role = x.target.rsplit("/", 1)[-1]
         out.append(
             _trust_signal(
                 x,

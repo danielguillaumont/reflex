@@ -31,6 +31,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - `mark` refuses a step while an earlier one is open.
   - `status` exits 9 while a closed trust mints again, an older session works after the
     revoke, or the logs don't reach past the marks.
+- The trust race (v9.0 K4): `reflex race bench --release 9.0` and `reflex race trust`.
+  - Three attackers (`token`, `scrape`, `squat`) against four contenders (`manual`, `revoke`,
+    `react-v9`, `narrowed`) over three days, seeds 111 to 120.
+  - Published in `docs/results-v9.0.md` and `.json`, with the mints after a revoke, the alerts
+    on the org's own deploys and the deploys a narrowed trust refuses. Simulated.
+- `reflex trust map --before TIME`: the narrowed trust keeps only subjects first seen before
+  the incident, so a subject the attacker used isn't kept.
 
 ### Changed
 

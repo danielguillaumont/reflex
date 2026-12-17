@@ -1967,7 +1967,8 @@ def race_bench(
         typer.Option(
             help="1.0 (v1.0's contenders), 2.0 (v2.0's, both leak routes), 3.0 (the contested "
             "race: six adversaries against react-v2 and react-v3), 5.0 (the outbreak race), "
-            "6.0 (the vendor race), 7.0 (the agent race) or 8.0 (the session race)."
+            "6.0 (the vendor race), 7.0 (the agent race), 8.0 (the session race) or 9.0 "
+            "(the trust race)."
         ),
     ] = "1.0",
 ) -> None:
@@ -1976,9 +1977,25 @@ def race_bench(
     from reflex_responder.race import bench as rb
     from reflex_responder.race import bench2
 
-    if release not in ("1.0", "2.0", "3.0", "5.0", "6.0", "7.0", "8.0"):
-        raise typer.BadParameter("--release: 1.0, 2.0, 3.0, 5.0, 6.0, 7.0 or 8.0.")
+    if release not in ("1.0", "2.0", "3.0", "5.0", "6.0", "7.0", "8.0", "9.0"):
+        raise typer.BadParameter("--release: 1.0, 2.0, 3.0, 5.0, 6.0, 7.0, 8.0 or 9.0.")
     paths = sorted(fixtures.glob("*.json")) if fixtures else None
+    if release == "9.0":
+        from reflex_responder.race import trust as rtrust
+
+        b9 = rtrust.bench(_seed_range(seeds))
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "results.json").write_text(rb.dump(b9), encoding="utf-8", newline="\n")
+        (out / "results.md").write_text(rtrust.markdown(b9), encoding="utf-8", newline="\n")
+        g9 = b9["gate"]
+        typer.echo(
+            f"{len(b9['races'])} trust races. react-v9: {g9['react-v9']['mints_after_revoke']} "
+            f"mints after a revoke, {g9['react-v9']['footholds_left']} footholds left; revoke: "
+            f"{g9['revoke']['mints_after_revoke']} mints after a revoke, "
+            f"{g9['revoke']['footholds_left']} left."
+        )
+        typer.echo(f"Results: {out / 'results.md'} and {out / 'results.json'}")
+        return
     if release == "8.0":
         from reflex_responder.race import sessions as rsess
 
@@ -2088,6 +2105,39 @@ def race_sessions(
         f"{contender}, seed {seed}: {data['lures']} lures, {data['phished']} people phished, "
         f"{data['attacker_hours']} attacker hours, {data['reentries']} time(s) back in, "
         + (f"everyone evicted {over / 60:.1f} hours in." if over is not None else "not over.")
+    )
+    typer.echo(f"Written: {path}. Open it with reflex console {out}")
+
+
+@race_app.command("trust")
+def race_trust(
+    seed: Annotated[
+        int,
+        typer.Option(help="The org, its roles, deploys and attack come from this seed."),
+    ] = 111,
+    attacker: Annotated[str, typer.Option(help="token, scrape or squat.")] = "token",
+    contender: Annotated[
+        str, typer.Option(help="manual, revoke, react-v9 or narrowed.")
+    ] = "react-v9",
+    out: Annotated[Path, typer.Option(help="Where trust-race.json goes.")] = Path("trust-race"),
+) -> None:
+    """Run one trust race and write it for Arc (reflex console OUT). Simulated: nothing leaves
+    this machine."""
+    from reflex_responder.race import trust as rtrust
+
+    try:
+        data = rtrust.record(seed, attacker, contender)
+    except ValueError as e:
+        raise typer.BadParameter(str(e)) from None
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / rtrust.RACE_FILE
+    path.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8", newline="\n")
+    closed = data["minutes_to_closed"]
+    typer.echo(
+        f"{attacker} against {contender}, seed {seed}: {data['roles_reached']} of "
+        f"{data['roles']} roles reached, {data['attacker_hours']} attacker hours, "
+        f"{data['mints_after_revoke']} mints after a revoke, "
+        + (f"closed {closed / 60:.1f} hours in." if closed is not None else "not closed.")
     )
     typer.echo(f"Written: {path}. Open it with reflex console {out}")
 
@@ -3051,6 +3101,13 @@ def trust_map(
         typer.Option(help="The owner's repositories, from GitHub's REST API.", exists=True),
     ] = None,
     out: Annotated[Path, typer.Option(help="Where trust.json goes.")] = Path("trust"),
+    before: Annotated[
+        str | None,
+        typer.Option(
+            help="The incident's start (ISO 8601). A subject first seen after it is listed "
+            "but not kept in the narrowed trust: it may be the attacker's."
+        ),
+    ] = None,
 ) -> None:
     """List every AWS role and Entra application a GitHub token can mint into, graded by how
     much of GitHub it accepts. Exits 5 if any trust fails the check."""
@@ -3062,11 +3119,15 @@ def trust_map(
         typer.echo("Error: give --aws, --entra or both.", err=True)
         raise typer.Exit(code=EXIT_ERROR)
     try:
+        cut = datetime.fromisoformat(before.replace("Z", "+00:00")) if before else None
+        if cut is not None and cut.tzinfo is None:
+            raise ValueError("--before: give a time zone, such as 2026-12-07T09:00:00Z.")
         data = tm.build(
             aws=json.loads(aws.read_text("utf-8")) if aws else None,
             entra=json.loads(entra.read_text("utf-8")) if entra else None,
             inventory=tm.read_inventory(repos) if repos else None,
             exchanges=tx.load(logs) if logs else None,
+            before=cut,
         )
         js, md = tm.write(data, out)
     except UnsafeFixture:

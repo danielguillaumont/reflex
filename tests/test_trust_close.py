@@ -242,3 +242,40 @@ def test_an_unknown_trust_is_refused(tmp_path: Path) -> None:
     out = tmp_path / "trust"
     run(app, ["trust", "map", "--aws", str(EX / "roles.json"), "--out", str(out)])
     assert run(app, ["trust", "close", "--dir", str(out), "--trust", "nope"]).exit_code == 1
+
+
+def test_before_keeps_the_attackers_subject_out_of_the_narrowed_trust(tmp_path: Path) -> None:
+    logs = trail(
+        tmp_path / "all.json",
+        [
+            exchange(
+                "deploy-org",
+                "repo:example-org/app:ref:refs/heads/main",
+                "ASIATRUSTCLOSE000005",
+                T0 - timedelta(days=2),
+            ),
+            exchange("deploy-org", ATTACKER, "ASIATRUSTCLOSE000006", T0),
+        ],
+    )
+    for cut, kept in ((None, True), (_time(T0 - timedelta(hours=1)), False)):
+        out = tmp_path / f"trust-{kept}"
+        args = ["trust", "map", str(logs), "--aws", str(EX / "roles.json"), "--out", str(out)]
+        run(app, [*args, *(["--before", cut] if cut else [])])
+        data = json.loads((out / "trust.json").read_text("utf-8"))
+        t = next(t for t in data["trusts"] if t["name"] == "deploy-org")
+        assert (ATTACKER in t["narrowed"]["subjects"]) is kept
+        assert "repo:example-org/app:ref:refs/heads/main" in t["narrowed"]["subjects"]
+    bad = run(
+        app,
+        [
+            "trust",
+            "map",
+            "--aws",
+            str(EX / "roles.json"),
+            "--before",
+            "2026-12-01T00:00:00",
+            "--out",
+            str(tmp_path / "x"),
+        ],
+    )
+    assert bad.exit_code == 1

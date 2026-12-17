@@ -25,6 +25,7 @@ import re
 import urllib.parse
 from collections import defaultdict
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -395,6 +396,7 @@ def _seen(trust: dict[str, Any], exchanges: list[Exchange]) -> list[dict[str, An
             "subject": defanged(subject),
             "exchanges": sum(not x.refused for x in xs),
             "refused": sum(x.refused for x in xs),
+            "first": min((x.at for x in xs if not x.refused), default=None),
             "last": max(x.at for x in xs).isoformat(),
             "networks": sorted({x.ip for x in xs if x.ip}),
         }
@@ -410,15 +412,20 @@ def _allowed(trust: dict[str, Any], subject: str) -> bool:
     return False
 
 
-def narrowed(trust: dict[str, Any], inventory: Inventory | None) -> dict[str, Any]:
+def narrowed(
+    trust: dict[str, Any], inventory: Inventory | None, before: datetime | None = None
+) -> dict[str, Any]:
     """The narrowest trust that keeps what deploys today: exact subjects the trust already
     allows (seen in the logs, or named exactly), no pull requests, pinned to repository IDs
-    when the inventory gives them. Placeholders in capitals are for a person to fill in."""
+    when the inventory gives them. With ``before`` (an incident's start), a subject first seen
+    after it isn't kept: it may be the attacker's. Placeholders in capitals are for a person
+    to fill in."""
     keep: list[str] = []
     for s in trust.get("seen", []):
         subj = s["subject"]
         exact = gh.reach(subj) == gh.EXACT and not gh.is_pull_request(subj)
-        if s["exchanges"] and exact and _allowed(trust, subj) and subj not in keep:
+        early = before is None or (s["first"] is not None and s["first"] < before)
+        if s["exchanges"] and early and exact and _allowed(trust, subj) and subj not in keep:
             keep.append(subj)
     for row in trust["subjects"]:
         pat = row["pattern"]
@@ -518,6 +525,7 @@ def build(
     entra: object | None,
     inventory: Inventory | None,
     exchanges: list[Exchange] | None,
+    before: datetime | None = None,
 ) -> dict[str, Any]:
     trusts: list[dict[str, Any]] = []
     other: list[dict[str, Any]] = []
@@ -539,7 +547,9 @@ def build(
     for t in trusts:
         t["name"] = defanged(t["name"])
         t["seen"] = _seen(t, exchanges or [])
-        t["narrowed"] = narrowed(t, inventory)
+        t["narrowed"] = narrowed(t, inventory, before)
+        for s in t["seen"]:
+            s["first"] = s["first"].isoformat() if s["first"] else None
         t["fails"] = failing(t)
         t["warns"] = warnings(t)
     for o in other:
