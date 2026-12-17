@@ -1,0 +1,14 @@
+name: deploy
+on: workflow_dispatch
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: prod
+    steps:
+      - uses: example-org/changed-files@v40
+      - run: ./apply.sh
+        env:
+          AZURE_CLIENT_SECRET: ${{ secrets.ENTRA_SECRET }}

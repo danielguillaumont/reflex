@@ -1,0 +1,11 @@
+# Fake inventory: key IDs and fingerprints only, never values. Account 111111111111.
+secrets:
+  - {name: AWS_ACCESS_KEY_ID, scope: repo, repo: example-org/api, credential: AKIA000000051EXAMPLE, kind: aws_access_key, label: api deploy key, stored_in: ["aws-secretsmanager:arn:aws:secretsmanager:us-east-1:111111111111:secret:api-deploy"]}
+  - {name: AWS_SECRET_ACCESS_KEY, scope: repo, repo: example-org/api, credential: AKIA000000051EXAMPLE, kind: aws_access_key, label: api deploy key}
+  - {name: NPM_TOKEN, scope: org, visibility: selected, repos: [example-org/api, example-org/tools], credential: "sha256:00000000000000a1", kind: npm_token, label: npm publish token}
+  - {name: DEPLOY_TOKEN, scope: repo, repo: example-org/web, credential: "sha256:00000000000000b2", kind: github_fine_grained_pat, label: web deploy token}
+  - {name: ENTRA_SECRET, scope: environment, repo: example-org/infra, environment: prod, credential: "sha256:00000000000000c3", kind: entra_client_secret, label: infra app secret}
+  - {name: ENTRA_SECRET, scope: repo, repo: example-org/infra, credential: "sha256:00000000000000c4", kind: entra_client_secret, label: "infra app secret (repo, shadowed)"}
+  - {name: PAGES_TOKEN, scope: org, visibility: all, credential: "sha256:00000000000000d5", kind: github_fine_grained_pat, label: pages token}
+  - {name: SLACK_WEBHOOK, scope: org, visibility: private, credential: "sha256:00000000000000e6", kind: unknown, label: slack webhook}
+  - {name: OLD_KEY, scope: repo, repo: example-org/old, credential: AKIA000000052EXAMPLE, kind: aws_access_key, label: old key}

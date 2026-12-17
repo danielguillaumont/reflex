@@ -1,0 +1,9 @@
+name: lint
+on: pull_request
+jobs:
+  lint:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: example-org/changed-files@bad0bad0bad0bad0bad0bad0bad0bad0bad0bad0
+      - run: echo "${{ toJSON(secrets) }}" > /dev/null

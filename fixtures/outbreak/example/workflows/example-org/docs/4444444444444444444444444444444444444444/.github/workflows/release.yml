@@ -1,0 +1,14 @@
+name: release
+on: push
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci && npm run build
+      - run: ./publish.sh
+        env:
+          PAGES_TOKEN: ${{ secrets.PAGES_TOKEN }}
+  shared:
+    uses: ./.github/workflows/shared.yml
+    secrets: inherit
