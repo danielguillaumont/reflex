@@ -2609,3 +2609,48 @@ def agents_scope(
     typer.echo(f"Next: reflex outbreak plan --dir {out} --reach {out / asc.REACH_FILE}")
     if confirmed:
         raise typer.Exit(code=EXIT_SIGNALS)
+
+
+@agents_app.command("harden")
+def agents_harden(
+    agents: Annotated[
+        Path, typer.Option(help="The folder reflex agents inventory wrote.", exists=True)
+    ],
+    out: Annotated[Path, typer.Option(help="Where harden.md goes.")] = Path("agents"),
+) -> None:
+    """Print the change that removes each agent risk, as a snippet. Edits nothing."""
+    from reflex_responder.agents import harden as ah
+    from reflex_responder.agents import inventory as ai
+
+    try:
+        path = ah.write(ai.read(agents), out)
+    except (OSError, ValueError, KeyError) as e:
+        typer.echo(f"Error: {e}", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    typer.echo(f"Written: {path}")
+
+
+@agents_app.command("check")
+def agents_check(
+    agents: Annotated[
+        Path, typer.Option(help="The folder reflex agents inventory wrote.", exists=True)
+    ],
+) -> None:
+    """For CI: exits 5 while any agent is injectable or holds a credential in plain text."""
+    from reflex_responder.agents import harden as ah
+    from reflex_responder.agents import inventory as ai
+
+    try:
+        data = ai.read(agents)
+    except (OSError, ValueError, KeyError) as e:
+        typer.echo(f"Error: {e}", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    for gap in data["gaps"]:
+        typer.echo(f"Gap: {gap}")
+    bad = ah.failures(data)
+    for where, kind in bad:
+        typer.echo(f"FAIL {kind}: {where}")
+    if bad:
+        typer.echo(f"{len(bad)} risk(s) to fix: reflex agents harden prints the change.")
+        raise typer.Exit(code=EXIT_SIGNALS)
+    typer.echo(f"OK: {len(data['agents'])} agent(s), none injectable or in plain text.")

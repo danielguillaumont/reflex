@@ -21,6 +21,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   outsider (`--agents`, `--members` on `sense`, `shadow` and `react`), and `RFX-S-018`, secret
   harvest (Secrets Manager and Systems Manager reads). The example policy and default pack
   contain an AWS key on both.
+- `reflex agents harden` and `reflex agents check` (v7.0 G4): the change for every agent risk as
+  a snippet (never applied), and a CI check that exits 5 while an agent is injectable or holds a
+  credential in plain text.
 
 ## [6.0.0] - 2026-12-17
 

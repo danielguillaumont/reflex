@@ -106,3 +106,21 @@ The example policy (`react/example.yaml`) switches off an AWS key on a high `RFX
 any `RFX-S-018`, and revokes a role's sessions on `RFX-S-018`. Most outsiders' runs are benign, so
 `RFX-S-017` waits for the ratify window, and the agent race counts its false containments
 (`docs/results-v7.0.md`). The better fix is not to need it: `reflex agents harden`.
+
+## 4. Harden and check
+
+```bash
+uv run reflex agents harden --agents agents/ --out agents/   # writes agents/harden.md
+uv run reflex agents check --agents agents/                  # for CI: exits 5 on a risk
+```
+
+`harden.md` gives, for each risk, the smallest change as a snippet: a member gate on
+`author_association` (or `pull_request` in place of `pull_request_target`, where a fork's run
+gets no secrets), the secrets moved into an environment with required reviewers, `permissions:
+read-all`, OIDC in place of an AWS key, a reference (`${input:...}`) in place of a value, a
+narrower policy for a credential that reads other secrets, and one credential per agent. Reflex
+prints the changes and never applies them. After a value is replaced by a reference, rotate the
+credential: it was on disk.
+
+`check` fails while any agent is `injectable` or holds a credential in `plaintext`, and passes
+once the changes are made and the inventory is run again.
