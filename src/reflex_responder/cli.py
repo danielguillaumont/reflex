@@ -1798,8 +1798,8 @@ def race_bench(
     release: Annotated[
         str,
         typer.Option(
-            help="1.0 (v1.0's contenders), 2.0 (v2.0's, both leak routes) or 3.0 (the contested "
-            "race: six adversaries against react-v2 and react-v3)."
+            help="1.0 (v1.0's contenders), 2.0 (v2.0's, both leak routes), 3.0 (the contested "
+            "race: six adversaries against react-v2 and react-v3) or 5.0 (the outbreak race)."
         ),
     ] = "1.0",
 ) -> None:
@@ -1808,9 +1808,23 @@ def race_bench(
     from reflex_responder.race import bench as rb
     from reflex_responder.race import bench2
 
-    if release not in ("1.0", "2.0", "3.0"):
-        raise typer.BadParameter("--release: 1.0, 2.0 or 3.0.")
+    if release not in ("1.0", "2.0", "3.0", "5.0"):
+        raise typer.BadParameter("--release: 1.0, 2.0, 3.0 or 5.0.")
     paths = sorted(fixtures.glob("*.json")) if fixtures else None
+    if release == "5.0":
+        from reflex_responder.race import outbreak as ro
+
+        b5 = ro.bench(_seed_range(seeds))
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "results.json").write_text(rb.dump(b5), encoding="utf-8", newline="\n")
+        (out / "results.md").write_text(ro.markdown(b5), encoding="utf-8", newline="\n")
+        g = b5["gate"]
+        typer.echo(
+            f"{len(b5['races'])} outbreak races. react-v5: re-stolen {g['re_stolen']}, "
+            f"all dead in {g['all_dead']} of {g['races']}."
+        )
+        typer.echo(f"Results: {out / 'results.md'} and {out / 'results.json'}")
+        return
     if release == "3.0":
         from reflex_responder.race import bench3
 

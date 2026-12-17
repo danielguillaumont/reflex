@@ -93,7 +93,9 @@ class Node:
 def readers(
     exposures: list[dict[str, Any]], inventory: Inventory | None, reach: ReachFile | None
 ) -> dict[str, Node]:
-    """The reader graph over exposed credentials that are still alive."""
+    """The reader graph over exposed credentials that are still alive, and every inventory
+    credential they can read (v5.0 E5): a value a stolen credential can read is at risk even if
+    no poisoned job exposed it, so it is in the plan too, as Possible."""
     nodes = {
         e["credential"]: Node(e["credential"], e["kind"], e["label"], e["grade"])
         for e in exposures
@@ -101,12 +103,21 @@ def readers(
     }
     if reach is None:
         return nodes
-    # Where each exposed credential sits: Actions secrets some repositories can read, and
-    # stores holding a copy.
+    exposed = set(nodes)
+    stored = {e["credential"]: list(e.get("stored_in") or []) for e in exposures}
+    for s in inventory.secrets if inventory else []:
+        if s.credential and s.credential not in nodes:
+            nodes[s.credential] = Node(
+                s.credential, s.kind or "unknown", defanged(s.label or s.name), "possible"
+            )
+        if s.credential:
+            stored.setdefault(s.credential, [])
+            stored[s.credential] += [x for x in s.stored_in if x not in stored[s.credential]]
+    # Where each credential sits: Actions secrets some repositories can read, and stores
+    # holding a copy.
     held = {
         c: [s for s in inventory.secrets if s.credential == c] if inventory else [] for c in nodes
     }
-    stored = {e["credential"]: list(e.get("stored_in") or []) for e in exposures}
     for r in reach.reach:
         node = nodes.get(r.credential)
         if node is None:
@@ -127,7 +138,17 @@ def readers(
                     node.reads.add(other)
                     node.why[other] = f"reads {place}"
                     break
-    return nodes
+    # Keep what is exposed, and what something exposed can reach.
+    keep, todo = set(exposed), sorted(exposed)
+    while todo:
+        for m in sorted(nodes[todo.pop()].reads):
+            if m not in keep:
+                keep.add(m)
+                todo.append(m)
+    for n in sorted(keep - exposed):
+        by = sorted(x for x in keep if n in nodes[x].reads)
+        nodes[n].label = f"{nodes[n].label} (at risk: {', '.join(by[:3])} can read it)"
+    return {n: v for n, v in nodes.items() if n in keep}
 
 
 def _secret_in(secret: Secret, pattern: str) -> bool:
