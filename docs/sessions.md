@@ -126,3 +126,21 @@ registration or device registration. On a failure it prints the policy to create
 report-only first. It never edits a policy. Field names carry `TODO(verify)` in
 `sessions/check.py`. Blocking the device code flow needs Entra ID P1; GitHub and IAM Identity
 Center have no equivalent switch Reflex can check.
+
+## 5. The session race
+
+```bash
+uv run reflex race bench --release 8.0     # docs/results-v8.0.md and .json
+uv run reflex race sessions --seed 111 --contender revoke --out session-race/
+```
+
+Simulated: a device code phishing campaign over a week against an org's people, on Entra,
+GitHub and IAM Identity Center. Four contenders meet the same campaign:
+
+- `manual`: the person reports it, maybe; the helpdesk resets the password.
+- `revoke`: revoke sessions and reset the password on the first alert: the common playbook.
+- `react-v8`: scope by network, then evict in the order that holds, re-scoping every six hours.
+- `blocked`: `react-v8` with device code sign-in blocked in Entra.
+
+The results (seeds 111 to 120, held out) are in [results-v8.0.md](results-v8.0.md), with what
+still loses and every assumption. The race works above the logs: it assumes when the alerts fire.

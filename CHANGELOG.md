@@ -25,6 +25,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `reflex sessions check` (v8.0 H4): fails unless an enabled Conditional Access policy blocks
   device code sign-in for all users; lists who is excluded; warns when security info or device
   registration isn't protected; prints the policy that fixes it.
+- The session race (v8.0 H5): `reflex race bench --release 8.0` and `reflex race sessions`.
+  A week of device code phishing against `manual`, `revoke`, `react-v8` and `blocked`;
+  results in docs/results-v8.0.md, seeds 111 to 120, pinned.
 
 ## [7.0.0] - 2026-12-17
 
