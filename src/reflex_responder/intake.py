@@ -217,6 +217,34 @@ def classify(text: str) -> tuple[CredentialKind, str]:
     return CredentialKind.UNKNOWN, text.strip()
 
 
+def find_all(text: str) -> list[tuple[CredentialKind, str]]:
+    """Every credential in ``text``, in order, each once (v6.0 loot). ``classify`` finds the
+    first; this finds them all, with the same patterns. An AWS secret access key is not
+    reported on its own: it is useless without its key ID, which is."""
+    found: list[tuple[int, CredentialKind, str]] = []
+    for pattern, kind in (*_GITHUB, *_AI, *_REGISTRY):
+        found += [(m.start(), kind, m.group(0)) for m in pattern.finditer(text)]
+    for m in _AWS_KEY_ID.finditer(text):
+        key = m.group(1)
+        kind = (
+            CredentialKind.AWS_ACCESS_KEY
+            if key.startswith("AKIA")
+            else CredentialKind.AWS_TEMPORARY_KEY
+        )
+        found.append((m.start(), kind, key))
+    found += [
+        (m.start(), CredentialKind.ENTRA_CLIENT_SECRET, m.group(0))
+        for m in _ENTRA_SECRET.finditer(text)
+    ]
+    seen: set[str] = set()
+    out = []
+    for _, kind, value in sorted(found, key=lambda f: f[0]):
+        if value not in seen:
+            seen.add(value)
+            out.append((kind, value))
+    return out
+
+
 def build_ref(kind: CredentialKind, value: str, *, app_id: str | None = None) -> CredentialRef:
     if kind in (CredentialKind.AWS_ACCESS_KEY, CredentialKind.AWS_TEMPORARY_KEY):
         # The key ID is an identifier, not the secret, and it's what CloudTrail records.

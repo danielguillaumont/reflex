@@ -137,3 +137,27 @@ uv run reflex vendor hunt logs/*.json eventlogs/*.csv --advisory advisory.yaml -
 Salesforce's `USER_AGENT` column in event logs is a numeric client code, so user agent IOCs
 match only in logs that carry the text (CloudTrail, Entra, GitHub). TODO(verify): event log
 column names per event type.
+
+## 4. Loot: the credentials in what was taken
+
+The attacker searches what it took for keys. Search it first. Export the objects the grant could
+read (Salesforce's data export writes one CSV per object; JSON and JSONL work too) and run:
+
+```bash
+uv run reflex vendor loot --export salesforce-export/ --out vendor/
+uv run reflex vendor scope --advisory advisory.yaml --grants vendor/ --loot vendor/ --out outbreak/
+uv run reflex sense logs/*.json --leaks vendor/loot.jsonl --out sense/
+```
+
+It finds every credential intake recognises (AWS key IDs, GitHub, Entra, OpenAI, Google, Hugging
+Face, npm and PyPI) as Confirmed, and a password or secret after a keyword (or beside a Snowflake
+address) as Possible. It exits 5 if it finds any.
+
+What it keeps: an AWS key ID (not a secret), a GitHub `hashed_token`, or a fingerprint, the first
+and last four characters where intake keeps them (never for a password), the record ID and the
+field name. Record text and values stay in memory; every file is checked for anything that looks
+like a secret before it is written, and nothing is written if one does. Treat the export itself
+as the sensitive file it is: delete it when you are done.
+
+`loot.jsonl` works with `--leaks`: an AWS key or GitHub token found in a support case is a known
+leak to Sense, so React can switch it off before the attacker uses it.
