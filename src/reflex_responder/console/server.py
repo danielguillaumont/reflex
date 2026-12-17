@@ -151,9 +151,10 @@ def _sha256(text: str) -> str:
     return base64.b64encode(hashlib.sha256(text.encode("utf-8")).digest()).decode()
 
 
-def export(root: Path, policy: Path | None = None) -> str:
+def export(root: Path, policy: Path | None = None, home: str | None = None) -> str:
     """One self-contained HTML file: the page, its style and script inline, the bundle inside as
-    inert JSON. Its CSP allows exactly that script and style, by hash, and nothing else."""
+    inert JSON. Its CSP allows exactly that script and style, by hash, and nothing else.
+    ``home``, a relative path, adds a link back (the showroom's races)."""
     page = static("index.html").decode("utf-8")
     style = static("tokens.css").decode("utf-8") + "\n" + static("style.css").decode("utf-8")
     script = static("app.js").decode("utf-8")
@@ -170,5 +171,9 @@ def export(root: Path, policy: Path | None = None) -> str:
         f'<link rel="icon" href="{icon}">\n<style>{style}</style>'
     )
     page = re.sub(r"<!-- head -->.*?<!-- /head -->", lambda _: head, page, flags=re.S)
+    if home is not None:
+        if not re.fullmatch(r"[A-Za-z0-9._/-]+", home) or "//" in home or ":" in home:
+            raise ValueError("home must be a relative path")
+        page = page.replace('<html lang="en">', f'<html lang="en" data-home="{home}">', 1)
     tail = f'<script type="application/json" id="bundle">{data}</script>\n<script>{script}</script>'
     return re.sub(r"<!-- tail -->.*?<!-- /tail -->", lambda _: tail, page, flags=re.S)

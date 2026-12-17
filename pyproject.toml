@@ -46,6 +46,7 @@ ignore = ["N818"]  # exception names read better without an Error suffix here
 "tests/entra_burst.py" = ["S101", "S105", "S106", "S311", "RUF001"]  # Microsoft activity names use an en dash
 # Enum values like "github_oauth_token" are kind names, not passwords.
 "src/reflex_responder/intake.py" = ["S105"]
+"src/reflex_responder/console/site.py" = ["E501"]  # the showroom page's markup and CSS
 
 [tool.mypy]
 python_version = "3.12"

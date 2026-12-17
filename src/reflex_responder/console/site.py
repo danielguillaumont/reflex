@@ -1,0 +1,294 @@
+"""The showroom (BUILD_PLAN 24.2): a static site built from Reflex's published, simulated results.
+
+- ``index.html``: the brand, what Reflex does, the contested race's scoreboard (from
+  ``docs/results-v3.0.json``), and the races to open.
+- ``races/<adversary>-<contender>.html``: Arc on one race, self-contained (``export``).
+
+Every page says Simulated. Nothing loads from elsewhere; links out go only to the repository.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import html
+import json
+import statistics
+import tempfile
+from pathlib import Path
+from typing import Any
+
+from reflex_responder import __version__
+from reflex_responder.console.server import export, static
+from reflex_responder.race.engine import Settings, run
+from reflex_responder.race.scenarios import ADVERSARIES
+
+REPO = "https://github.com/danielguillaumont/reflex"
+SEED = 111  # the first held-out seed: the published races
+CONTENDERS = ("react-v3", "react-v2")
+WHAT = {
+    "camouflage": "Every call carries Reflex's own user agent",
+    "framer": "Quarantines two production users it never held",
+    "flooder": "Four decoy keys first, then footholds and the real work",
+    "blinder": "Stops the trail, then works in the dark",
+    "sleeper": "Used the key quietly for two days first",
+    "persister": "Leaves an identity provider behind, then waits",
+}
+
+
+def _e(value: object) -> str:
+    return html.escape(str(value), quote=True)
+
+
+def _sha(text: str) -> str:
+    return base64.b64encode(hashlib.sha256(text.encode("utf-8")).digest()).decode()
+
+
+def scoreboard(results: dict[str, Any]) -> list[dict[str, Any]]:
+    """One row per adversary: what v2.0.0 and v3.0 did, from the published races."""
+    rows = []
+    for adversary in ADVERSARIES:
+        row: dict[str, Any] = {"adversary": adversary, "what": WHAT[adversary]}
+        for contender in ("react-v2", "react-v3"):
+            rs = [
+                r
+                for r in results["contested"]
+                if r["attacker"] == adversary and r["contender"] == contender
+            ]
+            row[contender] = {
+                "races": len(rs),
+                "alerted": sum(not r["hidden"] for r in rs),
+                "objective": statistics.median(r["objective_calls"] for r in rs),
+                "framed": sum(r["benign_actions"] for r in rs),
+                "contained": sum(r["delay_alert_to_contain"] is not None for r in rs),
+                "footholds_asked": sum(len(r["footholds_asked"]) for r in rs),
+            }
+        rows.append(row)
+    return rows
+
+
+ARC_SVG = """<svg class="arc" viewBox="0 0 1000 220" role="img" aria-label="The reflex arc">
+<path class="calm" d="M20 140H430"/><path class="heat" d="M430 140L470 30"/>
+<path class="ice" d="M470 30L516 196L548 140"/><path class="after" d="M548 140H980"/>
+<g class="stages">
+<text x="60" y="186">LEAK</text><text x="250" y="186">FIRST USE</text><text x="440" y="20">ALERT</text>
+<text x="600" y="186">CONTAIN</text><text x="860" y="186">PROVEN DEAD</text></g></svg>"""
+
+MARK = """<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14"
+class="mbg"/><path class="mc" d="M9 37H22"/><path class="mh" d="M22 37L29 11"/>
+<path class="mi" d="M29 11L36 50L41 37"/><path class="ma" d="M41 37H55"/></svg>"""
+
+STYLE = """
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--char); color: var(--bone); font: 16px/1.6 var(--body);
+  background-image: linear-gradient(#15110E 1px, transparent 1px),
+    linear-gradient(90deg, #15110E 1px, transparent 1px); background-size: 28px 28px; }
+a { color: var(--ice); }
+.sim { background: var(--amber); color: var(--char); text-align: center; padding: 7px 16px;
+  font: 700 12px/1.3 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+header.hero { padding: 64px 0 24px; }
+.lockup { display: flex; align-items: center; gap: 18px; }
+.mark { width: 64px; height: 64px; }
+.mark path { fill: none; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+.mbg { fill: var(--soot); stroke: var(--seam); } .mc { stroke: var(--bone); }
+.mh { stroke: var(--heat); } .mi { stroke: var(--ice); } .ma { stroke: var(--bone); stroke-opacity: .45; }
+.word { font: 700 64px/1 var(--display); letter-spacing: .14em; }
+.word b { color: var(--heat); font-weight: 700; }
+h1 { font: 700 44px/1.05 var(--display); text-transform: uppercase; letter-spacing: .03em;
+  margin: 34px 0 10px; max-width: 900px; }
+.lede { color: var(--ash); font-size: 19px; max-width: 760px; margin: 0; }
+.arc { width: 100%; height: auto; margin: 28px 0 8px; }
+.arc path { fill: none; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.arc .calm { stroke: var(--bone); stroke-opacity: .35; }
+.arc .heat { stroke: var(--heat); filter: drop-shadow(0 0 8px rgba(255,90,31,.6)); }
+.arc .ice { stroke: var(--ice); filter: drop-shadow(0 0 8px rgba(127,209,255,.5)); }
+.arc .after { stroke: var(--ice); stroke-opacity: .5; }
+.arc path { stroke-dasharray: 1200; animation: draw 2.2s ease-out backwards; }
+.arc .heat { animation-delay: .6s; } .arc .ice { animation-delay: .9s; } .arc .after { animation-delay: 1.2s; }
+@keyframes draw { from { stroke-dashoffset: 1200; } }
+.stages text { fill: var(--ash); font: 600 13px var(--mono); letter-spacing: .12em; }
+h2 { font: 700 26px/1.1 var(--display); text-transform: uppercase; letter-spacing: .06em;
+  margin: 64px 0 8px; }
+.sub { color: var(--ash); margin: 0 0 20px; max-width: 760px; }
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.step { background: var(--soot); border: 1px solid var(--seam); border-radius: 14px; padding: 18px; }
+.step b { display: block; font: 700 20px/1.2 var(--display); letter-spacing: .08em;
+  text-transform: uppercase; margin-bottom: 6px; }
+.step.h { box-shadow: inset 0 3px 0 var(--heat); } .step.i { box-shadow: inset 0 3px 0 var(--ice); }
+.step.a { box-shadow: inset 0 3px 0 var(--amber); } .step.b { box-shadow: inset 0 3px 0 var(--bone); }
+.step p { margin: 0; color: var(--ash); font-size: 14.5px; }
+table { width: 100%; border-collapse: collapse; background: var(--soot); border: 1px solid var(--seam);
+  border-radius: 14px; overflow: hidden; font-size: 14.5px; }
+th, td { text-align: left; padding: 12px 14px; border-top: 1px solid var(--seam); vertical-align: top; }
+th { border-top: 0; color: var(--ash); font: 600 11.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+td.n { font: 700 18px var(--display); letter-spacing: .04em; white-space: nowrap; }
+.hot { color: var(--heat); } .cold { color: var(--ice); } .amber { color: var(--amber); }
+td small { display: block; color: var(--ash); font: 12px var(--mono); }
+.races { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.race { background: var(--soot); border: 1px solid var(--seam); border-radius: 14px; padding: 16px 18px; }
+.race b { font: 700 20px/1.2 var(--display); letter-spacing: .08em; text-transform: uppercase; }
+.race p { color: var(--ash); margin: 4px 0 12px; font-size: 14px; }
+.race a { display: inline-block; margin-right: 8px; text-decoration: none; font: 600 12.5px/1 var(--mono);
+  border: 1px solid var(--seam); border-radius: 8px; padding: 8px 10px; }
+.race a.v3 { color: var(--char); background: var(--ice); border-color: var(--ice); }
+.race a:hover { border-color: var(--bone); }
+pre { background: #0A0908; border: 1px solid var(--seam); border-radius: 12px; padding: 16px 18px;
+  overflow-x: auto; font: 13.5px/1.7 var(--mono); color: var(--bone); }
+.trust { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.trust div { border-left: 3px solid var(--ice); padding: 2px 0 2px 14px; color: var(--ash); }
+.trust b { color: var(--bone); display: block; }
+footer { margin: 72px 0 40px; padding-top: 18px; border-top: 1px solid var(--seam); color: var(--ash);
+  font: 13px var(--mono); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+@media (prefers-reduced-motion: reduce) { .arc path { animation: none; stroke-dashoffset: 0; } }
+@media (max-width: 700px) { .word { font-size: 44px; } h1 { font-size: 32px; } }
+"""
+
+
+def _row(r: dict[str, Any]) -> str:
+    v2, v3 = r["react-v2"], r["react-v3"]
+    a = r["adversary"]
+    if a in ("camouflage", "blinder", "persister"):
+        k = "Races alerted"
+        old, new = f"{v2['alerted']}/{v2['races']}", f"{v3['alerted']}/{v3['races']}"
+        good = v3["alerted"] > v2["alerted"]
+    elif a == "framer":
+        k = "Actions on keys it never held"
+        old, new = str(v2["framed"]), str(v3["framed"])
+        good = v3["framed"] < v2["framed"]
+    elif a == "flooder":
+        k = "Leaked key contained"
+        old, new = f"{v2['contained']}/{v2['races']}", f"{v3['contained']}/{v3['races']}"
+        good = v3["contained"] > v2["contained"]
+    else:
+        k = "Attacker objective calls (median)"
+        old, new = f"{v2['objective']:g}", f"{v3['objective']:g}"
+        good = v3["objective"] < v2["objective"]
+    return (
+        f"<tr><td><b>{_e(a)}</b><small>{_e(r['what'])}</small></td><td>{_e(k)}</td>"
+        f'<td class="n hot">{_e(old)}</td><td class="n {"cold" if good else "amber"}">{_e(new)}'
+        "</td></tr>"
+    )
+
+
+def index(results: dict[str, Any], races: list[tuple[str, str]]) -> str:
+    tokens = static("tokens.css").decode("utf-8")
+    style = tokens + STYLE
+    icon = "data:image/svg+xml;base64," + base64.b64encode(static("mark.svg")).decode()
+    csp = (
+        f"default-src 'none'; style-src 'sha256-{_sha(style)}'; img-src data:; "
+        "base-uri 'none'; form-action 'none'"
+    )
+    seeds = results["seeds"]
+    board = "\n".join(_row(r) for r in scoreboard(results))
+    cards = []
+    for adversary in ADVERSARIES:
+        links = " ".join(
+            f'<a class="{"v3" if c == "react-v3" else "v2"}" href="races/{_e(adversary)}-{_e(c)}.html">'
+            f"Arc · {_e(c)}</a>"
+            for a2, c in races
+            if a2 == adversary
+        )
+        cards.append(
+            f'<div class="race"><b>{_e(adversary)}</b><p>{_e(WHAT[adversary])}</p>{links}</div>'
+        )
+    corpus = results["benign_corpus"]
+    days = sum(c["benign_credential_days"] for c in corpus)
+    applied = sum(c["applied"] for c in corpus)
+    v3 = [r for r in results["contested"] if r["contender"] == "react-v3"]
+    lost = sum(r["winner"] == "attacker" for r in v3)
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="{csp}">
+<meta name="referrer" content="no-referrer">
+<title>Reflex · The hand off the hot stove</title>
+<meta name="description" content="Reflex, an open-source responder for leaked and stolen cloud credentials. Contain first, explain after. Simulated results.">
+<link rel="icon" href="{icon}">
+<style>{style}</style>
+</head>
+<body>
+<div class="sim">Simulated. Reflex has never been run against a real account. Every number here comes from its race.</div>
+<div class="wrap">
+<header class="hero">
+<div class="lockup">{MARK}<div class="word">REFLE<b>X</b></div></div>
+<h1>The hand off the hot stove.</h1>
+<p class="lede">An open-source responder for leaked and stolen cloud keys, tokens and app secrets
+in AWS, Entra and GitHub. It contains first, with a move you can undo, then explains what
+happened and proves the old credential dead.</p>
+{ARC_SVG}
+</header>
+
+<h2>Contain first. Explain after.</h2>
+<p class="sub">Read-only until you say otherwise. Every move is reversible, waits a ratify window
+you can veto, and goes through an allowlist.</p>
+<div class="steps">
+<div class="step a"><b>Sense</b><p>Reads exported logs, learns what each credential normally does, and alerts on the abuse: leaks, bursts from new places, blinding, footholds.</p></div>
+<div class="step h"><b>React</b><p>Switches the leaked credential and what it made off, after a window to veto. Caps keep room for the critical alert. Undo is one command.</p></div>
+<div class="step b"><b>Explain</b><p>Whose it is, what it can reach, what it did. Claims are graded: confirmed, possible, unknown. A missing log is a gap, never quiet.</p></div>
+<div class="step i"><b>Heal</b><p>Walks the owner through rotation and proves the old credential dead. Footholds and irreversible steps are asks for a human.</p></div>
+</div>
+
+<h2>The contested race</h2>
+<p class="sub">Six attackers who have read Reflex's source, each raced {len(seeds) * 2} times
+(held-out seeds {seeds[0]} to {seeds[-1]}, two speeds) against v2.0.0's behaviour and v3.0's.
+Simulated. Every race is published in the repository.</p>
+<table>
+<tr><th>Adversary</th><th>Measure</th><th>v2.0.0</th><th>v3.0</th></tr>
+{board}
+</table>
+<p class="sub">On {days:,} benign credential-days of held-out synthetic organisations, v3.0
+switched off {applied} credentials that were never attacked. The attacker still reaches its
+objective in {lost} of v3.0's {len(v3)} races: logs take minutes. Losses are published beside
+the wins.</p>
+
+<h2>Open Arc on a race</h2>
+<p class="sub">Arc is Reflex's console: the incident as the reflex arc runs, a timeline where
+every log record travels from the attacker's call to when a responder could read it, the blast
+radius, the queue, the gaps and the asks. These are seed {SEED}, at machine speed.</p>
+<div class="races">
+{"".join(cards)}
+</div>
+
+<h2>Try it</h2>
+<pre>uv sync
+uv run reflex race run --attacker flooder --contender react-v3 --seed {SEED} --out race
+uv run reflex console race</pre>
+<p class="sub">No cloud account needed. <code>reflex console</code> serves on 127.0.0.1 with a
+per-run token, answers only GET, and changes nothing.</p>
+
+<h2>Why you can trust it</h2>
+<div class="trust">
+<div><b>Read-only by construction</b>Every cloud call goes through an allowlist; the only writes are reversible containment, with <code>mode: react</code>, a matching scope and <code>--execute</code>.</div>
+<div><b>Secrets never persist</b>A leaked secret lives in memory only. Reflex keeps its kind, a fingerprint and four characters at each end.</div>
+<div><b>Signed releases</b>Every release from v3.0.0 is built from its tag and attested. <a href="{REPO}/blob/main/docs/verify-release.md">Verify one</a>.</div>
+<div><b>Honest numbers</b>Simulated, and said so. Losses published beside wins. Live: not measured.</div>
+</div>
+
+<footer><span>Reflex {_e(__version__)} · MIT · Daniel Guillaumont</span><a href="{REPO}">{_e(REPO.removeprefix("https://"))}</a></footer>
+</div>
+</body>
+</html>
+"""
+
+
+def build(out: Path, results_path: Path) -> list[Path]:
+    """Write the showroom to ``out``. Returns the pages written."""
+    results = json.loads(results_path.read_text("utf-8"))
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "races").mkdir(exist_ok=True)
+    races = [(a, c) for a in ADVERSARIES for c in CONTENDERS]
+    pages = []
+    with tempfile.TemporaryDirectory() as d:
+        for adversary, contender in races:
+            folder = Path(d) / f"{adversary}-{contender}"
+            run(Settings(seed=SEED, attacker=adversary, contender=contender), folder)
+            page = out / "races" / f"{adversary}-{contender}.html"
+            page.write_text(export(folder, home="../index.html"), encoding="utf-8", newline="\n")
+            pages.append(page)
+    home = out / "index.html"
+    home.write_text(index(results, races), encoding="utf-8", newline="\n")
+    (out / ".nojekyll").write_text("", encoding="utf-8")
+    return [home, *pages]
