@@ -1,0 +1,19 @@
+{
+  "value": [
+    {
+      "appId": "00000000-0000-0000-0000-00000000a001",
+      "displayName": "deployer",
+      "federatedIdentityCredentials": [
+        {
+          "id": "fic-0001",
+          "name": "prod",
+          "issuer": "https://token.actions.githubusercontent.com",
+          "subject": "repo:example-org@1111111/app@2222222:environment:production",
+          "audiences": [
+            "api://AzureADTokenExchange"
+          ]
+        }
+      ]
+    }
+  ]
+}

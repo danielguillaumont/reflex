@@ -1,0 +1,256 @@
+{
+  "RoleDetailList": [
+    {
+      "RoleName": "deploy-prod",
+      "Arn": "arn:aws:iam::111111111111:role/deploy-prod",
+      "AssumeRolePolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "Federated": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"
+            },
+            "Action": "sts:AssumeRoleWithWebIdentity",
+            "Condition": {
+              "StringEquals": {
+                "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                "token.actions.githubusercontent.com:sub": "repo:example-org/app:environment:production"
+              }
+            }
+          }
+        ]
+      },
+      "AttachedManagedPolicies": [
+        {
+          "PolicyName": "DeployApp",
+          "PolicyArn": "arn:aws:iam::111111111111:policy/DeployApp"
+        }
+      ],
+      "RolePolicyList": []
+    },
+    {
+      "RoleName": "deploy-org",
+      "Arn": "arn:aws:iam::111111111111:role/deploy-org",
+      "AssumeRolePolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "Federated": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"
+            },
+            "Action": "sts:AssumeRoleWithWebIdentity",
+            "Condition": {
+              "StringEquals": {
+                "token.actions.githubusercontent.com:aud": "sts.amazonaws.com"
+              },
+              "StringLike": {
+                "token.actions.githubusercontent.com:sub": "repo:example-org/*"
+              }
+            }
+          }
+        ]
+      },
+      "AttachedManagedPolicies": [
+        {
+          "PolicyName": "AdministratorAccess",
+          "PolicyArn": "arn:aws:iam::111111111111:policy/AdministratorAccess"
+        }
+      ],
+      "RolePolicyList": []
+    },
+    {
+      "RoleName": "legacy-ci",
+      "Arn": "arn:aws:iam::111111111111:role/legacy-ci",
+      "AssumeRolePolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "Federated": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"
+            },
+            "Action": "sts:AssumeRoleWithWebIdentity",
+            "Condition": {
+              "StringEquals": {
+                "token.actions.githubusercontent.com:aud": "sts.amazonaws.com"
+              }
+            }
+          }
+        ]
+      },
+      "AttachedManagedPolicies": [
+        {
+          "PolicyName": "PowerUserAccess",
+          "PolicyArn": "arn:aws:iam::111111111111:policy/PowerUserAccess"
+        }
+      ],
+      "RolePolicyList": []
+    },
+    {
+      "RoleName": "preview",
+      "Arn": "arn:aws:iam::111111111111:role/preview",
+      "AssumeRolePolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "Federated": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"
+            },
+            "Action": "sts:AssumeRoleWithWebIdentity",
+            "Condition": {
+              "StringEquals": {
+                "token.actions.githubusercontent.com:aud": "sts.amazonaws.com"
+              },
+              "StringLike": {
+                "token.actions.githubusercontent.com:sub": "repo:example-org/web:*"
+              }
+            }
+          }
+        ]
+      },
+      "AttachedManagedPolicies": [
+        {
+          "PolicyName": "DeployApp",
+          "PolicyArn": "arn:aws:iam::111111111111:policy/DeployApp"
+        }
+      ],
+      "RolePolicyList": []
+    },
+    {
+      "RoleName": "old-tool",
+      "Arn": "arn:aws:iam::111111111111:role/old-tool",
+      "AssumeRolePolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "Federated": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"
+            },
+            "Action": "sts:AssumeRoleWithWebIdentity",
+            "Condition": {
+              "StringEquals": {
+                "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                "token.actions.githubusercontent.com:sub": "repo:example-org/old-tool:ref:refs/heads/main"
+              }
+            }
+          }
+        ]
+      },
+      "AttachedManagedPolicies": [
+        {
+          "PolicyName": "DeployApp",
+          "PolicyArn": "arn:aws:iam::111111111111:policy/DeployApp"
+        }
+      ],
+      "RolePolicyList": []
+    },
+    {
+      "RoleName": "pinned",
+      "Arn": "arn:aws:iam::111111111111:role/pinned",
+      "AssumeRolePolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "Federated": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"
+            },
+            "Action": "sts:AssumeRoleWithWebIdentity",
+            "Condition": {
+              "StringEquals": {
+                "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                "token.actions.githubusercontent.com:sub": "repo:example-org@1111111/app@2222222:ref:refs/heads/main",
+                "token.actions.githubusercontent.com:repository_id": "2222222"
+              }
+            }
+          }
+        ]
+      },
+      "AttachedManagedPolicies": [
+        {
+          "PolicyName": "DeployApp",
+          "PolicyArn": "arn:aws:iam::111111111111:policy/DeployApp"
+        }
+      ],
+      "RolePolicyList": []
+    },
+    {
+      "RoleName": "no-aud",
+      "Arn": "arn:aws:iam::111111111111:role/no-aud",
+      "AssumeRolePolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "Federated": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com"
+            },
+            "Action": "sts:AssumeRoleWithWebIdentity",
+            "Condition": {
+              "StringEquals": {
+                "token.actions.githubusercontent.com:sub": "repo:example-org/app:ref:refs/heads/main"
+              }
+            }
+          }
+        ]
+      },
+      "AttachedManagedPolicies": [
+        {
+          "PolicyName": "DeployApp",
+          "PolicyArn": "arn:aws:iam::111111111111:policy/DeployApp"
+        }
+      ],
+      "RolePolicyList": []
+    },
+    {
+      "RoleName": "mobile-users",
+      "Arn": "arn:aws:iam::111111111111:role/mobile-users",
+      "AssumeRolePolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "Federated": "cognito-identity.amazonaws.com"
+            },
+            "Action": "sts:AssumeRoleWithWebIdentity",
+            "Condition": {
+              "StringEquals": {
+                "cognito-identity.amazonaws.com:aud": "us-east-1:00000000-0000-0000-0000-000000000000"
+              }
+            }
+          }
+        ]
+      },
+      "AttachedManagedPolicies": [
+        {
+          "PolicyName": "DeployApp",
+          "PolicyArn": "arn:aws:iam::111111111111:policy/DeployApp"
+        }
+      ],
+      "RolePolicyList": []
+    },
+    {
+      "RoleName": "ec2-app",
+      "Arn": "arn:aws:iam::111111111111:role/ec2-app",
+      "AssumeRolePolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "Service": "ec2.amazonaws.com"
+            },
+            "Action": "sts:AssumeRole"
+          }
+        ]
+      },
+      "AttachedManagedPolicies": [],
+      "RolePolicyList": []
+    }
+  ]
+}

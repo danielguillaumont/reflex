@@ -2382,14 +2382,15 @@ See `docs/landscape-v9.md` for links. In short:
      from `gh api`. Without it, which repositories a pattern reaches is Unknown.
    - Each trust gets a **reach**: `any` (no `sub` condition, or only a wildcard), `owner`
      (every repository of an owner, including ones made tomorrow), `repo` (any branch, tag,
-     environment or pull request of one repository), `pull-request` (accepts the
-     `pull_request` subject), or `exact` (named branches, tags or environments). And
-     **flags**: `by-name` (subjects by name with no `repository_id` or `repository_owner_id`
-     condition: recyclable), `dangling` (names a repository the inventory doesn't have), `no-aud`
-     (no audience condition) and `wildcard` (a flexible Entra credential with `*` or `?`).
+     environment or pull request of one repository), `unknown` (a customised subject), or
+     `exact` (named branches, tags or environments). And **flags**: `pull-request` (accepts the
+     `pull_request` subject), `by-name` (subjects by name with no `repository_id` or
+     `repository_owner_id` condition: recyclable), `dangling` (names a repository the inventory
+     doesn't have), `no-aud` (no audience condition) and `wildcard` (a flexible Entra
+     credential with `*` or `?`).
    - Each trust lists what it grants: the role's policy names, or the application.
 2. **Check.** `reflex trust check --dir trust/` fails (exit 5) on any trust whose reach is
-   `any`, `owner` or `pull-request`, or that is `dangling`; warns on `by-name`, `no-aud` and
+   `any` or `owner`, or that is flagged `pull-request` or `dangling`; warns on `by-name`, `no-aud` and
    `wildcard`. For each it prints the narrowed condition block: the subjects it names today,
    made exact, and the IDs to pin when the inventory gives them. It never edits a policy.
 3. **Signals.** Sense reads `AssumeRoleWithWebIdentity` as a credential event of the role.

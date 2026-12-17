@@ -1,0 +1,69 @@
+{
+  "aws:arn:aws:iam::111111111111:role/deploy-prod": {
+    "reach": "exact",
+    "flags": [
+      "by-name"
+    ],
+    "fails": false
+  },
+  "aws:arn:aws:iam::111111111111:role/deploy-org": {
+    "reach": "owner",
+    "flags": [
+      "by-name",
+      "pull-request"
+    ],
+    "fails": true
+  },
+  "aws:arn:aws:iam::111111111111:role/legacy-ci": {
+    "reach": "any",
+    "flags": [
+      "pull-request"
+    ],
+    "fails": true
+  },
+  "aws:arn:aws:iam::111111111111:role/preview": {
+    "reach": "repo",
+    "flags": [
+      "by-name",
+      "pull-request"
+    ],
+    "fails": true
+  },
+  "aws:arn:aws:iam::111111111111:role/old-tool": {
+    "reach": "exact",
+    "flags": [
+      "by-name",
+      "dangling"
+    ],
+    "fails": true
+  },
+  "aws:arn:aws:iam::111111111111:role/pinned": {
+    "reach": "exact",
+    "flags": [],
+    "fails": false
+  },
+  "aws:arn:aws:iam::111111111111:role/no-aud": {
+    "reach": "exact",
+    "flags": [
+      "by-name",
+      "no-aud"
+    ],
+    "fails": false
+  },
+  "entra:00000000-0000-0000-0000-00000000a001:fic-0001": {
+    "reach": "exact",
+    "flags": [
+      "by-name"
+    ],
+    "fails": false
+  },
+  "entra:00000000-0000-0000-0000-00000000a001:fic-0002": {
+    "reach": "owner",
+    "flags": [
+      "by-name",
+      "pull-request",
+      "wildcard"
+    ],
+    "fails": true
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "value": [
+    {
+      "id": "si-0001",
+      "createdDateTime": "2026-12-01T15:00:00Z",
+      "appId": "00000000-0000-0000-0000-00000000a001",
+      "servicePrincipalId": "00000000-0000-0000-0000-00000000b001",
+      "ipAddress": "203.0.113.15",
+      "clientCredentialType": "federatedIdentityCredential",
+      "federatedCredentialId": "fic-0002",
+      "status": {
+        "errorCode": 0
+      }
+    }
+  ]
+}
