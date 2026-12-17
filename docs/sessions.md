@@ -110,3 +110,19 @@ one in the chain. A provider whose logs end before its last mark is a gap. Exits
 every step is done, nothing is reopened and there is no gap; 9 otherwise. Removing a method and
 reviewing pushes can't be seen in logs: their marks are taken as given. The console paths and
 commands in each step carry `TODO(verify)` in `sessions/evict.py`.
+
+## 4. Check
+
+```bash
+uv run reflex sessions check --ca conditional-access.json
+```
+
+Export the tenant's Conditional Access policies from Graph (`identity/conditionalAccess/policies`)
+as `{"value": [...]}`. The check fails (exit 5) unless an enabled policy for all users and all
+apps blocks the device code flow (authentication flows, transfer method `deviceCodeFlow`, grant
+`block`). Report-only doesn't count. Excluded users, groups and roles are listed: each can still
+be phished with a device code. It warns when no enabled policy protects security info
+registration or device registration. On a failure it prints the policy to create, in
+report-only first. It never edits a policy. Field names carry `TODO(verify)` in
+`sessions/check.py`. Blocking the device code flow needs Entra ID P1; GitHub and IAM Identity
+Center have no equivalent switch Reflex can check.

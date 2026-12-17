@@ -1,0 +1,110 @@
+{
+  "_note": "FAKE: the same tenant once the check's advice is applied.",
+  "value": [
+    {
+      "id": "00000000-0000-4000-8000-00000000ca01",
+      "displayName": "Require MFA for all users",
+      "state": "enabled",
+      "conditions": {
+        "users": {
+          "includeUsers": [
+            "All"
+          ],
+          "excludeUsers": []
+        },
+        "applications": {
+          "includeApplications": [
+            "All"
+          ]
+        },
+        "clientAppTypes": [
+          "all"
+        ]
+      },
+      "grantControls": {
+        "operator": "OR",
+        "builtInControls": [
+          "mfa"
+        ]
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-00000000ca02",
+      "displayName": "Block device code flow",
+      "state": "enabled",
+      "conditions": {
+        "users": {
+          "includeUsers": [
+            "All"
+          ],
+          "excludeUsers": [
+            "00000000-0000-4000-8000-0000000000ff"
+          ]
+        },
+        "applications": {
+          "includeApplications": [
+            "All"
+          ]
+        },
+        "authenticationFlows": {
+          "transferMethods": "deviceCodeFlow"
+        }
+      },
+      "grantControls": {
+        "operator": "OR",
+        "builtInControls": [
+          "block"
+        ]
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-00000000ca03",
+      "displayName": "MFA to register security info",
+      "state": "enabled",
+      "conditions": {
+        "users": {
+          "includeUsers": [
+            "All"
+          ]
+        },
+        "applications": {
+          "includeApplications": [],
+          "includeUserActions": [
+            "urn:user:registersecurityinfo"
+          ]
+        }
+      },
+      "grantControls": {
+        "operator": "OR",
+        "builtInControls": [
+          "mfa",
+          "compliantDevice"
+        ]
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-00000000ca04",
+      "displayName": "MFA to register devices",
+      "state": "enabled",
+      "conditions": {
+        "users": {
+          "includeUsers": [
+            "All"
+          ]
+        },
+        "applications": {
+          "includeApplications": [],
+          "includeUserActions": [
+            "urn:user:registerdevice"
+          ]
+        }
+      },
+      "grantControls": {
+        "operator": "OR",
+        "builtInControls": [
+          "mfa"
+        ]
+      }
+    }
+  ]
+}
