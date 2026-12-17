@@ -3122,3 +3122,109 @@ def trust_check(
         typer.echo(f"{bad} trust(s) too wide. Apply the narrowed trust; Reflex changes nothing.")
         raise typer.Exit(code=EXIT_SIGNALS)
     typer.echo(f"OK: {len(data['trusts'])} trust(s), none too wide.")
+
+
+def _trust_logs(logs: list[Path] | None) -> tuple[list[Any], list[Any], list[Any]]:
+    """Exchanges, lineage children and events from the logs given to close and status."""
+    from reflex_responder.sense.logs import load_all
+    from reflex_responder.trust import exchanges as tx
+
+    if not logs:
+        return [], [], []
+    files = load_all(logs)
+    return (
+        tx.load(logs),
+        [m for f in files for m in f.made],
+        sorted((e for f in files for e in f.events), key=lambda e: e.time),
+    )
+
+
+@trust_app.command("close")
+def trust_close(
+    logs: Annotated[
+        list[Path] | None,
+        typer.Argument(
+            help="CloudTrail and Entra sign-ins: who minted, and what their sessions made.",
+            exists=True,
+            dir_okay=False,
+        ),
+    ] = None,
+    folder: Annotated[
+        Path, typer.Option("--dir", help="The folder reflex trust map wrote.")
+    ] = Path("trust"),
+    name: Annotated[
+        list[str] | None,
+        typer.Option("--trust", help="Close this trust (role name, ARN or ID). Repeatable."),
+    ] = None,
+) -> None:
+    """Write close.md and close.json: per trust, the steps in the order that holds (narrow the
+    trust, then revoke what it minted, then review what that made). Reflex takes none of them."""
+    from reflex_responder.sanitize import UnsafeFixture
+    from reflex_responder.sense.logs import LogFormatError
+    from reflex_responder.trust import close as tc
+    from reflex_responder.trust import map as tm
+
+    try:
+        exchanges, made, _ = _trust_logs(logs)
+        data = tc.plan(tm.read(folder), exchanges, made, names=name or [])
+        md = tc.write(data, folder)
+    except UnsafeFixture:
+        typer.echo("Error: a step still looked like a secret; nothing was written.", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    except (OSError, ValueError, KeyError, LogFormatError) as e:
+        typer.echo(f"Error: {e}", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    if not logs:
+        typer.echo("Gap: no logs given, so what each trust's sessions made is not listed.")
+    typer.echo(f"{len(data['trusts'])} trust(s) to close in {len(data['steps'])} step(s).")
+    typer.echo(f"Written: {md}. Mark each step with reflex trust mark STEP --reason ...")
+
+
+@trust_app.command("mark")
+def trust_mark(
+    step: Annotated[str, typer.Argument(help="The step number from close.md.")],
+    reason: Annotated[str, typer.Option(help="How it was done, and by whom.")] = "",
+    folder: Annotated[Path, typer.Option("--dir", help="The trust folder.")] = Path("trust"),
+) -> None:
+    """Record a step done. Refuses while an earlier step of the same trust is open: revoking
+    sessions while the trust is open lets the attacker mint a new one."""
+    from reflex_responder.trust import close as tc
+
+    try:
+        done = tc.mark(folder, step, reason, datetime.now(UTC))
+    except (OSError, ValueError) as e:
+        typer.echo(f"Refused: {e}", err=True)
+        raise typer.Exit(code=EXIT_REFUSED) from None
+    typer.echo(f"Step {done['id']} ({done['kind']}) marked done at {done['done_at']}.")
+
+
+@trust_app.command("status")
+def trust_status(
+    logs: Annotated[
+        list[Path] | None,
+        typer.Argument(
+            help="CloudTrail and Entra sign-ins from after the marks.", exists=True, dir_okay=False
+        ),
+    ] = None,
+    folder: Annotated[Path, typer.Option("--dir", help="The trust folder.")] = Path("trust"),
+) -> None:
+    """Does every closed trust hold? Exits 9 while a step is open, a closed trust minted again
+    or an older session worked after the revoke, or the logs don't reach past the marks."""
+    from reflex_responder.sense.logs import LogFormatError
+    from reflex_responder.trust import close as tc
+
+    try:
+        exchanges, _, events = _trust_logs(logs)
+        result = tc.status(folder, exchanges, events)
+    except (OSError, ValueError, KeyError, LogFormatError) as e:
+        typer.echo(f"Error: {e}", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    for r in result["reopened"]:
+        typer.echo(f"Reopened step {r['id']}: {r['why']}")
+    for gap in result["gaps"]:
+        typer.echo(f"Gap: {gap}")
+    if result["held"]:
+        typer.echo(f"Held: all {result['steps']} step(s) done, and nothing minted or used again.")
+        return
+    typer.echo(f"Not held: {len(result['open'])} step(s) open.")
+    raise typer.Exit(code=EXIT_OUTBREAK_OPEN)
