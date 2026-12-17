@@ -1748,3 +1748,145 @@ See `docs/landscape-v4.md` for links. In short:
 | **Honest** | "Not read" for missing sources; "Simulated" on every showroom page and every race bundle |
 | **Deterministic** | v1.0, v2.0 and v3.0 published results still reproduce (pinned) |
 | **Live** | Not measured. The release notes say so |
+
+## 25. v5.0 Outbreak
+
+**One line:** Reflex has answered "one key leaked". The attacks of 2025 and 2026 steal keys by
+the thousand: a poisoned GitHub Action or npm package reads every secret its runners can see,
+spreads with the tokens it took, and comes back through whatever the rotation missed. v5.0
+answers an outbreak: it works out from the IOC which credentials were exposed, contains what it
+can at outbreak scale, rotates the rest in an order that stops the attacker re-stealing the new
+values, and proves the outbreak is over.
+
+The research is in `docs/landscape-v5.md`.
+
+| What responders do today | v5.0 answer |
+|---|---|
+| Read every workflow by hand to find which ran the bad action, with which secrets | **Scope:** `reflex outbreak scope` turns an IOC and the operator's exports into a graded list of exposed credentials |
+| Rotate from a spreadsheet, in whatever order | **Waves:** a "who can read whom" graph; readers first, cycles together, so new values aren't re-stolen (Trivy's second wave) |
+| Call it done when the list is ticked | **Proof:** `reflex outbreak status` passes only when every exposed credential is proven dead and every foothold is closed |
+| Wait for caps meant for one incident | **Outbreak mode:** a human declares it, it expires, and it gets its own budget for the credentials on the list |
+| Miss a worm spreading with a stolen token | **Spread:** `RFX-S-013`, one GitHub credential changing many repositories; `RFX-S-014`, many credentials reported exposed from one place |
+
+v5.0 stays a simulation and fakes: there is still no lab account.
+
+### 25.1 What others do, and what v5.0 takes
+
+See `docs/landscape-v5.md` for links. In short:
+- Worms (Shai-Hulud, Mini Shai-Hulud) and CI campaigns (TeamPCP, tj-actions, Trivy) steal every
+  secret a runner can reach and spread with stolen GitHub and registry tokens.
+- GitHub's guidance: referenced secrets and the `GITHUB_TOKEN` can be harvested from a
+  compromised runner; unreferenced secrets are scrubbed.
+- Trivy was hit twice because the first rotation missed a credential that could read the rest.
+- Detection tools exist; turning an IOC into a rotation list, an order and a proof is by hand.
+- Taken: scoping from exports, rotation waves, a completeness proof, a declared outbreak mode,
+  npm and PyPI token kinds, spread detection. Left: network fetches, runner memory, token
+  revocation APIs, package scanning, SaaS OAuth grants, any new cloud operation.
+
+### 25.2 Goals
+
+1. **Scope.** `reflex outbreak scope --ioc ioc.yaml --workflows DIR --runs runs.json
+   [--inventory inventory.yaml] [--trusts trusts.json] [--lockfiles DIR] --out outbreak/`.
+   - The IOC names what was compromised (an action and its bad commits, whether its tags were
+     moved; or a package and its bad versions) and a window.
+   - A job is **affected** when a run of it started in the window and it uses the action at a
+     bad commit (Confirmed), at a tag or branch while tags were moved (Possible), or runs an
+     install that resolves a bad version (Confirmed with a lockfile showing it, Possible
+     without). A job pinned to a commit not on the list is not affected.
+   - An affected job exposes the secrets it references (Confirmed), every secret available to
+     it when it passes `secrets: inherit` (Possible), its `GITHUB_TOKEN` (Confirmed; it expires
+     when the job ends, which the row says), and with `id-token: write` every AWS role whose
+     trust policy accepts the repository's OIDC subject (Possible).
+   - The inventory says what each secret holds (kind, credential ID or fingerprint, where else
+     it is stored); a secret it doesn't list is an "unknown credential", never dropped.
+   - Writes `exposure.json` and `exposure.md`. An input not given is a gap, named.
+   - Files only: no network call. The docs give the `gh` and `git` commands that export them.
+2. **Spread.**
+   - npm (`npm_`) and PyPI (`pypi-`) tokens at intake, with a playbook as for AI keys.
+   - `RFX-S-013`, spreading: one GitHub credential that, within an hour, creates repositories,
+     makes them public, or changes workflows or Actions secrets in three or more repositories it
+     didn't touch in the baseline. Critical when a repository is made public.
+   - `RFX-S-014`, mass exposure: five or more credentials reported exposed from one place (a
+     repository or a commit) within an hour, as one alert that names them and points to
+     `reflex outbreak scope`.
+3. **Waves and proof.**
+   - `reflex outbreak plan outbreak/ [--reach DIR]` builds the reader graph: A reads B when B
+     is stored where A can read it. A GitHub token that can write to a repository reads that
+     repository's Actions secrets (it can push a workflow that prints them); an AWS key whose
+     reach includes reading the store (Secrets Manager, SSM parameters) reads what is stored
+     there. Edges from reach are Confirmed or Possible as reach graded them.
+   - Waves: strongly connected parts in reader order. A cycle is one wave, rotated together.
+     Within a wave, credentials used after exposure come first, then reach.
+   - Each credential's steps: contain (Tier 1, where Reflex can), rotate (the Heal playbook
+     command), prove dead (`reflex heal verify`).
+   - `reflex outbreak status outbreak/ [--state DIR] [--heal DIR]` reads React state and Heal
+     proofs and marks from `reflex outbreak mark`. It exits 0 only when every exposed
+     credential is proven dead or marked rotated with a reason, and every foothold ask is done;
+     otherwise exit 9, with what remains, first wave first.
+4. **Outbreak mode.**
+   - `reflex outbreak declare outbreak/ --state DIR --expires 12h --reason "..."`, and
+     `reflex outbreak end`. Only from the command line; it expires within 48 hours; both are
+     written to the ledger.
+   - While it is declared, React queues containment for every Confirmed exposed credential it
+     can contain, wave by wave, before any alert. Those actions draw on `caps.outbreak` (per
+     hour; 0, the default, is off), not on the normal caps. Nothing off the exposure list may
+     use it.
+   - Same Tier 1 actions, scope, never-list and ratify window. No new operation.
+5. **The outbreak race.** `race/outbreak.py`, a simulated org of repositories, workflows,
+   runners, secrets and stores. A compromised action version runs in the window; the worm takes
+   what each run exposes, uses stolen GitHub tokens with write access to spread to more
+   repositories, and re-reads rotated values through any reader still live. Contenders:
+   - `manual`: rotation from a list in name order after the IOC is public;
+   - `react-v3`: v3.0, one alert at a time under its caps;
+   - `react-v5`: scope, outbreak mode and waves.
+
+   Measures: credentials stolen, re-stolen after rotation, repositories infected, time until
+   every exposed credential is dead, and credentials still working at the end. Held-out seeds
+   111 to 120; `reflex race bench --release 5.0`; every race published.
+6. **Arc and the showroom.** The bundle reads `outbreak/`. A seventh view, **Outbreak**: a tile
+   per credential coloured by state, the waves with their commands, the completeness meter, and
+   spread over time. The showroom adds the outbreak scoreboard and Arc on an outbreak race.
+
+### 25.3 Non-goals for v5.0
+
+- **No new cloud operation.** The allowlists stay as v1.0.0 shipped them.
+- **No network in scoping.** The operator exports workflows, runs and inventories; Reflex reads
+  files.
+- **No token revocation API.** GitHub, npm and PyPI tokens stay asks.
+- **No runner memory, no Actions log content, no package scanning.**
+- **No SaaS OAuth grants.** Reflex reads no SaaS logs yet; the landscape says so.
+
+### 25.4 Safety rules for outbreak mode
+
+- Declared by a human on the command line, with a reason; never from a log, an alert or the
+  console. Expires within 48 hours; `end` stops it at once.
+- Its budget is used only by actions on credentials in the declared exposure list, fingerprint
+  for fingerprint. A decoy alert can't spend it.
+- Every other guard is unchanged: kill switch, `--execute`, `mode: react`, scope, never-list,
+  ratify window, Tier 1 only.
+- The declaration, its exposure list's hash and its end are in the ledger.
+
+### 25.5 Milestones
+
+| # | Milestone | Build | Done when |
+|---|---|---|---|
+| **E1** | Scope | `outbreak/scope.py`, `reflex outbreak scope`, fixtures with ground truth | Every labelled exposure in the fixtures is found at its grade; no job pinned to a good commit is affected; missing inputs are gaps |
+| **E2** | Spread | npm and PyPI kinds and playbooks; `RFX-S-013`, `RFX-S-014` | Fixtures raise each; benign corpora raise none |
+| **E3** | Waves and proof | `outbreak/plan.py`, `plan`, `status`, `mark` | A reader is always in an earlier wave than what it reads, or the same one; status fails until the last credential is proven dead |
+| **E4** | Outbreak mode | `declare`, `end`; React queues and budgets | Each 25.4 rule has a test; v3.0's races still reproduce byte for byte |
+| **E5** | The outbreak race | `race/outbreak.py`, bench `--release 5.0`, `docs/results-v5.0.md` | Published and pinned; every race reproduces |
+| **E6** | Arc and showroom | Outbreak view, bundle, showroom section | The view renders an outbreak race (browser check in the PR); page under 150 KB |
+| **E7** | Gate and release | v5.0 gate; release notes; README | The v5.0 gate passes in CI |
+
+### 25.6 v5.0 release gate
+
+| Gate | Target |
+|---|---|
+| **Read-only** | Allowlists unchanged since v1.0.0 (pinned); nothing under `outbreak/` makes a network call or imports a provider |
+| **Scope** | 100% of labelled Confirmed exposures found in the fixtures; none from a job pinned to a good commit |
+| **Order** | `react-v5` re-stolen credentials: 0 in every published race |
+| **Proof** | `status` exits 9 while any exposed credential lacks a proof or a mark |
+| **Bounded** | Outbreak mode: CLI only, expires within 48 h, ledgered, unusable off the list (tests) |
+| **Honest** | Missing inputs are gaps; Possible is never shown as Confirmed; "Simulated" everywhere it applies |
+| **Deterministic** | v1.0 to v4.0 results reproduce; v5.0 bench pinned |
+| **Live** | Not measured. The release notes say so |
