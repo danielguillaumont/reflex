@@ -20,6 +20,7 @@ from reflex_responder.sense.logs import (
     load_all,
 )
 from reflex_responder.sense.networks import KnownNetworks
+from reflex_responder.sense.salesforce import Pull
 from reflex_responder.sense.signals import Signal
 from reflex_responder.timeline import DEFAULT, Responders, is_responder
 
@@ -48,6 +49,7 @@ class SenseRun:
     trail_buckets: set[str] = field(default_factory=set)  # v3.0
     quiet: list[Quiet] = field(default_factory=list)  # v3.0: sources that stopped early
     footholds: list[Foothold] = field(default_factory=list)  # v3.0
+    pulls: list[Pull] = field(default_factory=list)  # v6.0
 
     @property
     def skipped(self) -> int:
@@ -113,6 +115,7 @@ def run(
         trail_buckets={b for f in files for b in f.trail_buckets} | set(trail_buckets),
         quiet=quiet_sources(events),
         footholds=[x for f in files for x in f.footholds],
+        pulls=sorted((x for f in files for x in f.pulls), key=lambda p: (p.time, p.raw_ref or "")),
     )
 
 
@@ -173,6 +176,8 @@ def detect(
     )
     signals += detectors.github_defences_impaired(result.window)
     signals += detectors.spreading(result.window)
+    signals += detectors.bulk_pull(result.pulls, since=result.since)
+    signals += detectors.integration_sweep(result.window, result.baseline)
     signals += detectors.footholds(
         result.footholds, result.window, result.baseline, since=result.since
     )

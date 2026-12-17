@@ -32,6 +32,8 @@ from reflex_responder.models import Event
 from reflex_responder.providers.aws_trace import is_caller_call, to_event
 from reflex_responder.providers.entra import signin_event
 from reflex_responder.providers.github import audit_event
+from reflex_responder.sense import salesforce
+from reflex_responder.sense.salesforce import Pull
 
 GZIP_MAGIC = b"\x1f\x8b"
 
@@ -111,6 +113,7 @@ class LogFile:
     impairments: list[Impairment] = field(default_factory=list)  # v3.0
     trail_buckets: set[str] = field(default_factory=set)  # v3.0: buckets trails write to
     footholds: list[Foothold] = field(default_factory=list)  # v3.0
+    pulls: list[Pull] = field(default_factory=list)  # v6.0: rows an integration read
 
 
 @dataclass(frozen=True)
@@ -354,6 +357,9 @@ def load(path: Path) -> LogFile:
         text = read_bytes(path)
     except (OSError, UnicodeDecodeError, EOFError) as exc:
         raise LogFormatError(f"{path.name}: can't read it ({type(exc).__name__}).") from None
+    if salesforce.is_event_log(text):
+        events, pulls, skipped = salesforce.read(path, text)
+        return LogFile(path, "salesforce-eventlog", events, skipped=skipped, pulls=pulls)
     try:
         data: Any = json.loads(text)
     except json.JSONDecodeError:

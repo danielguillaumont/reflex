@@ -13,6 +13,7 @@ from reflex_responder.sense.baseline import Baseline, CredentialBaseline, explor
 from reflex_responder.sense.inputs import HoneyList, Leak, LeakReport
 from reflex_responder.sense.logs import Exposure, Foothold, Impairment, Issuance
 from reflex_responder.sense.networks import KnownNetworks
+from reflex_responder.sense.salesforce import APP_PREFIX, Pull
 from reflex_responder.sense.signals import Signal, evidence, networks, when
 from reflex_responder.timeline import DEFAULT as DEFAULT_OWN
 from reflex_responder.timeline import Responders, posing
@@ -31,6 +32,8 @@ FOOTHOLD = "RFX-S-011"
 FAN_OUT = "RFX-S-012"
 SPREADING = "RFX-S-013"
 MASS_EXPOSURE = "RFX-S-014"
+BULK_PULL = "RFX-S-015"
+INTEGRATION_SWEEP = "RFX-S-016"
 # The detectors v0.2 to v1.0 shipped. Published v0.3 and v1.0 results replay with these.
 UP_TO_V1 = frozenset({HONEY, LEAK, BURST, SESSION, AI_SPEND, WORKLOAD})
 UP_TO_V2 = UP_TO_V1 | {EXPOSED, SWEEP}
@@ -1105,6 +1108,170 @@ def mass_exposure(leaks: LeakReport) -> list[Signal]:
                     evidence=[],
                     first_event=first,
                     exposed_at=leak.found_at,
+                )
+            )
+    return out
+
+
+# -- RFX-S-015 Bulk pull (v6.0) ------------------------------------------------------------------
+
+PULL_SPAN = timedelta(hours=1)
+PULL_MIN = 10_000  # rows in an hour before anything is flagged
+PULL_FACTOR = 10  # times the most it ever read in an hour before
+PULL_CRITICAL = 100_000
+PULL_SENSITIVE = frozenset({"User", "Case"})  # people, and what staff paste into support cases
+
+
+def _hour_max(pulls: list[Pull]) -> int:
+    """The most rows read in any one hour, sliding."""
+    best, start, total = 0, 0, 0
+    for p in pulls:
+        total += p.rows
+        while p.time - pulls[start].time > PULL_SPAN:
+            total -= pulls[start].rows
+            start += 1
+        best = max(best, total)
+    return best
+
+
+def bulk_pull(pulls: list[Pull], *, since: datetime) -> list[Signal]:
+    """One integration reading far more than it ever has: what an attacker holding a vendor's
+    token does first (Salesloft Drift, docs/landscape-v6.md). Flags an hour of at least 10,000
+    rows that is ten times the integration's busiest hour before the window, or that reads an
+    object it never read before. Critical for User or Case, or 100,000 rows."""
+    out = []
+    by_app: dict[str, list[Pull]] = defaultdict(list)
+    for p in pulls:
+        by_app[p.credential].append(p)
+    for cred, ps in sorted(by_app.items()):
+        before = [p for p in ps if p.time < since]
+        after = [p for p in ps if p.time >= since]
+        usual = _hour_max(before)
+        known = {p.entity for p in before}
+        start = 0
+        span: list[Pull] | None = None
+        for end, p in enumerate(after):
+            while p.time - after[start].time > PULL_SPAN:
+                start += 1
+            hour = after[start : end + 1]
+            rows = sum(x.rows for x in hour)
+            new = {x.entity for x in hour} - known
+            if rows >= PULL_MIN and (rows >= PULL_FACTOR * usual or new):
+                span = hour
+                break
+        if span is None:
+            continue
+        # From the hour that crossed the line to an hour after it did: what a responder reads.
+        rest = [p for p in after if span[0].time <= p.time <= span[-1].time + PULL_SPAN]
+        rows = sum(p.rows for p in rest)
+        per: Counter[str] = Counter()
+        for p in rest:
+            per[p.entity] += p.rows
+        unseen = sorted(set(per) - known)
+        sensitive = sorted(set(per) & PULL_SENSITIVE)
+        severity = Severity.CRITICAL if sensitive or rows >= PULL_CRITICAL else Severity.HIGH
+        objects = ", ".join(f"{e} ({n:,})" for e, n in per.most_common(5))
+        history = (
+            f"its busiest hour before was {usual:,} rows"
+            if before
+            else "there is no history for it before the window"
+        )
+        out.append(
+            Signal(
+                detector=BULK_PULL,
+                title="Integration bulk pull",
+                credential=cred,
+                principal=next((p.principal for p in rest if p.principal), None),
+                source="salesforce",
+                time=span[-1].time,
+                severity=severity,
+                reason=(
+                    f"The integration read {rows:,} rows between "
+                    f"{rest[0].time.strftime('%H:%M')} and {rest[-1].time.strftime('%H:%M')} UTC "
+                    f"on {rest[0].time.strftime('%Y-%m-%d')}: {objects}. "
+                    f"{history.capitalize()}"
+                    + (f"; it never read {', '.join(unseen)} before" if unseen and before else "")
+                    + ". A vendor's stolen token pulls whole objects like this: check the vendor, "
+                    "run reflex vendor hunt, and search what it read with reflex vendor loot."
+                ),
+                evidence=[p.raw_ref for p in rest if p.raw_ref][:50],
+                first_event=span[0].time,
+                networks=sorted({p.ip for p in rest if p.ip}),
+            )
+        )
+    return out
+
+
+# -- RFX-S-016 Integration sweep (v6.0) ----------------------------------------------------------
+
+TOKENS_SPAN = timedelta(hours=1)
+TOKENS_MIN = 5  # integration tokens first used from one network
+
+
+def _integration(e: Event) -> str | None:
+    """The token an integration event used: an app and the user it acts as. Entra service
+    principal sign-ins are one token per app."""
+    cred = e.credential_id or ""
+    if cred.startswith(APP_PREFIX):
+        return f"{cred} as {e.principal or 'unknown user'}"
+    if e.source.startswith("entra"):
+        return cred
+    return None
+
+
+def integration_sweep(window: list[Event], baseline: Baseline) -> list[Signal]:
+    """Many integration tokens first used from the same network within an hour: an attacker
+    testing a vendor's stolen tokens in bulk (about 250 Gainsight tokens, docs/landscape-v6.md).
+    One signal per swept integration, each saying how many came with it."""
+    first: dict[tuple[str, str], Event] = {}
+    for e in window:
+        token = _integration(e)
+        if token is None or not e.ip:
+            continue
+        known = baseline.get(e.credential_id)
+        if known is not None and known.knows_network(e.ip):
+            continue
+        first.setdefault((token, e.ip), e)
+    by_ip: dict[str, list[tuple[str, Event]]] = defaultdict(list)
+    for (token, ip), e in first.items():
+        by_ip[ip].append((token, e))
+    out = []
+    for ip, hits in sorted(by_ip.items()):
+        hits.sort(key=lambda h: h[1].time)
+        start = 0
+        span: list[tuple[str, Event]] | None = None
+        for end, (_, e) in enumerate(hits):
+            while e.time - hits[start][1].time > TOKENS_SPAN:
+                start += 1
+            if len({t for t, _ in hits[start : end + 1]}) >= TOKENS_MIN:
+                span = hits[start : end + 1]
+                break
+        if span is None:
+            continue
+        rest = [h for h in hits if span[0][1].time <= h[1].time <= span[0][1].time + TOKENS_SPAN]
+        tokens = sorted({t for t, _ in rest})
+        by_cred: dict[str, list[Event]] = defaultdict(list)
+        for _, e in rest:
+            by_cred[str(e.credential_id)].append(e)
+        for cred, evs in sorted(by_cred.items()):
+            out.append(
+                Signal(
+                    detector=INTEGRATION_SWEEP,
+                    title="Integration tokens swept from one network",
+                    credential=cred,
+                    principal=_principal(evs),
+                    source=evs[0].source,
+                    time=span[-1][1].time,
+                    severity=Severity.HIGH,
+                    reason=(
+                        f"{len(tokens)} integration tokens were first used from {ip} within an "
+                        f"hour, {len(evs)} of them this integration's. Testing stolen tokens in "
+                        "bulk looks like this: block the integration, check its vendor, and run "
+                        "reflex vendor hunt."
+                    ),
+                    evidence=evidence(evs),
+                    first_event=span[0][1].time,
+                    networks=[ip],
                 )
             )
     return out

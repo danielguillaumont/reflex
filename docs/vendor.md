@@ -113,3 +113,27 @@ disable a Confirmed Entra grant's service principal (v0.4's reversible action, u
 `caps.outbreak`), and `status` exits 9 until every grant is disabled or marked and every
 credential is proven dead or marked. GitHub and Salesforce grants are steps for a person, given
 in the plan.
+
+## 3. Pulls: what the integration did
+
+Export Salesforce's event logs (Event Monitoring; one CSV per event type and day) and give them
+to Sense or the hunt with your other logs:
+
+```bash
+uv run reflex sense logs/*.json eventlogs/ApiTotalUsage-*.csv --out sense/
+uv run reflex vendor hunt logs/*.json eventlogs/*.csv --advisory advisory.yaml --out vendor/
+```
+
+- `RFX-S-015` flags an integration reading at least 10,000 rows in an hour when that is ten
+  times its busiest hour before, or includes an object it never read (critical for User or Case,
+  or 100,000 rows). The alert lists the objects and row counts.
+- `RFX-S-016` flags five or more integration tokens (an app and the user it acts as) first used
+  from one network within an hour: stolen tokens being tested in bulk.
+- `vendor hunt` lists every event from the advisory's networks or user agents (Confirmed) and
+  every event by an app it names, in its window, from elsewhere (Possible: the vendor's traffic
+  or the attacker's from an address the advisory doesn't list). It exits 5 on a Confirmed match.
+  A log you didn't give is a gap.
+
+Salesforce's `USER_AGENT` column in event logs is a numeric client code, so user agent IOCs
+match only in logs that carry the text (CloudTrail, Entra, GitHub). TODO(verify): event log
+column names per event type.

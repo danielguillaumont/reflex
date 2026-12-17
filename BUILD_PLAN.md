@@ -1966,8 +1966,9 @@ See `docs/landscape-v6.md` for links. In short:
    - `RFX-S-015`, bulk pull: one integration, within an hour, processes at least ten times the
      rows it ever processed in an hour before and at least 10,000 rows, or reads an object it
      never read before in bulk. Critical for User or Case, or 100,000 rows.
-   - `RFX-S-016`, integration sweep: five or more different integrations, or grants of one
-     publisher, first used from the same network within an hour.
+   - `RFX-S-016`, integration sweep: five or more integration tokens (a connected app and the
+     user it acts as, or a service principal) first used from the same network within an hour.
+     Logs don't name publishers, so tokens are counted, not vendors.
    - `reflex vendor hunt --advisory ... LOGS` lists every log event matching the advisory's
      networks, user agents or app IDs, as Confirmed use per grant.
    - Salesforce field names carry `TODO(verify)` until checked against an export.
