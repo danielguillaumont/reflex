@@ -10,7 +10,8 @@
     { id: "blast", key: "3", name: "Blast", hint: "The leaked credential and what it made" },
     { id: "queue", key: "4", name: "Queue", hint: "Actions, countdowns and the caps" },
     { id: "gaps", key: "5", name: "Gaps", hint: "What was read, and what wasn't" },
-    { id: "asks", key: "6", name: "Asks", hint: "What waits for a human" }
+    { id: "asks", key: "6", name: "Asks", hint: "What waits for a human" },
+    { id: "outbreak", key: "7", name: "Outbreak", hint: "Every exposed credential, wave by wave" }
   ];
   var B = null;
   var current = "arc";
@@ -200,6 +201,7 @@
     if (id === "queue") { var q = (B.actions || []).length; return q ? String(q) : ""; }
     if (id === "timeline") return String((B.timeline || []).length || "");
     if (id === "blast") return String(((B.lineage || {}).nodes || []).length || "");
+    if (id === "outbreak") { var o = B.outbreak; return o ? String(count(o.tiles, function (x) { return OB_OPEN[x.state]; }) || "") : ""; }
     return "";
   }
 
@@ -213,7 +215,7 @@
     });
     stopPlay();
     main.replaceChildren();
-    ({ arc: viewArc, timeline: viewTimeline, blast: viewBlast, queue: viewQueue, gaps: viewGaps, asks: viewAsks })[id]();
+    ({ arc: viewArc, timeline: viewTimeline, blast: viewBlast, queue: viewQueue, gaps: viewGaps, asks: viewAsks, outbreak: viewOutbreak })[id]();
     main.focus({ preventScroll: true });
   }
 
@@ -617,6 +619,144 @@
     main.appendChild(l);
     var u = el("p", "sub untrusted", B.untrusted_note);
     main.appendChild(u);
+  }
+
+  // -- Outbreak (v5.0) -------------------------------------------------------------------------
+
+  var OB_OPEN = { open: true, live: true, "at risk": true };
+  var OB_TEXT = {
+    open: "Open", live: "Still works", "at risk": "At risk", contained: "Contained", marked: "Marked rotated",
+    dead: "Proven dead", rotated: "Rotated"
+  };
+  var OB_CLASS = { open: "amber", live: "hot", "at risk": "amber", contained: "cold", marked: "cold", dead: "cold", rotated: "cold" };
+
+  function viewOutbreak() {
+    var o = B.outbreak;
+    main.appendChild(heading("Outbreak", "Many credentials stolen at once. Rotate readers first: a credential still live in an earlier wave can read the new value of a later one."));
+    if (!o) { main.appendChild(empty("No outbreak in this folder: no exposure.json, plan.json or outbreak race. Run reflex outbreak scope, then plan.")); return; }
+    var tiles = o.tiles || [];
+    var open = count(tiles, function (x) { return OB_OPEN[x.state]; });
+    var row = el("div", "tiles");
+    var oc = o.outcome;
+    if (oc) {
+      add(row,
+        tile("Stolen", String(oc.stolen) + " / " + oc.credentials, "hot", "credentials the worm took"),
+        tile("Re-stolen", String(oc.re_stolen), oc.re_stolen ? "hot" : "cold", "rotated values taken again"),
+        tile("Repositories pushed to", String(oc.repos_infected), "amber", "by the worm, with stolen tokens"),
+        tile("All dead", oc.minutes_to_all_dead === null ? "never" : dur(oc.minutes_to_all_dead * 60), oc.minutes_to_all_dead === null ? "hot" : "cold", "after the IOC" + (oc.minutes_to_all_dead === null ? ": something still works at 48 h" : "")));
+    } else {
+      add(row,
+        tile("Exposed", String(tiles.length), "hot", o.name || ""),
+        tile("Open", String(open), open ? "amber" : "cold", "not proven dead or marked"),
+        tile("Waves", String((o.waves || []).length), null, "readers first"));
+    }
+    main.appendChild(row);
+
+    var meter = el("div", "panel");
+    meter.appendChild(el("h2", null, "Completeness"));
+    var bar = el("div", "ob-meter");
+    var order = ["dead", "marked", "contained", "rotated", "open", "at risk", "live"];
+    order.forEach(function (k) {
+      var n = (o.meter || {})[k] || 0;
+      if (!n) return;
+      var seg = el("span", "ob-seg " + (OB_CLASS[k] || ""));
+      seg.style.flexGrow = String(n);
+      seg.title = (OB_TEXT[k] || k) + ": " + n;
+      bar.appendChild(seg);
+    });
+    meter.appendChild(bar);
+    var legend = el("div", "legend");
+    order.forEach(function (k) { var n = (o.meter || {})[k]; if (n) legend.appendChild(el("span", "ob-key " + (OB_CLASS[k] || ""), (OB_TEXT[k] || k) + " " + n)); });
+    meter.appendChild(legend);
+    if (o.source === "files") {
+      meter.appendChild(el("p", open ? "amber" : "sub", open ? open + " still open: reflex outbreak status exits 9 until each is proven dead or marked." : "Every exposed credential is proven dead or marked rotated."));
+      meter.appendChild(command("reflex outbreak status --dir " + (dirOf("plan") || "outbreak") + " --heal heal --state " + stateDir(), "Is it over? Exit 0 only when it is"));
+    }
+    main.appendChild(meter);
+
+    var grid = el("div", "panel");
+    grid.appendChild(el("h2", null, "Each credential"));
+    var cells = el("div", "ob-grid");
+    tiles.slice().sort(function (a, b) { return (a.wave || 99) - (b.wave || 99) || String(a.id).localeCompare(String(b.id)); }).forEach(function (x) {
+      var c = el("div", "ob-cell " + (OB_CLASS[x.state] || ""));
+      add(c, el("div", "ob-state", OB_TEXT[x.state] || x.state), el("code", null, short(x.id)), el("div", "sub", (x.label || x.kind || "") + (x.wave ? " · wave " + x.wave : "") + " · " + x.grade));
+      if (x.re_stolen) c.appendChild(el("div", "hot", "re-stolen " + x.re_stolen + "×"));
+      c.title = x.id;
+      cells.appendChild(c);
+    });
+    grid.appendChild(cells);
+    main.appendChild(grid);
+
+    var w = el("div", "panel");
+    w.appendChild(el("h2", null, "Waves"));
+    if (!(o.waves || []).length) w.appendChild(el("p", "amber", "No waves: no plan.json. Run reflex outbreak plan with a reach file."));
+    (o.waves || []).forEach(function (wave) {
+      var box = el("div", "ob-wave");
+      box.appendChild(el("div", "ob-wave-n", "Wave " + wave.wave));
+      var list = el("div", "ob-wave-list");
+      (wave.credentials || []).forEach(function (c) {
+        if (o.source === "files") {
+          var line = el("div", "ob-do");
+          add(line, el("code", null, c.credential), el("div", "sub", c.do || ""));
+          list.appendChild(line);
+          list.appendChild(command("reflex outbreak mark " + c.credential + " --reason \"…\" --dir " + (dirOf("plan") || "outbreak"), "If Reflex can't prove it dead"));
+        } else {
+          list.appendChild(add(el("div", "ob-do"), el("code", null, c.credential), el("span", "sub", " " + c.do)));
+        }
+      });
+      box.appendChild(list);
+      w.appendChild(box);
+    });
+    main.appendChild(w);
+
+    var sp = o.spread || [];
+    if (sp.length > 1) main.appendChild(spreadChart(sp, o));
+    if (o.declaration) {
+      var d = el("div", "panel");
+      d.appendChild(el("h2", null, "Outbreak mode"));
+      add(d, el("p", null, o.declaration.id + " · " + (o.declaration.reason || "")), el("p", "sub", "Declared " + clock(o.declaration.declared_at) + ", " + (o.declaration.ended_at ? "ended " + clock(o.declaration.ended_at) : "expires " + clock(o.declaration.expires_at))));
+      d.appendChild(command("reflex outbreak end --state " + stateDir() + " --reason \"…\"", "Stop it now"));
+      main.appendChild(d);
+    }
+    if ((o.gaps || []).length) {
+      var g = el("div", "panel");
+      g.appendChild(el("h2", null, "Gaps"));
+      o.gaps.forEach(function (x) { g.appendChild(el("p", "amber", x)); });
+      main.appendChild(g);
+    }
+  }
+
+  function spreadChart(sp, o) {
+    var p = el("div", "panel");
+    p.appendChild(el("h2", null, "Spread over time"));
+    var W = 900, H = 220, L = 40, R = 12, T = 12, Bm = 26;
+    var t0 = ms(sp[0].at), t1 = ms(sp[sp.length - 1].at);
+    var keys = o.source === "race" ? [["stolen", "var(--heat)", "Stolen so far"], ["live", "var(--amber)", "Still working"], ["pushed", "var(--ice)", "Pushed workflows"]] : [["exposed", "var(--heat)", "Exposed so far"]];
+    var top = 1;
+    sp.forEach(function (pt) { keys.forEach(function (k) { top = Math.max(top, pt[k[0]] || 0); }); });
+    function x(at) { return L + (W - L - R) * ((ms(at) - t0) / Math.max(1, t1 - t0)); }
+    function y(v) { return T + (H - T - Bm) * (1 - v / top); }
+    var svg = s("svg", { viewBox: "0 0 " + W + " " + H, class: "ob-svg", role: "img", "aria-label": "Spread over time" });
+    [0, Math.round(top / 2), top].forEach(function (v) {
+      svg.appendChild(s("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), class: "tl-grid" }));
+      svg.appendChild(s("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end", class: "tl-tick" }, v));
+    });
+    if (o.ioc) {
+      var xi = x(o.ioc);
+      svg.appendChild(s("line", { x1: xi, x2: xi, y1: T, y2: H - Bm, class: "tl-now" }));
+      svg.appendChild(s("text", { x: xi + 4, y: T + 12, class: "tl-tick" }, "IOC public"));
+    }
+    keys.forEach(function (k) {
+      var d = sp.map(function (pt, i) { return (i ? "L" : "M") + x(pt.at).toFixed(1) + " " + y(pt[k[0]] || 0).toFixed(1); }).join(" ");
+      svg.appendChild(s("path", { d: d, fill: "none", stroke: k[1], "stroke-width": 2 }));
+    });
+    svg.appendChild(s("text", { x: L, y: H - 6, class: "tl-tick" }, clock(sp[0].at)));
+    svg.appendChild(s("text", { x: W - R, y: H - 6, "text-anchor": "end", class: "tl-tick" }, dur((t1 - t0) / 1000) + " later"));
+    p.appendChild(svg);
+    var lg = el("div", "legend");
+    keys.forEach(function (k) { var sw = el("span", "ob-key"); sw.style.borderColor = k[1]; sw.textContent = k[2]; lg.appendChild(sw); });
+    p.appendChild(lg);
+    return p;
   }
 
   // -- Asks ------------------------------------------------------------------------------------

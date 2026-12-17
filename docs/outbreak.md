@@ -195,3 +195,14 @@ Outbreak mode lets React contain them first:
 ```yaml
 caps: {per_hour: 3, per_day: 10, outbreak: 20}
 ```
+
+## In Arc
+
+`reflex console outbreak/` shows the outbreak on Arc's seventh view: each credential coloured by
+state, the completeness meter `status` is judged by, the waves with their commands to copy, and
+when each credential was exposed. To see one simulated:
+
+```bash
+uv run reflex race outbreak --seed 111 --contender react-v5 --out outbreak-race
+uv run reflex console outbreak-race
+```

@@ -45,6 +45,8 @@ POLL = 30  # minutes between the worm's reads of a store
 INFECTED_RUN = 60  # minutes between runs of a repository the worm pushed to
 REPLAN = 120  # react-v5 scopes and plans again this often
 HORIZON = 48 * 60  # minutes after the IOC that the race ends
+SAMPLE = 30  # minutes between points of the spread series Arc draws
+T0 = "2026-03-14T00:00:00Z"  # a fake clock for Arc: minute 0 of the race
 
 
 @dataclass
@@ -153,6 +155,8 @@ class Race:
         self.timeline: list[dict[str, Any]] = []
         self.all_dead_since: int | None = None
         self.pending: list[tuple[int, str]] = []  # (when, task) people are working on
+        self.series: list[dict[str, int]] = []  # every SAMPLE minutes, for Arc; not in results
+        self.alert_times: list[int] = []  # for Arc; not in results
 
     # -- The worm ---------------------------------------------------------------------------
 
@@ -218,6 +222,7 @@ class Race:
         for when, cred, v in self.uses:
             if when + DETECT == t and self.version[cred] == v and (cred, v) not in self.alerted:
                 self.alerted.add((cred, v))
+                self.alert_times.append(t)
                 self.queue.append({"cred": cred, "due": t + RATIFY, "outbreak": False, "wave": 0})
         for a in sorted(self.queue, key=lambda a: (a["wave"], a["due"], a["cred"])):
             if a["due"] > t or a.get("status"):
@@ -397,6 +402,12 @@ class Race:
             self.finish(t)
             self.worm(t)
             self.react(t)
+            if t % SAMPLE == 0:
+                live = sum(self.live(c) for c in self.w.creds)
+                ever = sum(bool(self.stolen[c]) for c in self.w.creds)
+                self.series.append(
+                    {"t": t, "stolen": ever, "live": live, "pushed": len(self.pushed)}
+                )
             if t >= self.w.ioc:
                 self.people(t)
                 if self.anything_live():
@@ -550,3 +561,102 @@ def markdown(b: dict[str, Any]) -> str:
         "",
     ]
     return "\n".join(out)
+
+
+# -- One race as a file for Arc (reflex race outbreak) -------------------------------------------
+
+RACE_FILE = "outbreak-race.json"
+
+
+def record(seed: int, contender: str) -> dict[str, Any]:
+    """One race with what Arc draws: each credential's end state, the waves over everything
+    stolen or at risk, and the spread over time. Simulated."""
+    if contender not in CONTENDERS:
+        raise ValueError(f"contender: one of {', '.join(CONTENDERS)}")
+    w = world(seed)
+    r = Race(w, contender)
+    result = r.run()
+    at_risk = {c for c in w.creds if r.stolen[c]} | {f"push:{x}" for x in r.pushed_ever}
+    todo = sorted(at_risk)
+    while todo:
+        for m in sorted(r.graph[todo.pop()]):
+            if m not in at_risk and not m.startswith("push:"):
+                at_risk.add(m)
+                todo.append(m)
+    nodes = {n: Node(n, "", "", "") for n in at_risk}
+    for n in at_risk:
+        nodes[n].reads = r.graph[n] & at_risk
+    order = waves(nodes)
+    wave_of = {n: i for i, wv in enumerate(order, start=1) for n in wv}
+    restolen: dict[str, int] = {}
+    for e in r.timeline:
+        if e["what"] == "re-stolen":
+            restolen[e["credential"]] = restolen.get(e["credential"], 0) + 1
+
+    def state(c: str) -> str:
+        if r.live(c):
+            return "live"
+        if c in r.contained:
+            return "contained"
+        if r.stolen[c]:
+            return "rotated" if r.version[c] > max(r.stolen[c]) else "dead"
+        return "at risk" if c in at_risk else "never stolen"
+
+    creds = [
+        {
+            "id": c.id,
+            "kind": c.kind,
+            "held_in": sorted(c.held_in),
+            "stored": c.stored,
+            "write": sorted(c.write),
+            "reads_store": c.reads_store,
+            "wave": wave_of.get(c.id),
+            "stolen_at": r.stolen_at.get(c.id),
+            "re_stolen": restolen.get(c.id, 0),
+            "state": state(c.id),
+        }
+        for c in sorted(w.creds.values(), key=lambda x: x.id)
+    ]
+    first_run = min((t for times in w.runs.values() for t in times), default=0)
+    firsts = {
+        what: min((e["t"] for e in r.timeline if e["what"] == what), default=None)
+        for what in ("stolen", "contained", "rotated")
+    }
+    contain = min(
+        (x for x in (firsts["contained"], firsts["rotated"]) if x is not None), default=None
+    )
+    alert = min([w.ioc, *r.alert_times])
+    # The series ends two hours after the last change, so the chart shows the incident, not the
+    # quiet hours after it.
+    last, prev = 0, None
+    for pt in r.series:
+        now = (pt["stolen"], pt["live"], pt["pushed"])
+        if now != prev:
+            last, prev = pt["t"], now
+    series = [pt for pt in r.series if pt["t"] <= max(last + 120, w.ioc + 240)]
+    return {
+        "schema": SCHEMA,
+        "kind": "outbreak-race",
+        "simulated": True,
+        "t0": T0,
+        "seed": seed,
+        "contender": contender,
+        "ioc_minute": w.ioc,
+        "horizon_minute": w.ioc + HORIZON,
+        "repos": w.repos,
+        "affected": sorted(w.affected),
+        "pushed": sorted(r.pushed_ever),
+        "credentials": creds,
+        "waves": [list(wv) for wv in order],
+        "series": series,
+        "stages": {
+            "first_run": first_run,
+            "first_theft": firsts["stolen"],
+            "ioc": w.ioc,
+            "first_alert": alert,
+            "first_contain": contain,
+            "all_dead": r.all_dead_since,
+        },
+        "outcome": {k: result[k] for k in KEEP},
+        "timeline": r.timeline[:2000],
+    }

@@ -1849,6 +1849,35 @@ def race_bench(
     typer.echo(f"Results: {out / 'results.md'} and {out / 'results.json'}")
 
 
+@race_app.command("outbreak")
+def race_outbreak(
+    seed: Annotated[int, typer.Option(help="The world and the worm come from this seed.")] = 111,
+    contender: Annotated[str, typer.Option(help="manual, react-v3 or react-v5.")] = "react-v5",
+    out: Annotated[Path, typer.Option(help="Where outbreak-race.json goes.")] = Path(
+        "outbreak-race"
+    ),
+) -> None:
+    """Run one outbreak race and write it for Arc (reflex console OUT). Simulated: nothing
+    leaves this machine."""
+    from reflex_responder.race import outbreak as ro
+
+    try:
+        data = ro.record(seed, contender)
+    except ValueError as e:
+        raise typer.BadParameter(str(e)) from None
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / ro.RACE_FILE
+    path.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8", newline="\n")
+    o = data["outcome"]
+    dead = o["minutes_to_all_dead"]
+    typer.echo(
+        f"{contender}, seed {seed}: {o['stolen']} stolen, re-stolen {o['re_stolen']}, "
+        f"{o['repos_infected']} repositories pushed to, "
+        + (f"all dead {dead} minutes after the IOC." if dead is not None else "not over in 48 h.")
+    )
+    typer.echo(f"Written: {path}. Open it with reflex console {out}")
+
+
 outbreak_app = typer.Typer(
     help="Many credentials stolen at once, by a poisoned action or package (v5.0).",
     no_args_is_help=True,
