@@ -1,0 +1,48 @@
+{
+  "_note": "What reflex sessions scope must find in this folder, at these grades.",
+  "people": {
+    "alice@example.com": {
+      "grade": "confirmed",
+      "holds": {
+        "entra-device:fake-device-0a1b": "confirmed",
+        "entra-method:alice@example.com:2026-11-21T09:25:00+00:00": "confirmed",
+        "entra-session:fake-session-alice-1": "confirmed",
+        "entra-session:fake-session-alice-2": "confirmed",
+        "github-oauth:unNmuNLXhlbOaIFpvFnpUj63vSelYHxrNu+G5lmd3nQ=": "confirmed",
+        "aws-portal:94a8f2c1-0000-4000-8000-0000000000a1": "confirmed",
+        "aws-role:111111111111/AdministratorAccess:94a8f2c1-0000-4000-8000-0000000000a1": "confirmed"
+      }
+    },
+    "bob@example.com": {
+      "grade": "confirmed",
+      "holds": {
+        "entra-device:fake-device-9f8e": "confirmed",
+        "entra-session:fake-session-bob-1": "confirmed"
+      }
+    },
+    "carol@example.com": {
+      "grade": "possible",
+      "holds": {
+        "entra-session:fake-session-carol-1": "possible"
+      }
+    },
+    "erin@example.com": {
+      "grade": "confirmed",
+      "holds": {
+        "github-oauth:ccHe9N3phZIgUgmxqXloXiseEGUJClyzw9OlZUphMBw=": "confirmed"
+      }
+    }
+  },
+  "not_held": [
+    "entra-device:fake-device-dave",
+    "entra-session:fake-session-alice-3",
+    "github-oauth:CDnH3N5XujcXhiD3h8zVmRwFbvs5rbimS8H8IWnoCPE=",
+    "github-oauth:SPZvckkydLMycMI72NfqFbHdWUpRN9iJiF5QUo4sQgY=",
+    "aws-role:111111111111/ReadOnly:94a8f2c1-0000-4000-8000-0000000000a1",
+    "aws-role:111111111111/Developer:94a8f2c1-0000-4000-8000-0000000000c3",
+    "aws-portal:94a8f2c1-0000-4000-8000-0000000000c3"
+  ],
+  "not_phished": [
+    "dave@example.com"
+  ]
+}

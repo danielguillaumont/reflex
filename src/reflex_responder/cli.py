@@ -2699,3 +2699,64 @@ def agents_check(
         typer.echo(f"{len(bad)} risk(s) to fix: reflex agents harden prints the change.")
         raise typer.Exit(code=EXIT_SIGNALS)
     typer.echo(f"OK: {len(data['agents'])} agent(s), none injectable or in plain text.")
+
+
+sessions_app = typer.Typer(
+    help="v8.0: what a phished sign-in left behind, and its eviction in an order that holds. "
+    "Files only: Reflex revokes, deletes and resets nothing.",
+    no_args_is_help=True,
+)
+app.add_typer(sessions_app, name="sessions")
+
+
+@sessions_app.command("scope")
+def sessions_scope(
+    logs: Annotated[
+        list[Path],
+        typer.Argument(
+            help="Entra sign-ins and audit records, the GitHub audit log, and CloudTrail from "
+            "IAM Identity Center, as exported.",
+            exists=True,
+            dir_okay=False,
+        ),
+    ],
+    users: Annotated[
+        Path | None,
+        typer.Option(help="users.json: each person's Entra, GitHub and AWS IDs.", exists=True),
+    ] = None,
+    incident: Annotated[
+        Path | None,
+        typer.Option(help="incident.yaml: the window, the attacker's networks, a device pattern."),
+    ] = None,
+    out: Annotated[Path, typer.Option(help="Where sessions.json goes.")] = Path("sessions"),
+) -> None:
+    """List, per phished person, every device, method, session, OAuth token and portal session
+    the attacker holds. Exits 5 if anything is Confirmed."""
+    from reflex_responder.sanitize import UnsafeFixture
+    from reflex_responder.sessions import scope as ss
+    from reflex_responder.sessions import signins as si
+
+    try:
+        data = ss.scope(
+            si.load(logs),
+            people=ss.read_people(users) if users else None,
+            incident=ss.read_incident(incident) if incident else None,
+        )
+        js, md = ss.write(data, out)
+    except UnsafeFixture:
+        typer.echo("Error: a finding still looked like a secret; nothing was written.", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    except (OSError, ValueError, KeyError) as e:
+        typer.echo(f"Error: {e}", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    for gap in data["gaps"]:
+        typer.echo(f"Gap: {gap}")
+    holds = [h for p in data["people"] for h in p["holds"]]
+    confirmed = sum(h["grade"] == "confirmed" for h in holds)
+    typer.echo(
+        f"{len(data['people'])} person(s) phished. {len(holds)} foothold(s): {confirmed} "
+        f"Confirmed, {len(holds) - confirmed} Possible. A password reset ends none on its own."
+    )
+    typer.echo(f"Written: {md} and {js}")
+    if confirmed:
+        raise typer.Exit(code=EXIT_SIGNALS)

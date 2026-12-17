@@ -1,0 +1,31 @@
+{
+  "_note": "FAKE people for Reflex's tests. None of these accounts exist.",
+  "people": [
+    {
+      "name": "alice@example.com",
+      "entra": "00000000-0000-4000-8000-0000000000a1",
+      "github": "alice-dev",
+      "aws": "94a8f2c1-0000-4000-8000-0000000000a1"
+    },
+    {
+      "name": "bob@example.com",
+      "entra": "00000000-0000-4000-8000-0000000000b2",
+      "github": "bob-dev"
+    },
+    {
+      "name": "carol@example.com",
+      "entra": "00000000-0000-4000-8000-0000000000c3",
+      "aws": "94a8f2c1-0000-4000-8000-0000000000c3"
+    },
+    {
+      "name": "dave@example.com",
+      "entra": "00000000-0000-4000-8000-0000000000d4",
+      "github": "dave-dev"
+    },
+    {
+      "name": "erin@example.com",
+      "entra": "00000000-0000-4000-8000-0000000000e5",
+      "github": "erin-dev"
+    }
+  ]
+}

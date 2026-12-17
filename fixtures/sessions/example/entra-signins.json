@@ -1,0 +1,402 @@
+{
+  "value": [
+    {
+      "id": "fake-signin-0001",
+      "createdDateTime": "2026-11-10T08:00:00Z",
+      "userId": "00000000-0000-4000-8000-0000000000a1",
+      "userPrincipalName": "alice@example.com",
+      "appId": "00000000-0000-4000-8000-00000000f001",
+      "appDisplayName": "Office 365 Exchange Online",
+      "ipAddress": "198.51.100.23",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+      "signInEventTypes": [
+        "interactiveUser"
+      ],
+      "authenticationProtocol": "oAuth2",
+      "originalTransferMethod": "none",
+      "incomingTokenType": "none",
+      "sessionId": "fake-session-alice-0",
+      "deviceDetail": {
+        "deviceId": "",
+        "displayName": ""
+      },
+      "status": {
+        "errorCode": 0
+      }
+    },
+    {
+      "id": "fake-signin-0002",
+      "createdDateTime": "2026-11-10T08:00:00Z",
+      "userId": "00000000-0000-4000-8000-0000000000b2",
+      "userPrincipalName": "bob@example.com",
+      "appId": "00000000-0000-4000-8000-00000000f001",
+      "appDisplayName": "Office 365 Exchange Online",
+      "ipAddress": "198.51.100.40",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+      "signInEventTypes": [
+        "interactiveUser"
+      ],
+      "authenticationProtocol": "oAuth2",
+      "originalTransferMethod": "none",
+      "incomingTokenType": "none",
+      "sessionId": "fake-session-bob-0",
+      "deviceDetail": {
+        "deviceId": "",
+        "displayName": ""
+      },
+      "status": {
+        "errorCode": 0
+      }
+    },
+    {
+      "id": "fake-signin-0003",
+      "createdDateTime": "2026-11-10T08:00:00Z",
+      "userId": "00000000-0000-4000-8000-0000000000c3",
+      "userPrincipalName": "carol@example.com",
+      "appId": "00000000-0000-4000-8000-00000000f001",
+      "appDisplayName": "Office 365 Exchange Online",
+      "ipAddress": "198.51.100.60",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+      "signInEventTypes": [
+        "interactiveUser"
+      ],
+      "authenticationProtocol": "oAuth2",
+      "originalTransferMethod": "none",
+      "incomingTokenType": "none",
+      "sessionId": "fake-session-carol-0",
+      "deviceDetail": {
+        "deviceId": "",
+        "displayName": ""
+      },
+      "status": {
+        "errorCode": 0
+      }
+    },
+    {
+      "id": "fake-signin-0004",
+      "createdDateTime": "2026-11-10T08:00:00Z",
+      "userId": "00000000-0000-4000-8000-0000000000d4",
+      "userPrincipalName": "dave@example.com",
+      "appId": "00000000-0000-4000-8000-00000000f001",
+      "appDisplayName": "Office 365 Exchange Online",
+      "ipAddress": "198.51.100.81",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+      "signInEventTypes": [
+        "interactiveUser"
+      ],
+      "authenticationProtocol": "oAuth2",
+      "originalTransferMethod": "none",
+      "incomingTokenType": "none",
+      "sessionId": "fake-session-dave-0",
+      "deviceDetail": {
+        "deviceId": "",
+        "displayName": ""
+      },
+      "status": {
+        "errorCode": 0
+      }
+    },
+    {
+      "id": "fake-signin-0005",
+      "createdDateTime": "2026-11-10T08:00:00Z",
+      "userId": "00000000-0000-4000-8000-0000000000e5",
+      "userPrincipalName": "erin@example.com",
+      "appId": "00000000-0000-4000-8000-00000000f001",
+      "appDisplayName": "Office 365 Exchange Online",
+      "ipAddress": "198.51.100.90",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+      "signInEventTypes": [
+        "interactiveUser"
+      ],
+      "authenticationProtocol": "oAuth2",
+      "originalTransferMethod": "none",
+      "incomingTokenType": "none",
+      "sessionId": "fake-session-erin-0",
+      "deviceDetail": {
+        "deviceId": "",
+        "displayName": ""
+      },
+      "status": {
+        "errorCode": 0
+      }
+    },
+    {
+      "id": "fake-signin-0006",
+      "createdDateTime": "2026-11-12T10:00:00Z",
+      "userId": "00000000-0000-4000-8000-0000000000c3",
+      "userPrincipalName": "carol@example.com",
+      "appId": "04b07795-8ddb-461a-bbee-02f9e1bf7b46",
+      "appDisplayName": "Microsoft Azure CLI",
+      "ipAddress": "198.51.100.60",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+      "signInEventTypes": [
+        "interactiveUser"
+      ],
+      "authenticationProtocol": "deviceCode",
+      "originalTransferMethod": "deviceCodeFlow",
+      "incomingTokenType": "none",
+      "sessionId": "fake-session-carol-0",
+      "deviceDetail": {
+        "deviceId": "",
+        "displayName": ""
+      },
+      "status": {
+        "errorCode": 0
+      }
+    },
+    {
+      "id": "fake-signin-0007",
+      "createdDateTime": "2026-11-21T09:14:00Z",
+      "userId": "00000000-0000-4000-8000-0000000000a1",
+      "userPrincipalName": "alice@example.com",
+      "appId": "29d9ed98-a469-4536-ade2-f981bc1d605e",
+      "appDisplayName": "Microsoft Authentication Broker",
+      "ipAddress": "198.51.100.23",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+      "signInEventTypes": [
+        "interactiveUser"
+      ],
+      "authenticationProtocol": "deviceCode",
+      "originalTransferMethod": "deviceCodeFlow",
+      "incomingTokenType": "none",
+      "sessionId": "fake-session-alice-1",
+      "deviceDetail": {
+        "deviceId": "",
+        "displayName": ""
+      },
+      "status": {
+        "errorCode": 0
+      }
+    },
+    {
+      "id": "fake-signin-0008",
+      "createdDateTime": "2026-11-21T09:16:00Z",
+      "userId": "00000000-0000-4000-8000-0000000000a1",
+      "userPrincipalName": "alice@example.com",
+      "appId": "29d9ed98-a469-4536-ade2-f981bc1d605e",
+      "appDisplayName": "Microsoft Authentication Broker",
+      "ipAddress": "203.0.113.50",
+      "userAgent": "python-requests/2.32",
+      "signInEventTypes": [
+        "nonInteractiveUser"
+      ],
+      "authenticationProtocol": "oAuth2",
+      "originalTransferMethod": "none",
+      "incomingTokenType": "refreshToken",
+      "sessionId": "fake-session-alice-1",
+      "deviceDetail": {
+        "deviceId": "",
+        "displayName": ""
+      },
+      "status": {
+        "errorCode": 0
+      }
+    },
+    {
+      "id": "fake-signin-0009",
+      "createdDateTime": "2026-11-21T09:20:00Z",
+      "userId": "00000000-0000-4000-8000-0000000000a1",
+      "userPrincipalName": "alice@example.com",
+      "appId": "00000000-0000-4000-8000-00000000f001",
+      "appDisplayName": "Office 365 Exchange Online",
+      "ipAddress": "203.0.113.50",
+      "userAgent": "python-requests/2.32",
+      "signInEventTypes": [
+        "nonInteractiveUser"
+      ],
+      "authenticationProtocol": "oAuth2",
+      "originalTransferMethod": "none",
+      "incomingTokenType": "primaryRefreshToken",
+      "sessionId": "fake-session-alice-2",
+      "deviceDetail": {
+        "deviceId": "fake-device-0a1b",
+        "displayName": ""
+      },
+      "status": {
+        "errorCode": 0
+      }
+    },
+    {
+      "id": "fake-signin-0010",
+      "createdDateTime": "2026-11-23T02:00:00Z",
+      "userId": "00000000-0000-4000-8000-0000000000a1",
+      "userPrincipalName": "alice@example.com",
+      "appId": "00000000-0000-4000-8000-00000000f001",
+      "appDisplayName": "Office 365 Exchange Online",
+      "ipAddress": "203.0.113.50",
+      "userAgent": "python-requests/2.32",
+      "signInEventTypes": [
+        "nonInteractiveUser"
+      ],
+      "authenticationProtocol": "oAuth2",
+      "originalTransferMethod": "none",
+      "incomingTokenType": "primaryRefreshToken",
+      "sessionId": "fake-session-alice-2",
+      "deviceDetail": {
+        "deviceId": "fake-device-0a1b",
+        "displayName": ""
+      },
+      "status": {
+        "errorCode": 0
+      }
+    },
+    {
+      "id": "fake-signin-0011",
+      "createdDateTime": "2026-11-22T08:30:00Z",
+      "userId": "00000000-0000-4000-8000-0000000000a1",
+      "userPrincipalName": "alice@example.com",
+      "appId": "00000000-0000-4000-8000-00000000f001",
+      "appDisplayName": "Office 365 Exchange Online",
+      "ipAddress": "198.51.100.23",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+      "signInEventTypes": [
+        "interactiveUser"
+      ],
+      "authenticationProtocol": "oAuth2",
+      "originalTransferMethod": "none",
+      "incomingTokenType": "none",
+      "sessionId": "fake-session-alice-3",
+      "deviceDetail": {
+        "deviceId": "",
+        "displayName": ""
+      },
+      "status": {
+        "errorCode": 0
+      }
+    },
+    {
+      "id": "fake-signin-0012",
+      "createdDateTime": "2026-11-22T14:00:00Z",
+      "userId": "00000000-0000-4000-8000-0000000000b2",
+      "userPrincipalName": "bob@example.com",
+      "appId": "29d9ed98-a469-4536-ade2-f981bc1d605e",
+      "appDisplayName": "Microsoft Authentication Broker",
+      "ipAddress": "198.51.100.40",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+      "signInEventTypes": [
+        "interactiveUser"
+      ],
+      "authenticationProtocol": "deviceCode",
+      "originalTransferMethod": "deviceCodeFlow",
+      "incomingTokenType": "none",
+      "sessionId": "fake-session-bob-1",
+      "deviceDetail": {
+        "deviceId": "",
+        "displayName": ""
+      },
+      "status": {
+        "errorCode": 0
+      }
+    },
+    {
+      "id": "fake-signin-0013",
+      "createdDateTime": "2026-11-22T14:03:00Z",
+      "userId": "00000000-0000-4000-8000-0000000000b2",
+      "userPrincipalName": "bob@example.com",
+      "appId": "29d9ed98-a469-4536-ade2-f981bc1d605e",
+      "appDisplayName": "Microsoft Authentication Broker",
+      "ipAddress": "203.0.113.77",
+      "userAgent": "python-requests/2.32",
+      "signInEventTypes": [
+        "nonInteractiveUser"
+      ],
+      "authenticationProtocol": "oAuth2",
+      "originalTransferMethod": "none",
+      "incomingTokenType": "refreshToken",
+      "sessionId": "fake-session-bob-1",
+      "deviceDetail": {
+        "deviceId": "",
+        "displayName": ""
+      },
+      "status": {
+        "errorCode": 0
+      }
+    },
+    {
+      "id": "fake-signin-0014",
+      "createdDateTime": "2026-11-23T11:00:00Z",
+      "userId": "00000000-0000-4000-8000-0000000000c3",
+      "userPrincipalName": "carol@example.com",
+      "appId": "04b07795-8ddb-461a-bbee-02f9e1bf7b46",
+      "appDisplayName": "Microsoft Azure CLI",
+      "ipAddress": "198.51.100.60",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+      "signInEventTypes": [
+        "interactiveUser"
+      ],
+      "authenticationProtocol": "deviceCode",
+      "originalTransferMethod": "deviceCodeFlow",
+      "incomingTokenType": "none",
+      "sessionId": "fake-session-carol-1",
+      "deviceDetail": {
+        "deviceId": "",
+        "displayName": ""
+      },
+      "status": {
+        "errorCode": 0
+      }
+    },
+    {
+      "id": "fake-signin-0015",
+      "createdDateTime": "2026-11-24T09:00:00Z",
+      "userId": "00000000-0000-4000-8000-0000000000d4",
+      "userPrincipalName": "dave@example.com",
+      "appId": "29d9ed98-a469-4536-ade2-f981bc1d605e",
+      "appDisplayName": "Microsoft Authentication Broker",
+      "ipAddress": "198.51.100.81",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+      "signInEventTypes": [
+        "interactiveUser"
+      ],
+      "authenticationProtocol": "deviceCode",
+      "originalTransferMethod": "deviceCodeFlow",
+      "incomingTokenType": "none",
+      "sessionId": "fake-session-dave-1",
+      "deviceDetail": {
+        "deviceId": "",
+        "displayName": ""
+      },
+      "status": {
+        "errorCode": 50126
+      }
+    },
+    {
+      "id": "fake-signin-0016",
+      "createdDateTime": "2026-11-24T09:05:00Z",
+      "userId": "00000000-0000-4000-8000-0000000000d4",
+      "userPrincipalName": "dave@example.com",
+      "appId": "00000000-0000-4000-8000-00000000f001",
+      "appDisplayName": "Office 365 Exchange Online",
+      "ipAddress": "198.51.100.81",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+      "signInEventTypes": [
+        "interactiveUser"
+      ],
+      "authenticationProtocol": "oAuth2",
+      "originalTransferMethod": "none",
+      "incomingTokenType": "none",
+      "sessionId": "fake-session-dave-2",
+      "deviceDetail": {
+        "deviceId": "",
+        "displayName": ""
+      },
+      "status": {
+        "errorCode": 0
+      }
+    },
+    {
+      "id": "fake-signin-sp",
+      "createdDateTime": "2026-11-22T00:00:00Z",
+      "appId": "00000000-0000-4000-8000-0000000000f9",
+      "appDisplayName": "build bot",
+      "ipAddress": "198.51.100.5",
+      "signInEventTypes": [
+        "servicePrincipal"
+      ],
+      "servicePrincipalId": "00000000-0000-4000-8000-0000000000f8",
+      "status": {
+        "errorCode": 0
+      }
+    }
+  ]
+}

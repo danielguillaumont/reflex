@@ -1,0 +1,188 @@
+{
+  "value": [
+    {
+      "id": "fake-audit-0001",
+      "category": "Device",
+      "activityDisplayName": "Register device",
+      "activityDateTime": "2026-11-21T09:18:00Z",
+      "result": "success",
+      "initiatedBy": {
+        "user": {
+          "id": "00000000-0000-4000-8000-0000000000a1",
+          "userPrincipalName": "alice@example.com",
+          "ipAddress": "203.0.113.50"
+        }
+      },
+      "targetResources": [
+        {
+          "id": "fake-device-0a1b",
+          "displayName": "MH-0A1B2C3D4E5F6071",
+          "type": "Device"
+        },
+        {
+          "id": "00000000-0000-4000-8000-0000000000a1",
+          "userPrincipalName": "alice@example.com",
+          "type": "User"
+        }
+      ],
+      "additionalDetails": []
+    },
+    {
+      "id": "fake-audit-0002",
+      "category": "Device",
+      "activityDisplayName": "Add registered owner to device",
+      "activityDateTime": "2026-11-21T09:18:30Z",
+      "result": "success",
+      "initiatedBy": {
+        "user": {
+          "id": "00000000-0000-4000-8000-0000000000a1",
+          "userPrincipalName": "alice@example.com",
+          "ipAddress": "203.0.113.50"
+        }
+      },
+      "targetResources": [
+        {
+          "id": "fake-device-0a1b",
+          "displayName": "MH-0A1B2C3D4E5F6071",
+          "type": "Device"
+        },
+        {
+          "id": "00000000-0000-4000-8000-0000000000a1",
+          "userPrincipalName": "alice@example.com",
+          "type": "User"
+        }
+      ],
+      "additionalDetails": []
+    },
+    {
+      "id": "fake-audit-0003",
+      "category": "UserManagement",
+      "activityDisplayName": "User registered security info",
+      "activityDateTime": "2026-11-21T09:25:00Z",
+      "result": "success",
+      "initiatedBy": {
+        "user": {
+          "id": "00000000-0000-4000-8000-0000000000a1",
+          "userPrincipalName": "alice@example.com",
+          "ipAddress": "203.0.113.50"
+        }
+      },
+      "targetResources": [
+        {
+          "id": "00000000-0000-4000-8000-0000000000a1",
+          "userPrincipalName": "alice@example.com",
+          "type": "User"
+        }
+      ],
+      "additionalDetails": [
+        {
+          "key": "Method",
+          "value": "Authenticator app"
+        }
+      ]
+    },
+    {
+      "id": "fake-audit-0004",
+      "category": "Device",
+      "activityDisplayName": "Register device",
+      "activityDateTime": "2026-11-22T14:05:00Z",
+      "result": "success",
+      "initiatedBy": {
+        "user": {
+          "id": "00000000-0000-4000-8000-0000000000b2",
+          "userPrincipalName": "bob@example.com",
+          "ipAddress": "203.0.113.77"
+        }
+      },
+      "targetResources": [
+        {
+          "id": "fake-device-9f8e",
+          "displayName": "MH-9F8E7D6C5B4A3921",
+          "type": "Device"
+        },
+        {
+          "id": "00000000-0000-4000-8000-0000000000b2",
+          "userPrincipalName": "bob@example.com",
+          "type": "User"
+        }
+      ],
+      "additionalDetails": []
+    },
+    {
+      "id": "fake-audit-0005",
+      "category": "UserManagement",
+      "activityDisplayName": "User registered security info",
+      "activityDateTime": "2026-11-24T10:00:00Z",
+      "result": "success",
+      "initiatedBy": {
+        "user": {
+          "id": "00000000-0000-4000-8000-0000000000d4",
+          "userPrincipalName": "dave@example.com",
+          "ipAddress": "198.51.100.81"
+        }
+      },
+      "targetResources": [
+        {
+          "id": "00000000-0000-4000-8000-0000000000d4",
+          "userPrincipalName": "dave@example.com",
+          "type": "User"
+        }
+      ],
+      "additionalDetails": [
+        {
+          "key": "Method",
+          "value": "Authenticator app"
+        }
+      ]
+    },
+    {
+      "id": "fake-audit-0006",
+      "category": "Device",
+      "activityDisplayName": "Register device",
+      "activityDateTime": "2026-11-24T10:10:00Z",
+      "result": "success",
+      "initiatedBy": {
+        "user": {
+          "id": "00000000-0000-4000-8000-0000000000d4",
+          "userPrincipalName": "dave@example.com",
+          "ipAddress": "198.51.100.81"
+        }
+      },
+      "targetResources": [
+        {
+          "id": "fake-device-dave",
+          "displayName": "DAVE-LAPTOP",
+          "type": "Device"
+        },
+        {
+          "id": "00000000-0000-4000-8000-0000000000d4",
+          "userPrincipalName": "dave@example.com",
+          "type": "User"
+        }
+      ],
+      "additionalDetails": []
+    },
+    {
+      "id": "fake-audit-0007",
+      "category": "UserManagement",
+      "activityDisplayName": "Update user",
+      "activityDateTime": "2026-11-22T12:00:00Z",
+      "result": "success",
+      "initiatedBy": {
+        "user": {
+          "id": "00000000-0000-4000-8000-0000000000c3",
+          "userPrincipalName": "carol@example.com",
+          "ipAddress": "198.51.100.60"
+        }
+      },
+      "targetResources": [
+        {
+          "id": "00000000-0000-4000-8000-0000000000c3",
+          "userPrincipalName": "carol@example.com",
+          "type": "User"
+        }
+      ],
+      "additionalDetails": []
+    }
+  ]
+}
