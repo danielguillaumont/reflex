@@ -309,3 +309,37 @@ In the simulated agent race, `react-v7` cut the credentials stolen from 87 to 37
 and had everything stolen dead in a median 51 minutes, but switched off 81 keys nobody had
 stolen, published as a loss. After `reflex agents harden` there were no false containments and
 24 credentials stolen. See [results-v7.0.md](results-v7.0.md).
+
+## v8.0: Sessions
+
+**Sessions:** when a person is phished with a device code rather than a key leaked. Reflex lists
+what the attacker may hold in Entra, GitHub and IAM Identity Center, alerts on the phished
+sign-in and what follows it, evicts in the order that holds and proves it from the logs after,
+and checks that device code sign-in is blocked.
+
+```bash
+uv run reflex sessions scope signins.json audit.json github-audit.jsonl cloudtrail.json \
+  --users users.json --incident incident.yaml --out sessions/
+uv run reflex sessions plan --dir sessions/
+uv run reflex sessions mark 1 --reason "deleted the device" --dir sessions/
+uv run reflex sessions status after/*.json --users users.json --dir sessions/
+uv run reflex sessions check --ca conditional-access.json
+uv run reflex sense signins.json audit.json --users users.json
+uv run reflex race bench --release 8.0 --out race-bench-v8
+```
+
+- **Scope:** devices, methods, sessions, GitHub OAuth tokens, Identity Center portal and role
+  sessions; Confirmed from an incident network or a device name matching the incident's
+  pattern, Possible when only in time; nothing Confirmed without an incident.
+- **Signals:** `RFX-S-019` (phished sign-in) and `RFX-S-020` (foothold after a risky sign-in);
+  the example policy asks a person to evict (Tier 2).
+- **Evict:** device, method, sessions, password; OAuth grant, review; portal, role sessions.
+  `mark` refuses out of order; `status` reopens what is used again and exits 9 until it is over.
+- **Check:** exit 5 unless an enabled Conditional Access policy blocks device code for all users;
+  prints the fixing policy.
+- **Arc:** a tenth view, Sessions (key 0), and the session race on the showroom.
+
+In the simulated session race, revoking sessions and resetting the password let the attacker
+back in 46 times across 10 races and left 75 footholds; `react-v8` let it back in none and left
+none, with everyone evicted in a median 7.5 hours, but raised 15 alerts on people using device
+code for real, published as a loss. See [results-v8.0.md](results-v8.0.md).
