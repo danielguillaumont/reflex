@@ -1,0 +1,121 @@
+{
+  "Records": [
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-11-11T09:00:00Z",
+      "eventSource": "sso.amazonaws.com",
+      "eventName": "CreateToken",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "198.51.100.23",
+      "userAgent": "aws-cli/2.27",
+      "recipientAccountId": "111111111111",
+      "userIdentity": {
+        "type": "Unknown",
+        "onBehalfOf": {
+          "userId": "94a8f2c1-0000-4000-8000-0000000000a1",
+          "identityStoreArn": "arn:aws:identitystore::111111111111:identitystore/d-0000000000"
+        }
+      },
+      "requestParameters": {}
+    },
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-11-21T11:00:00Z",
+      "eventSource": "sso.amazonaws.com",
+      "eventName": "CreateToken",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "203.0.113.50",
+      "userAgent": "aws-cli/2.27",
+      "recipientAccountId": "111111111111",
+      "userIdentity": {
+        "type": "Unknown",
+        "onBehalfOf": {
+          "userId": "94a8f2c1-0000-4000-8000-0000000000a1",
+          "identityStoreArn": "arn:aws:identitystore::111111111111:identitystore/d-0000000000"
+        }
+      },
+      "requestParameters": {}
+    },
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-11-21T11:01:00Z",
+      "eventSource": "sso.amazonaws.com",
+      "eventName": "GetRoleCredentials",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "203.0.113.50",
+      "userAgent": "aws-cli/2.27",
+      "recipientAccountId": "111111111111",
+      "userIdentity": {
+        "type": "Unknown",
+        "onBehalfOf": {
+          "userId": "94a8f2c1-0000-4000-8000-0000000000a1",
+          "identityStoreArn": "arn:aws:identitystore::111111111111:identitystore/d-0000000000"
+        }
+      },
+      "requestParameters": {
+        "accountId": "111111111111",
+        "roleName": "AdministratorAccess"
+      }
+    },
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-11-22T09:00:00Z",
+      "eventSource": "sso.amazonaws.com",
+      "eventName": "GetRoleCredentials",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "198.51.100.23",
+      "userAgent": "aws-cli/2.27",
+      "recipientAccountId": "111111111111",
+      "userIdentity": {
+        "type": "Unknown",
+        "onBehalfOf": {
+          "userId": "94a8f2c1-0000-4000-8000-0000000000a1",
+          "identityStoreArn": "arn:aws:identitystore::111111111111:identitystore/d-0000000000"
+        }
+      },
+      "requestParameters": {
+        "accountId": "111111111111",
+        "roleName": "ReadOnly"
+      }
+    },
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-11-23T11:05:00Z",
+      "eventSource": "sso.amazonaws.com",
+      "eventName": "CreateToken",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "198.51.100.60",
+      "userAgent": "aws-cli/2.27",
+      "recipientAccountId": "111111111111",
+      "userIdentity": {
+        "type": "Unknown",
+        "onBehalfOf": {
+          "userId": "94a8f2c1-0000-4000-8000-0000000000c3",
+          "identityStoreArn": "arn:aws:identitystore::111111111111:identitystore/d-0000000000"
+        }
+      },
+      "requestParameters": {}
+    },
+    {
+      "eventVersion": "1.08",
+      "eventTime": "2026-11-23T11:06:00Z",
+      "eventSource": "sso.amazonaws.com",
+      "eventName": "GetRoleCredentials",
+      "awsRegion": "us-east-1",
+      "sourceIPAddress": "198.51.100.60",
+      "userAgent": "aws-cli/2.27",
+      "recipientAccountId": "111111111111",
+      "userIdentity": {
+        "type": "Unknown",
+        "onBehalfOf": {
+          "userId": "94a8f2c1-0000-4000-8000-0000000000c3",
+          "identityStoreArn": "arn:aws:identitystore::111111111111:identitystore/d-0000000000"
+        }
+      },
+      "requestParameters": {
+        "accountId": "111111111111",
+        "roleName": "Developer"
+      }
+    }
+  ]
+}

@@ -6,3 +6,8 @@ useDefault = true
 description = "GitHub audit-log hashed_token values are SHA-256 digests of a token, not secrets"
 regexTarget = "line"
 regexes = ['''hashed_token["']?\s*[:=]''']
+
+[[allowlists]]
+description = "v8.0 sessions: a GitHub OAuth foothold is named by its hashed_token (a SHA-256 digest)"
+regexTarget = "line"
+regexes = ['''github-oauth:[A-Za-z0-9+/]{43}=''']

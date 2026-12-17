@@ -9,6 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - v8.0 Sessions plan: BUILD_PLAN section 28 and the research in
   [docs/landscape-v8.md](docs/landscape-v8.md).
+- `reflex sessions scope` (v8.0 H1): people's sign-ins, Entra audit records, the GitHub audit
+  log's OAuth tokens and IAM Identity Center events, read into what each phished person's
+  attacker holds: devices, methods, sessions, OAuth tokens, portal and role sessions, graded.
+  Missing exports are gaps. [docs/sessions.md](docs/sessions.md).
 
 ## [7.0.0] - 2026-12-17
 

@@ -1,0 +1,8 @@
+# FAKE incident for Reflex's tests: a device code phishing campaign.
+name: NDA lure, device code phishing
+window:
+  from: 2026-11-20T00:00:00Z
+  to: 2026-11-27T00:00:00Z
+networks:
+  - 203.0.113.0/24
+device_pattern: "^MH-[0-9A-F]{16}$"
