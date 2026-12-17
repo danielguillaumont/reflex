@@ -2974,3 +2974,109 @@ def sessions_check(
         typer.echo("Create this policy (report-only first, then enabled):")
         typer.echo(sc.fix_json())
         raise typer.Exit(code=EXIT_SIGNALS)
+
+
+trust_app = typer.Typer(
+    help="v9.0: every role and application a GitHub token can mint into, and closing a trust "
+    "in an order that holds. Files only: Reflex edits no trust.",
+    no_args_is_help=True,
+)
+app.add_typer(trust_app, name="trust")
+
+
+@trust_app.command("map")
+def trust_map(
+    logs: Annotated[
+        list[Path] | None,
+        typer.Argument(
+            help="CloudTrail and Entra service principal sign-ins: who minted through each trust.",
+            exists=True,
+            dir_okay=False,
+        ),
+    ] = None,
+    aws: Annotated[
+        Path | None,
+        typer.Option(
+            help="aws iam get-account-authorization-details --filter Role, as JSON.", exists=True
+        ),
+    ] = None,
+    entra: Annotated[
+        Path | None,
+        typer.Option(help="Entra applications with their federated credentials.", exists=True),
+    ] = None,
+    repos: Annotated[
+        Path | None,
+        typer.Option(help="The owner's repositories, from GitHub's REST API.", exists=True),
+    ] = None,
+    out: Annotated[Path, typer.Option(help="Where trust.json goes.")] = Path("trust"),
+) -> None:
+    """List every AWS role and Entra application a GitHub token can mint into, graded by how
+    much of GitHub it accepts. Exits 5 if any trust fails the check."""
+    from reflex_responder.sanitize import UnsafeFixture
+    from reflex_responder.trust import exchanges as tx
+    from reflex_responder.trust import map as tm
+
+    if aws is None and entra is None:
+        typer.echo("Error: give --aws, --entra or both.", err=True)
+        raise typer.Exit(code=EXIT_ERROR)
+    try:
+        data = tm.build(
+            aws=json.loads(aws.read_text("utf-8")) if aws else None,
+            entra=json.loads(entra.read_text("utf-8")) if entra else None,
+            inventory=tm.read_inventory(repos) if repos else None,
+            exchanges=tx.load(logs) if logs else None,
+        )
+        js, md = tm.write(data, out)
+    except UnsafeFixture:
+        typer.echo("Error: a finding still looked like a secret; nothing was written.", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    except (OSError, ValueError, KeyError) as e:
+        typer.echo(f"Error: {e}", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    for gap in data["gaps"]:
+        typer.echo(f"Gap: {gap}")
+    bad = [t for t in data["trusts"] if t["fails"]]
+    typer.echo(
+        f"{len(data['trusts'])} GitHub trust(s), {len(bad)} too wide; "
+        f"{len(data['other'])} other federated trust(s) listed."
+    )
+    typer.echo(f"Written: {md} and {js}")
+    if bad:
+        raise typer.Exit(code=EXIT_SIGNALS)
+
+
+@trust_app.command("check")
+def trust_check(
+    folder: Annotated[
+        Path, typer.Option("--dir", help="The folder reflex trust map wrote.")
+    ] = Path("trust"),
+) -> None:
+    """Fail (exit 5) on a trust open to any repository, a whole owner or pull requests, or
+    naming a repository that no longer exists. Prints the narrowed trust; edits nothing."""
+    from reflex_responder.trust import map as tm
+
+    try:
+        data = tm.read(folder)
+    except (OSError, ValueError) as e:
+        typer.echo(f"Error: {e}", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    bad = 0
+    for t in data["trusts"]:
+        for why in t["fails"]:
+            typer.echo(f"FAIL {t['name']}: {why}")
+        for why in t["warns"]:
+            typer.echo(f"WARN {t['name']}: {why}")
+        if t["fails"]:
+            bad += 1
+            n = t["narrowed"]
+            fix = n.get("condition") or n.get("credentials")
+            if fix:
+                typer.echo(json.dumps(fix, indent=2))
+            for todo in n["todo"]:
+                typer.echo(f"  To do: {todo}")
+    for gap in data["gaps"]:
+        typer.echo(f"Gap: {gap}")
+    if bad:
+        typer.echo(f"{bad} trust(s) too wide. Apply the narrowed trust; Reflex changes nothing.")
+        raise typer.Exit(code=EXIT_SIGNALS)
+    typer.echo(f"OK: {len(data['trusts'])} trust(s), none too wide.")

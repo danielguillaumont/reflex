@@ -1,0 +1,40 @@
+{
+  "value": [
+    {
+      "appId": "00000000-0000-0000-0000-00000000a001",
+      "displayName": "deployer",
+      "federatedIdentityCredentials": [
+        {
+          "id": "fic-0001",
+          "name": "prod",
+          "issuer": "https://token.actions.githubusercontent.com",
+          "subject": "repo:example-org/app:environment:production",
+          "audiences": [
+            "api://AzureADTokenExchange"
+          ]
+        },
+        {
+          "id": "fic-0002",
+          "name": "any-repo",
+          "issuer": "https://token.actions.githubusercontent.com",
+          "claimsMatchingExpression": {
+            "value": "claims['sub'] matches 'repo:example-org/*'",
+            "languageVersion": 1
+          },
+          "audiences": [
+            "api://AzureADTokenExchange"
+          ]
+        },
+        {
+          "id": "fic-0003",
+          "name": "gitlab",
+          "issuer": "https://gitlab.example.com",
+          "subject": "project_path:example/app:ref_type:branch:ref:main",
+          "audiences": [
+            "api://AzureADTokenExchange"
+          ]
+        }
+      ]
+    }
+  ]
+}

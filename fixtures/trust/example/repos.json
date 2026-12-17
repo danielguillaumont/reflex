@@ -1,0 +1,35 @@
+[
+  {
+    "full_name": "example-org/app",
+    "id": 2222222,
+    "owner": {
+      "login": "example-org",
+      "id": 1111111
+    },
+    "visibility": "private",
+    "private": true,
+    "default_branch": "main"
+  },
+  {
+    "full_name": "example-org/web",
+    "id": 3333333,
+    "owner": {
+      "login": "example-org",
+      "id": 1111111
+    },
+    "visibility": "public",
+    "private": false,
+    "default_branch": "main"
+  },
+  {
+    "full_name": "example-org/infra",
+    "id": 4444444,
+    "owner": {
+      "login": "example-org",
+      "id": 1111111
+    },
+    "visibility": "private",
+    "private": true,
+    "default_branch": "trunk"
+  }
+]
