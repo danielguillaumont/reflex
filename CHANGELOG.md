@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- BUILD_PLAN section 24: the v4.0 plan, The Arc; `docs/landscape-v4.md`, the research behind
+  it; `docs/brand.md`, Reflex's brand.
+
 ### Changed
 
 - The fake Bedrock model ID in test data and synthetic corpora is now

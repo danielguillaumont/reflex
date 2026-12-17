@@ -1642,3 +1642,109 @@ As v2.0 (22.5), plus, per adversary:
 | **Read-only** | No new write operation; the allowlists are unchanged since v1.0.0 (pinned test); MCP exposes no containment |
 | **Deterministic, sealed, honest** | As v2.0. v1.0's and v2.0's published results still reproduce |
 | **Live** | Not measured. The release notes say so |
+
+## 24. v4.0 The Arc
+
+**One line:** Reflex has had a command line and Markdown pages. v4.0 gives it a face: **Arc**, a
+console that shows one incident the way the reflex arc runs, from the leak to the hand off the
+stove, and a public showroom that replays the published races in it. It reads Reflex's own
+output, works offline, changes nothing, and treats every byte of log text as hostile.
+
+The research is in `docs/landscape-v4.md`; the brand in `docs/brand.md`.
+
+| What people do today | v4.0 answer |
+|---|---|
+| Read `alerts.md`, `actions.json`, `asks.json` and `debt.md` side by side in an editor | **Arc:** one screen. Where the attacker is, what Reflex did, what waits for a human |
+| Work out the exposure window by hand from timestamps | **The arc:** leak, first use, alert, ratify window, containment, proof of death, each with its time |
+| Miss that logs arrive minutes late | **Timeline:** every record drawn from when it happened to when Reflex could see it |
+| Draw the blast radius on a whiteboard | **Blast:** the leaked credential and everything it made, coloured by state |
+| Ask "did the caps hold anything back?" | **Queue:** due actions with their countdown, the cap meter and its reserve |
+| Can't show the project without a cloud account | **Showroom:** a GitHub Pages site that runs Arc on the published, simulated races |
+
+v4.0 stays a simulation and fakes: there is still no lab account.
+
+### 24.1 What others do, and what v4.0 takes
+
+See `docs/landscape-v4.md` for links. In short:
+- Graph-first identity tools (BloodHound CE's attack paths, its OpenGraph) make blast radius
+  a picture people act on. Taken: a lineage graph. Left: a graph database.
+- Incident consoles (Grafana Incident, incident.io, ServiceNow) centre on one chronological
+  timeline with typed entries. Taken: lanes for attacker, logs and Reflex.
+- Local web UIs keep getting hit through DNS rebinding and cross-site requests (Glances
+  CVE-2026-32632, Playwright MCP CVE-2025-9611, the MCP TypeScript SDK's rebinding advisory).
+  Taken: a Host allowlist, a per-run token, GET only, a strict CSP, loopback only.
+- Left: npm and a JavaScript build chain (v3.0 hardened the supply chain; a frontend must not
+  undo it), web fonts and CDNs, telemetry, a hosted service, writes from the browser.
+
+### 24.2 Goals
+
+1. **Brand.** Reflex gets an identity of its own: a mark (one pulse, one spike), a wordmark, a
+   palette where colour carries meaning (heat is the attacker, ice is Reflex, amber is what a
+   human must look at), type from the system's own fonts, and a voice. `docs/brand.md` holds it;
+   the README, the console, the showroom and the race replay use it.
+2. **The bundle.** `console/bundle.py` reads one folder of Reflex output (Sense, Shadow, React
+   state, cases, debt, a race) into one JSON document. Every field Reflex made is kept apart
+   from text that came from logs, which is cleaned as MCP cleans it. What the folder lacked is
+   listed as "not read", never as nothing found.
+3. **Arc, the console.** `reflex console FOLDER` serves the bundle and one static page on
+   `127.0.0.1` at a random port, with a random token in the URL. Views:
+   - **Arc:** the incident's arc, each stage with its time and grade, and the exposure clock;
+   - **Timeline:** attacker, logs and Reflex in lanes; each record drawn from event to delivery;
+   - **Blast:** the lineage graph, coloured by state (live, contained, asked, unknown);
+   - **Queue:** pending and applied actions, countdowns, the cap meter with its reserve;
+   - **Gaps:** log sources and when each last spoke, impairments, sources not read;
+   - **Asks:** what waits for a human, each with its `reflex done` command.
+
+   A command palette (Ctrl-K) and keys for every view. Every action is a command to copy; the
+   console changes nothing.
+4. **Export.** `reflex console FOLDER --export incident.html` writes the same console as one
+   self-contained file, bundle inside, for a ticket or a post-incident review.
+5. **Showroom.** `scripts/build_site.py` builds `site/` from the published results: the brand,
+   the adversary scoreboard, and Arc running on simulated races. A Pages workflow deploys it;
+   the owner turns Pages on.
+
+### 24.3 Non-goals for v4.0
+
+- **No writes from the browser.** Veto, approve, undo and done stay on the command line; the
+  console prints the command. A local page that can write is a target for every site the
+  operator visits.
+- **No npm, no build chain, no external requests.** Plain JavaScript, SVG and CSS, shipped in
+  the wheel.
+- **No new cloud operation.** The allowlists stay as v1.0.0 shipped them.
+- **No live polling.** The console shows a folder; rerun Sense to refresh it.
+
+### 24.4 Safety rules for the console
+
+- Binds to `127.0.0.1` only; the port is random unless given.
+- Every request needs the token from the URL the command prints; it lives in memory.
+- The `Host` header must be `127.0.0.1:<port>` or `localhost:<port>`; anything else is refused
+  (DNS rebinding).
+- Only `GET` and `HEAD`. Anything else is 405.
+- Headers on every response: a CSP that allows only the page's own script and style,
+  `frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
+  `Cache-Control: no-store`. No CORS headers.
+- The page sets text with `textContent` only: no `innerHTML`, no `eval`, no inline handlers.
+  A test reads the script and fails on any of them.
+- Paths never come from the request: the server serves the page, its assets and the bundle.
+
+### 24.5 Milestones
+
+| # | Milestone | Build | Done when |
+|---|---|---|---|
+| **D1** | Brand | `docs/brand.md`; mark and wordmark as SVG; colour and type tokens; README header; race replay restyled | The tokens pass contrast checks in a test; README shows the mark |
+| **D2** | Bundle and server | `console/bundle.py`; `reflex console` with the 24.4 rules; `--export` | A race folder, a Sense folder and an empty folder bundle; hostile log text arrives cleaned; each 24.4 rule has a test |
+| **D3** | Arc | The six views, palette and keys, in `console/static/` | Every view renders a race bundle (browser check in the PR); the static-safety test passes; page under 150 KB |
+| **D4** | Showroom | `scripts/build_site.py`; `site/`; Pages workflow pinned by commit | The site builds from published results only, says "Simulated" on every page, and links `verify-release.md` |
+| **D5** | Gate and release | v4.0 gate; release notes; README "What v4.0 adds" | The v4.0 gate passes in CI |
+
+### 24.6 v4.0 release gate
+
+| Gate | Target |
+|---|---|
+| **Read-only** | Allowlists unchanged since v1.0.0 (pinned); the console answers only `GET` and `HEAD`; nothing under `console/` imports `react`, `providers` or `safety` |
+| **Hostile text** | A bundle built from logs with script tags, bidi characters, `javascript:` links and fake commands renders them inert (test over the bundle and the static script) |
+| **Local only** | Wrong Host, missing token and a cross-site request are refused (tests) |
+| **Small and self-contained** | No external URL in the page; page and assets under 150 KB; no new runtime dependency |
+| **Honest** | "Not read" for missing sources; "Simulated" on every showroom page and every race bundle |
+| **Deterministic** | v1.0, v2.0 and v3.0 published results still reproduce (pinned) |
+| **Live** | Not measured. The release notes say so |
