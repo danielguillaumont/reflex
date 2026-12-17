@@ -19,6 +19,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   readers first and mutual readers together; `reflex outbreak mark` records a rotation Reflex
   can't prove; `reflex outbreak status` exits 0 only when every one is proven dead or marked and
   every foothold ask is done, 9 otherwise.
+- Outbreak mode (v5.0 E4): `reflex outbreak declare` (a person, a reason, at most 48 hours, in
+  the ledger with the exposure list's hash) and `end`. While declared, `reflex react` queues
+  containment for the Confirmed credentials on the list, wave by wave, under `caps.outbreak`
+  (per hour, 0 = off). Same Tier 1 actions and guards; no new operation. Inventories may name
+  each credential's `principal`.
 - README links the showroom, now live at https://danielguillaumont.github.io/reflex/.
 - `docs/versions.md`: what each version added, with its commands, moved out of the README.
 

@@ -127,6 +127,9 @@ class Secret(BaseModel):
     kind: str | None = None
     label: str | None = None
     stored_in: list[str] = Field(default_factory=list)
+    # v5.0 E4: who owns the credential, so outbreak mode can contain it: the IAM user's ARN for
+    # an AWS key, the app ID for an Entra secret.
+    principal: str | None = None
 
     def available_to(self, repo: str, environment: str | None, private: bool = True) -> bool:
         if self.scope == "environment":
@@ -330,6 +333,7 @@ class Exposure:
     via: list[Via] = field(default_factory=list)
     expires: str | None = None
     note: str | None = None
+    principal: str | None = None
 
     @property
     def grade(self) -> str:
@@ -637,6 +641,7 @@ def _expose_secret(expose: Any, s: Secret | None, name: str, repo: str, via: Via
         via,
         secret=f"{s.scope}:{where}{':' + s.environment if s.environment else ''}:{s.name}",
         stored_in=s.stored_in,
+        **({"principal": s.principal} if s.principal else {}),
     )
 
 
@@ -658,6 +663,7 @@ def _row(e: Exposure) -> dict[str, Any]:
         "stored_in": sorted(e.stored_in),
         "expires": e.expires,
         "note": e.note,
+        "principal": e.principal,
         "via": [
             {
                 "repo": defanged(v.repo),
