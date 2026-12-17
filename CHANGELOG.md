@@ -17,6 +17,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   writes an outbreak list and a reach file. `outbreak plan` blocks each grant before the keys in
   what it read; outbreak mode disables a Confirmed Entra grant's service principal; `status`
   counts a disabled grant as done.
+- Salesforce event logs (v6.0 F3): Sense reads exported EventLogFile CSVs; a connected app's
+  rows are its events, and rows processed are kept as pulls. `RFX-S-015` flags an integration
+  bulk pull, `RFX-S-016` five or more integration tokens first used from one new network.
+  `reflex vendor hunt` lists log events matching an advisory's networks and user agents
+  (Confirmed) and its apps in its window (Possible); it exits 5 on a Confirmed match.
 
 ## [5.0.0] - 2026-12-16
 

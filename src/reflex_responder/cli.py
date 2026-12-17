@@ -2263,3 +2263,38 @@ def vendor_scope(
     )
     typer.echo(f"Written: {md}, {js} and {rf}")
     typer.echo(f"Next: reflex outbreak plan --dir {out} --reach {rf}")
+
+
+@vendor_app.command("hunt")
+def vendor_hunt(
+    logs: Annotated[list[Path], typer.Argument(help="Log files, as reflex sense reads them.")],
+    advisory: Annotated[
+        Path, typer.Option(help="The advisory reflex vendor scope read.", exists=True)
+    ],
+    out: Annotated[Path, typer.Option(help="Where to write hunt.json and hunt.md.")] = Path(
+        "vendor"
+    ),
+) -> None:
+    """List every log event matching the advisory: its networks and user agents (Confirmed),
+    and its apps in its window from anywhere else (Possible). Exits 5 on a Confirmed match."""
+    from reflex_responder.sense.logs import LogFormatError
+    from reflex_responder.vendor import hunt as vh
+    from reflex_responder.vendor import scope as vs
+
+    try:
+        data = vh.hunt(vs.read_advisory(advisory), logs)
+    except (OSError, ValueError, KeyError, LogFormatError) as e:
+        typer.echo(f"Error: {e}", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    js, md = vh.write(data, out)
+    for gap in data["gaps"]:
+        typer.echo(f"Gap: {gap}")
+    confirmed = [h for h in data["hits"] if h["grade"] == "confirmed"]
+    for h in data["hits"]:
+        typer.echo(
+            f"{h['grade'].capitalize()}: {h['credential']}, {h['events']} event(s) "
+            f"{h['first']} to {h['last']}"
+        )
+    typer.echo(f"Written: {md} and {js}")
+    if confirmed:
+        raise typer.Exit(code=EXIT_SIGNALS)
