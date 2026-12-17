@@ -27,6 +27,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (Possible), keeping only key IDs, hashed tokens, fingerprints, record IDs and field names.
   Every file is checked for secrets before it is written. `loot.jsonl` works with `vendor scope
   --loot` and with `--leaks`. `intake.find_all` finds every credential in a text.
+- The vendor race (v6.0 F5): `reflex race vendor` and `reflex race bench --release 6.0`.
+  Simulated: `manual`, `react-v5` and `react-v6` against a breached vendor's tokens, on held-out
+  seeds 111 to 120. `react-v6` blocks the Salesforce grant before rotating what it read in
+  every race; keys used before it could act are published as losses
+  ([results-v6.0.md](docs/results-v6.0.md)). Pinned.
 
 ## [5.0.0] - 2026-12-16
 

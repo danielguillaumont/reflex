@@ -161,3 +161,16 @@ as the sensitive file it is: delete it when you are done.
 
 `loot.jsonl` works with `--leaks`: an AWS key or GitHub token found in a support case is a known
 leak to Sense, so React can switch it off before the attacker uses it.
+
+## 5. The vendor race
+
+```bash
+uv run reflex race bench --release 6.0 --out race-bench/
+uv run reflex race vendor --seed 111 --contender react-v6 --out vendor-race/
+```
+
+Simulated. A vendor is breached and its tokens into a fake company go with it. `manual` acts on
+the vendor's notice; `react-v5` adds v5.0's React; `react-v6` is alerted by Salesforce's event
+logs, blocks the vendor's grants, runs loot and contains the keys it finds. The results are in
+[results-v6.0.md](results-v6.0.md), with every assumption named and the keys used before Reflex
+could act published as losses.

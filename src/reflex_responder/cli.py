@@ -1799,7 +1799,8 @@ def race_bench(
         str,
         typer.Option(
             help="1.0 (v1.0's contenders), 2.0 (v2.0's, both leak routes), 3.0 (the contested "
-            "race: six adversaries against react-v2 and react-v3) or 5.0 (the outbreak race)."
+            "race: six adversaries against react-v2 and react-v3), 5.0 (the outbreak race) or "
+            "6.0 (the vendor race)."
         ),
     ] = "1.0",
 ) -> None:
@@ -1808,9 +1809,24 @@ def race_bench(
     from reflex_responder.race import bench as rb
     from reflex_responder.race import bench2
 
-    if release not in ("1.0", "2.0", "3.0", "5.0"):
-        raise typer.BadParameter("--release: 1.0, 2.0, 3.0 or 5.0.")
+    if release not in ("1.0", "2.0", "3.0", "5.0", "6.0"):
+        raise typer.BadParameter("--release: 1.0, 2.0, 3.0, 5.0 or 6.0.")
     paths = sorted(fixtures.glob("*.json")) if fixtures else None
+    if release == "6.0":
+        from reflex_responder.race import vendor as rvend
+
+        b6 = rvend.bench(_seed_range(seeds))
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "results.json").write_text(rb.dump(b6), encoding="utf-8", newline="\n")
+        (out / "results.md").write_text(rvend.markdown(b6), encoding="utf-8", newline="\n")
+        g6 = b6["gate"]
+        typer.echo(
+            f"{len(b6['races'])} vendor races. react-v6: grant blocked before rotating in "
+            f"{g6['order_ok']} of {g6['races']}, all dead in {g6['all_dead']}, "
+            f"{g6['loot_used']} loot keys used before it could act."
+        )
+        typer.echo(f"Results: {out / 'results.md'} and {out / 'results.json'}")
+        return
     if release == "5.0":
         from reflex_responder.race import outbreak as ro
 
@@ -1847,6 +1863,34 @@ def race_bench(
     wins = sum(r["winner"] == "reflex" for r in b["matrix"])
     typer.echo(f"{len(b['matrix'])} races, {len(b['sweep'])} in the sweep. Reflex won {wins}.")
     typer.echo(f"Results: {out / 'results.md'} and {out / 'results.json'}")
+
+
+@race_app.command("vendor")
+def race_vendor(
+    seed: Annotated[
+        int, typer.Option(help="The company and the attacker come from this seed.")
+    ] = 111,
+    contender: Annotated[str, typer.Option(help="manual, react-v5 or react-v6.")] = "react-v6",
+    out: Annotated[Path, typer.Option(help="Where vendor-race.json goes.")] = Path("vendor-race"),
+) -> None:
+    """Run one vendor race and write it for Arc (reflex console OUT). Simulated: nothing leaves
+    this machine."""
+    from reflex_responder.race import vendor as rvend
+
+    try:
+        data = rvend.record(seed, contender)
+    except ValueError as e:
+        raise typer.BadParameter(str(e)) from None
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / rvend.RACE_FILE
+    path.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8", newline="\n")
+    dead = data["minutes_to_all_dead"]
+    typer.echo(
+        f"{contender}, seed {seed}: {data['records_taken']:,} records taken, "
+        f"{data['loot_used']} of {data['loot']} keys from them used, "
+        + (f"all dead {dead} minutes after the theft." if dead is not None else "not over.")
+    )
+    typer.echo(f"Written: {path}. Open it with reflex console {out}")
 
 
 @race_app.command("outbreak")
