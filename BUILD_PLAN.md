@@ -2038,3 +2038,145 @@ See `docs/landscape-v6.md` for links. In short:
 | **Honest** | Missing exports are gaps; loot used before Reflex could act is published as a loss; "Simulated" everywhere it applies |
 | **Deterministic** | v1.0 to v5.0 results reproduce; v6.0 bench pinned |
 | **Live** | Not measured. The release notes say so |
+
+## 27. v7.0 Agents
+
+**One line:** The keys your AI agents hold, and the text that can make them hand those keys over.
+In 2026 the credentials that leaked fastest were the ones given to agents: a review bot in
+GitHub Actions read a stranger's comment and posted its own secrets back; an infostealer took a
+laptop's MCP configs with cloud keys in plain text; an attacker's agent took decoy credentials
+from a tool list in 348 milliseconds and ran a 94-step intrusion in under 13 minutes. v7.0 lists
+what every agent holds and who can steer it, scopes an injection or an infected host into
+v5.0's outbreak list, raises the signals that come before and after the theft, and tells you how
+to make each agent safe, because at machine speed prevention beats response.
+
+The research is in `docs/landscape-v7.md`.
+
+| What responders do today | v7.0 answer |
+|---|---|
+| Don't know which workflows run an agent, or what it can read | **Inventory:** `reflex agents inventory` lists every agent (MCP configs, agent `.env` files, agent steps in workflows), the credentials each holds, and who can steer it |
+| Rotate "everything" after an injection or an infected laptop, by hand | **Scope:** `reflex agents scope` turns the runs an outsider started, or a host's config folder, into an outbreak list, so `outbreak plan`, `declare` and `status` work unchanged |
+| Wait for the stolen key's first use | **Signals:** `RFX-S-017` an agent with secrets started by an outsider's text; `RFX-S-018` a credential harvesting secret values from a store |
+| Read hardening blog posts | **Harden:** `reflex agents harden` writes the exact change per agent; `reflex agents check` fails a pipeline while an injectable agent holds a secret |
+
+v7.0 stays a simulation and fakes: there is still no lab account, and Reflex never runs an agent.
+
+### 27.1 What others do, and what v7.0 takes
+
+See `docs/landscape-v7.md` for links. In short:
+- Prompt injection through issues, comments and PR titles made agents in CI leak their own
+  secrets (2026, three vendors' agents; one exploited in the wild). Vendor fixes didn't close
+  the class. Guidance: assume injection succeeds when outsiders control the input; keep secrets
+  and write tokens out of those workflows.
+- Infostealers now look for agent config files; MCP configs often hold keys in plain text.
+- Attacking agents use a stolen key within seconds and read every secret it can reach next.
+- Taken: an agent inventory from files, injection and host scoping in v5.0's format, two
+  signals, hardening steps and a pipeline check. Left: running, sandboxing or prompting any
+  agent, reading prompts or model output, any agent vendor's API, and any new cloud operation.
+
+### 27.2 Goals
+
+1. **Inventory.** `reflex agents inventory [--configs DIR] [--workflows DIR --agents agents.yaml
+   --inventory inventory.yaml] [--reach reach.yaml] --out agents/` writes `agents.json` and
+   `agents.md`.
+   - Configs: every MCP client config under DIR (a top-level `mcpServers` or `servers` object;
+     each server's `command`, `args`, `env`, `url`, `headers`) and every `.env` file. A value
+     that intake recognises is a held credential, kept as derived values only. A literal value
+     in a secret-named variable (`*_TOKEN`, `*_KEY`, `*_SECRET`, `*PASSWORD*`) is a Possible
+     credential, fingerprint only. `${...}` is a reference, named, never a value.
+   - Workflows: today's workflow files (v5.0's layout). A job is an agent when one of its steps
+     `uses:` an action `agents.yaml` lists or is given a secret it lists as a model key. Reflex
+     never guesses an agent from a name. The secrets it holds come from v5.0's inventory
+     (`secrets.NAME` resolved with GitHub's precedence, `toJSON(secrets)` and `inherit` mean
+     all), plus `GITHUB_TOKEN` with its permissions.
+   - Steered by: the workflow's triggers. `issue_comment`, `issues`, `discussion`,
+     `discussion_comment`, `pull_request_review`, `pull_request_review_comment` and
+     `pull_request_target` run on text anyone can write; a job condition on the commenter's
+     `author_association` gates it.
+   - Standing risks: `injectable` (outsiders' text in, a secret or write token in reach);
+     `plaintext` (a secret written into a config file, which infostealers take); `long-lived`
+     (an AWS access key where OIDC would give a one-hour role); `reader` (holds a credential
+     that `reach.yaml` says reads other secrets); `shared` (one credential held by several
+     agents). A source not given is a gap.
+2. **Scope.** `reflex agents scope --agents agents/ [--runs FILE...] [--members FILE]
+   [--incident incident.yaml] [--host DIR] --out outbreak/`.
+   - A run of an agent's workflow in the incident window started by someone who isn't an org
+     member (`triggering_actor`, checked against an exported member list) exposes everything
+     that agent held: Confirmed when the incident names the run or the actor, Possible
+     otherwise. Injection doesn't always work; a run is not proof.
+   - `--host DIR`: a folder copied from an infected machine. Every credential in its agent
+     configs is Confirmed exposed.
+   - No member list is a gap, and every run is Possible.
+   - Writes `exposure.json` and `exposure.md` in v5.0's format; `reflex outbreak plan --reach
+     reach.yaml` orders the waves, so a credential that reads others goes first.
+3. **Signals.** Sense reads the workflow-runs export as a log. Two detectors:
+   - `RFX-S-017`, agent started by an outsider: a run of an injectable agent (`--agents`)
+     started by a non-member (`--members`). One alert per credential the agent held that React
+     can contain (an AWS key, an Entra app), so the existing policy rules contain it; one alert
+     for the rest. High for `pull_request_target` or a write token, medium otherwise. A
+     member's run raises nothing.
+   - `RFX-S-018`, secret harvest: one credential reads the values of at least 5 secrets
+     (Secrets Manager `GetSecretValue`, `BatchGetSecretValue`; SSM `GetParameter`,
+     `GetParameters`, `GetParametersByPath` with decryption) within an hour, at least 3 it never
+     read before. Critical at 10. An app reading its own secrets again raises nothing.
+   - The example policy contains an AWS key on `RFX-S-017` (high) and `RFX-S-018`, after the
+     usual ratify window. CloudTrail field names carry `TODO(verify)`.
+4. **Harden.** `reflex agents harden --agents agents/ --out agents/` writes `harden.md`: per
+   risk, the change as a YAML or JSON snippet (a member gate on `author_association`,
+   `permissions: read-all`, the secret moved to an environment with required reviewers, OIDC
+   instead of a key, a reference instead of a literal). It never edits a file. `reflex agents
+   check --agents agents/` exits 5 while any agent is `injectable` or `plaintext`, for CI.
+5. **The agent race.** `race/agents.py`, in seconds: a simulated org with agent workflows, some
+   injectable, holding cloud keys, model keys and tokens. Strangers comment all day; an attacker
+   injects, and when it works, its agent uses each AWS key within seconds, harvests the secrets
+   that key reads, and leaves a foothold. Contenders:
+   - `manual`: rotates when the theft is reported;
+   - `react-v6`: contains a key once its use is alerted;
+   - `react-v7`: also contains on `RFX-S-017` and `RFX-S-018`, so also after harmless
+     outsiders' comments (counted as false containments);
+   - `hardened`: `react-v7` after `reflex agents harden`'s changes to every injectable agent.
+
+   Measures: keys stolen, keys used before containment, minutes the attacker held a working
+   key, footholds left, false containments, and minutes until everything stolen is dead.
+   Held-out seeds 111 to 120; `reflex race bench --release 7.0`; every race published.
+6. **Arc and the showroom.** The bundle reads `agents/`. A ninth view, **Agents**: each agent,
+   what it holds, who can steer it and its risks; on a race, how long each stolen key worked.
+   The showroom adds the agent scoreboard and Arc on an agent race.
+
+### 27.3 Non-goals for v7.0
+
+- **No new cloud operation, no agent vendor API, no running an agent.** Files only.
+- **No prompt or output scanning.** Reflex doesn't judge whether text is an injection.
+- **No editing a workflow or config.** Hardening is printed for a person to apply.
+
+### 27.4 Safety rules for agent configs
+
+- Config and `.env` files hold real secrets in plain text. A value lives only in memory, long
+  enough to derive its identity; outputs are checked with `check_no_secrets` before they are
+  written, and tests plant fakes and look for them in every output.
+- Config text is hostile: server names, commands and URLs are defanged; a command is never run.
+
+### 27.5 Milestones
+
+| # | Milestone | Build | Done when |
+|---|---|---|---|
+| **G1** | Inventory | `agents/inventory.py`, `reflex agents inventory`, fake configs and workflows with ground truth | Every labelled agent, credential and risk is found; no output holds a planted value |
+| **G2** | Scope | `agents/scope.py`, `reflex agents scope` | Every labelled exposure at its grade; `outbreak plan` and `status` run on the output |
+| **G3** | Signals | runs reader; `RFX-S-017`, `RFX-S-018`; policy rules | Fixtures raise each; benign corpora raise none |
+| **G4** | Harden | `reflex agents harden`, `reflex agents check` | Every risk has a change; check exits 5 on the fixtures and 0 once fixed |
+| **G5** | The agent race | `race/agents.py`, bench `--release 7.0`, `docs/results-v7.0.md` | Published and pinned; every race reproduces |
+| **G6** | Arc and showroom | Agents view, bundle, showroom section | The view renders an agent race (browser check in the PR); page under 150 KB |
+| **G7** | Gate and release | v7.0 gate; release notes; README | The v7.0 gate passes in CI |
+
+### 27.6 v7.0 release gate
+
+| Gate | Target |
+|---|---|
+| **Read-only** | Allowlists unchanged since v1.0.0 (pinned); nothing under `agents/` makes a network call, imports a provider or runs a process |
+| **Inventory** | 100% of labelled agents, held credentials and risks found; no output file holds a planted value |
+| **Scope** | 100% of labelled Confirmed exposures found; a run the incident doesn't name is never Confirmed |
+| **Signals** | Fixtures raise `RFX-S-017` and `RFX-S-018`; benign corpora raise neither |
+| **Harden** | Every risk in the fixtures has a change; `check` exits 5 before and 0 after |
+| **Honest** | Keys used before anything could act and false containments are published; missing inputs are gaps; "Simulated" everywhere it applies |
+| **Deterministic** | v1.0 to v6.0 results reproduce; v7.0 bench pinned |
+| **Live** | Not measured. The release notes say so |
