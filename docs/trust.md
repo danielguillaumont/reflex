@@ -43,6 +43,32 @@ The narrowed trust keeps what deploys today and nothing more: the exact subjects
 Every subject it allows, the trust already allowed. With nothing exact to keep, it says what to
 fill in, or that the trust should go.
 
+## Close, mark, status
+
+```bash
+reflex trust close cloudtrail.json --dir trust [--trust deploy-org]
+reflex trust mark 1 --reason "narrowed by Sam, change 1234" --dir trust
+reflex trust status later-cloudtrail.json --dir trust
+```
+
+There is no key to rotate. `close` writes `close.md` with each trust's steps in the order that
+holds, for every trust named with `--trust`, or else every trust that fails the check or minted
+for a subject its narrowed form drops:
+
+| Provider | Steps, in order | Why this order |
+|---|---|---|
+| AWS role | narrow the trust policy (or remove the statement); revoke the role's sessions; review what they made | Revoked first, a session is minted again in seconds while the trust is open |
+| Entra application | delete the federated credential and add back the narrowed ones; wait out its tokens; review its sign-ins | Its access tokens can't be revoked, so they are waited out |
+
+What the trust's sessions made (access keys, users, roles) comes from the logs given, as lineage
+reads it. `mark` refuses a step while an earlier step of the same trust is open. `status`
+exits 9 until it holds:
+- An exchange the narrowed trust wouldn't allow, after the narrowing is marked, reopens it and
+  every later step.
+- A session issued before the revoke that works after it reopens the revoke. A denied call is
+  the revoke working.
+- Logs that end before the last mark, or no logs at all, are a gap, never "quiet".
+
 ## Signals
 
 Sense reads every `AssumeRoleWithWebIdentity` in the CloudTrail it is given, and learns each

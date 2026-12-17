@@ -24,6 +24,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - `--oidc oidc.yaml` on `sense`, `shadow` and `react`.
   - The example policy revokes the role's sessions on `RFX-S-022` and asks a person
     (`aws.close_trust`, Tier 2) on `RFX-S-021`. No new operation.
+- `reflex trust close`, `mark` and `status` (v9.0 K3).
+  - Per trust, the steps in the order that holds:
+    - AWS: narrow the trust policy, revoke the role's sessions, then review what they made.
+    - Entra: delete the federated credential, wait out its tokens, then review.
+  - `mark` refuses a step while an earlier one is open.
+  - `status` exits 9 while a closed trust mints again, an older session works after the
+    revoke, or the logs don't reach past the marks.
 
 ### Changed
 
