@@ -470,6 +470,7 @@ def _sense_core(
     agents: Path | None = None,
     members: Path | None = None,
     users: Path | None = None,
+    oidc: Path | None = None,
 ) -> tuple[SenseRun, list[Alert], list[Alert]]:
     """Run Sense as ``reflex sense`` does and save its files. Returns the run, the alerts, and
     alerts built from the signals the policy suppressed."""
@@ -486,6 +487,9 @@ def _sense_core(
         own = Responders.of(responder or [])
         held, people = _agent_inputs(agents, members)
         links = _person_links(users)
+        from reflex_responder.trust.oidc import load as load_oidc
+
+        trust_cfg = load_oidc(oidc) if oidc else None
         result = sense_run(
             paths,
             window=span,
@@ -516,6 +520,13 @@ def _sense_core(
             "Gap: GitHub OAuth tokens were read without --users, so a new token after a risky "
             "sign-in (RFX-S-020) can't be joined to its person."
         )
+    if result.exchanges:
+        typer.echo(f"Read {len(result.exchanges)} web identity exchange(s) for RFX-S-021 and 022.")
+        if trust_cfg is None or not trust_cfg.has_ranges:
+            typer.echo(
+                "Gap: no runner networks or GitHub Actions ranges (--oidc), so a token exchanged "
+                "off its runner (RFX-S-022) can't be told."
+            )
     rows = result.summary()
     if not rows:
         typer.echo("No credential activity in the window.")
@@ -552,6 +563,7 @@ def _sense_core(
             agents=held,
             members=people,
             links=links,
+            oidc=trust_cfg,
         ),
         rules,
     )
@@ -660,6 +672,15 @@ def sense(
             exists=True,
         ),
     ] = None,
+    oidc: Annotated[
+        Path | None,
+        typer.Option(
+            help="v9.0: oidc.yaml (your GitHub owners, runner networks and GitHub's Actions "
+            "ranges), for RFX-S-021 and RFX-S-022.",
+            exists=True,
+            dir_okay=False,
+        ),
+    ] = None,
 ) -> None:
     """Read exported logs, learn what each credential normally does, and flag what isn't.
 
@@ -683,6 +704,7 @@ def sense(
         agents=agents,
         members=members,
         users=users,
+        oidc=oidc,
     )
     if fmt == "ocsf":
         from reflex_responder.sense import interop
@@ -767,6 +789,15 @@ def shadow(
             exists=True,
         ),
     ] = None,
+    oidc: Annotated[
+        Path | None,
+        typer.Option(
+            help="v9.0: oidc.yaml (your GitHub owners, runner networks and GitHub's Actions "
+            "ranges), for RFX-S-021 and RFX-S-022.",
+            exists=True,
+            dir_okay=False,
+        ),
+    ] = None,
 ) -> None:
     """Run Sense, apply a policy, and write what Reflex WOULD have done. Nothing is done.
 
@@ -791,6 +822,7 @@ def shadow(
         agents=agents,
         members=members,
         users=users,
+        oidc=oidc,
     )
     decisions = _with_children(
         decide(raised, rules, result.baseline, suppressed=quiet), rules, result
@@ -1185,6 +1217,15 @@ def react(
             exists=True,
         ),
     ] = None,
+    oidc: Annotated[
+        Path | None,
+        typer.Option(
+            help="v9.0: oidc.yaml (your GitHub owners, runner networks and GitHub's Actions "
+            "ranges), for RFX-S-021 and RFX-S-022.",
+            exists=True,
+            dir_okay=False,
+        ),
+    ] = None,
 ) -> None:
     """Run Sense and the policy on LOGS and queue each would_act decision; with --apply-due,
     carry out what is due. Nothing changes anywhere without --execute.
@@ -1217,6 +1258,7 @@ def react(
             agents=agents,
             members=members,
             users=users,
+            oidc=oidc,
         )
         decisions = _with_children(
             decide(raised, rules, result.baseline, suppressed=quiet), rules, result

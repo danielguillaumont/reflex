@@ -24,8 +24,12 @@ from reflex_responder.sense.networks import KnownNetworks
 from reflex_responder.sense.salesforce import APP_PREFIX, Pull
 from reflex_responder.sense.signals import Signal, evidence, networks, when
 from reflex_responder.sessions import signins as people_logs
+from reflex_responder.text import defanged
 from reflex_responder.timeline import DEFAULT as DEFAULT_OWN
 from reflex_responder.timeline import Responders, posing
+from reflex_responder.trust import github as gh
+from reflex_responder.trust.exchanges import Exchange
+from reflex_responder.trust.oidc import OidcConfig
 
 HONEY = "RFX-S-001"
 LEAK = "RFX-S-002"
@@ -47,6 +51,8 @@ AGENT_RUN = "RFX-S-017"
 SECRET_HARVEST = "RFX-S-018"  # noqa: S105 - a detector ID
 PHISHED_SIGNIN = "RFX-S-019"
 PERSON_FOOTHOLD = "RFX-S-020"
+NEW_SUBJECT = "RFX-S-021"
+OFF_RUNNERS = "RFX-S-022"
 # The detectors v0.2 to v1.0 shipped. Published v0.3 and v1.0 results replay with these.
 UP_TO_V1 = frozenset({HONEY, LEAK, BURST, SESSION, AI_SPEND, WORKLOAD})
 UP_TO_V2 = UP_TO_V1 | {EXPOSED, SWEEP}
@@ -1639,6 +1645,111 @@ def person_foothold(
                 evidence=[f"hashed token {x.token}"],
                 first_event=r,
                 networks=[x.ip] if x.ip else [],
+            )
+        )
+    return out
+
+
+# -- v9.0: trusts that mint without a key --------------------------------------------------
+
+
+def _minted(exchanges: list[Exchange], since: datetime) -> list[Exchange]:
+    """Successful GitHub web identity exchanges into AWS roles, from ``since``."""
+    return [
+        x
+        for x in exchanges
+        if x.provider == "aws" and x.github and not x.refused and x.at >= since and x.subject
+    ]
+
+
+def _trust_signal(x: Exchange, detector: str, title: str, sev: Severity, reason: str) -> Signal:
+    return Signal(
+        detector=detector,
+        title=title,
+        credential=x.session_key or x.target,
+        principal=x.session_arn or x.target,
+        source="cloudtrail",
+        time=x.at,
+        severity=sev,
+        reason=reason,
+        evidence=[x.ref] if x.ref else [],
+        first_event=x.at,
+        networks=[x.ip] if x.ip else [],
+    )
+
+
+def new_subject(
+    exchanges: list[Exchange],
+    baseline: Baseline,
+    *,
+    since: datetime,
+    oidc: OidcConfig | None = None,
+) -> list[Signal]:
+    """A GitHub subject minting credentials into a role that has never seen it (v9.0). High
+    for an owner or a repository the role never saw, or a pull request run; medium for a new
+    branch, tag or environment of a repository it knows. A role with no history raises only
+    for an owner ``oidc.yaml`` doesn't list: a new deploy is normal."""
+    out = []
+    seen: set[tuple[str, str]] = set()
+    owners = oidc.owners if oidc is not None else frozenset()
+    for x in _minted(exchanges, since):
+        subject = str(x.subject)
+        if (x.target, subject) in seen or subject in baseline.subjects.get(x.target, []):
+            continue
+        seen.add((x.target, subject))
+        known = [p for k in baseline.subjects.get(x.target, []) if (p := gh.parts(k))]
+        p = gh.parts(subject)
+        role = x.target.rsplit("/", 1)[-1]
+        if known:
+            if p is None:
+                sev, why = Severity.MEDIUM, "a subject Reflex can't parse (customised?)"
+            elif gh.is_pull_request(subject):
+                sev, why = Severity.HIGH, "a pull request run, which anyone who opens one can start"
+            elif p.owner_name.lower() not in {k.owner_name.lower() for k in known}:
+                sev, why = Severity.HIGH, f"an owner the role never saw ({p.owner_name})"
+            elif p.full_name.lower() not in {k.full_name.lower() for k in known}:
+                sev, why = Severity.HIGH, f"a repository the role never saw ({p.full_name})"
+            else:
+                sev, why = Severity.MEDIUM, "a new branch, tag or environment of a known repository"
+        elif owners and (p is None or p.owner_name.lower() not in owners):
+            sev, why = Severity.HIGH, "an owner oidc.yaml doesn't list"
+        else:
+            continue
+        out.append(
+            _trust_signal(
+                x,
+                NEW_SUBJECT,
+                "New subject minted credentials",
+                sev,
+                f"{defanged(subject)} minted credentials into role {defanged(role)} at "
+                f"{when(x.at)}: {why}. If it isn't a deploy you expect, run reflex trust map "
+                "on the role, then reflex trust close: narrow the trust before revoking.",
+            )
+        )
+    return out
+
+
+def off_runners(exchanges: list[Exchange], oidc: OidcConfig, *, since: datetime) -> list[Signal]:
+    """A GitHub token exchanged from an address outside GitHub's Actions ranges and your
+    self-hosted runners (v9.0): an OIDC token taken off its runner, as the worms in
+    docs/landscape-v9.md did. High."""
+    out = []
+    seen: set[tuple[str, str]] = set()
+    for x in _minted(exchanges, since):
+        if not x.ip or oidc.on_runner(x.ip) is not False or (x.target, x.ip) in seen:
+            continue
+        seen.add((x.target, x.ip))
+        role = x.target.rsplit("/", 1)[-1]
+        out.append(
+            _trust_signal(
+                x,
+                OFF_RUNNERS,
+                "Token exchanged off the runners",
+                Severity.HIGH,
+                f"{defanged(x.subject)} minted credentials into role {defanged(role)} from "
+                f"{x.ip} at {when(x.at)}, outside GitHub's Actions ranges and your runner "
+                "networks: a token used away from its runner. Revoke the role's sessions, then "
+                "reflex trust close.",
             )
         )
     return out

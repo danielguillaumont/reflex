@@ -22,7 +22,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from reflex_responder.sense.logs import read_bytes
 from reflex_responder.trust import github as gh
 
 FEDERATED = "federatedIdentityCredential"
@@ -40,6 +39,8 @@ class Exchange:
     session_key: str | None = None  # the ASIA… key ID it issued (AWS)
     credential_id: str | None = None  # the federated credential's ID (Entra)
     refused: bool = False
+    session_arn: str | None = None  # the assumed-role ARN its session acts as (AWS)
+    ref: str | None = None  # the record's ID
 
     @property
     def github(self) -> bool:
@@ -76,6 +77,13 @@ def from_cloudtrail(r: dict[str, Any]) -> Exchange | None:
     subject = resp.get("subjectFromWebIdentityToken") or who.get("userName")
     issuer = resp.get("provider") or who.get("identityProvider")
     key = _obj(resp.get("credentials")).get("accessKeyId")
+    session = _obj(resp.get("assumedRoleUser")).get("arn")
+    if not session and ":role/" in role and req.get("roleSessionName"):
+        head, name = role.split(":role/", 1)
+        session = (
+            f"{head.replace(':iam:', ':sts:')}:assumed-role/{name.rsplit('/', 1)[-1]}/"
+            f"{req['roleSessionName']}"
+        )
     return Exchange(
         provider="aws",
         target=role,
@@ -86,6 +94,8 @@ def from_cloudtrail(r: dict[str, Any]) -> Exchange | None:
         audience=str(resp["audience"]) if resp.get("audience") else None,
         session_key=str(key) if key else None,
         refused=bool(r.get("errorCode")),
+        session_arn=str(session) if session else None,
+        ref=str(r["eventID"]) if r.get("eventID") else None,
     )
 
 
@@ -105,6 +115,7 @@ def from_entra(r: dict[str, Any]) -> Exchange | None:
         ip=str(r["ipAddress"]) if r.get("ipAddress") else None,
         credential_id=str(r["federatedCredentialId"]) if r.get("federatedCredentialId") else None,
         refused=bool(status.get("errorCode")),
+        ref=str(r["id"]) if r.get("id") else None,
     )
 
 
@@ -135,6 +146,8 @@ def _parse(text: str) -> list[Any]:
 
 
 def load(paths: Iterable[Path]) -> list[Exchange]:
+    from reflex_responder.sense.logs import read_bytes  # sense.logs imports this module
+
     out: list[Exchange] = []
     for path in paths:
         try:

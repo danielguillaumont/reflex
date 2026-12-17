@@ -43,6 +43,33 @@ The narrowed trust keeps what deploys today and nothing more: the exact subjects
 Every subject it allows, the trust already allowed. With nothing exact to keep, it says what to
 fill in, or that the trust should go.
 
+## Signals
+
+Sense reads every `AssumeRoleWithWebIdentity` in the CloudTrail it is given, and learns each
+role's subjects from before the window.
+
+- `RFX-S-021`, new subject: a role minted for a subject it never had. High for a new owner, a
+  new repository or a pull request run; medium for a new branch, tag or environment. The policy
+  asks a person: a new branch deploying is normal.
+- `RFX-S-022`, off the runners: a token exchanged from outside GitHub's Actions ranges and your
+  runner networks. The policy revokes the role's sessions at once (the Tier 1 action Reflex
+  has had since v0.4); the trust waits for `reflex trust close`.
+
+`--oidc oidc.yaml` on `reflex sense`, `shadow` and `react` gives Sense what it needs:
+
+```yaml
+owners: [example-org]          # whose subjects you expect
+runners: [198.51.100.0/26]     # self-hosted runner networks
+meta: meta.json                # GitHub's meta endpoint, exported (its "actions" ranges)
+```
+
+```bash
+gh api meta > meta.json   # TODO(verify): the "actions" key and how often the ranges change
+```
+
+Without it, a known role's new subjects still raise `RFX-S-021`, and Sense says that
+`RFX-S-022` can't be told.
+
 ## Exporting the inputs
 
 - **AWS roles:**

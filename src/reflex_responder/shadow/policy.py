@@ -48,6 +48,8 @@ DETECTOR_PROVIDERS: dict[str, tuple[str, ...]] = {
     "RFX-S-018": ("aws",),
     "RFX-S-019": ("entra",),  # v8.0: a person, not a credential; only a person can act
     "RFX-S-020": ("entra", "github"),
+    "RFX-S-021": ("aws",),  # v9.0: a role's session; the trust behind it needs a person
+    "RFX-S-022": ("aws",),
 }
 MAX_RATIFY = timedelta(hours=24)
 

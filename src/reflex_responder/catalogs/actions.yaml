@@ -139,6 +139,18 @@ actions:
     applies_to: [person]
     verified: false
     human: "reflex sessions scope <logs> --users users.json --out sessions/ && reflex sessions plan --dir sessions/"
+  # v9.0: a trust minted for a subject it shouldn't. Narrowing a trust policy is no reversible
+  # action, so it is asked; reflex trust close prints the order: narrow, then revoke, then review.
+  - id: aws.close_trust
+    provider: aws
+    tier: 2
+    call: "None by Reflex: narrow the role's trust policy, then revoke its sessions, then review what they made"
+    undo: "None: the old trust policy, put back by a person."
+    permission: "iam:UpdateAssumeRolePolicy, by a person"
+    breaks: "Deploys from subjects the narrowed trust no longer accepts."
+    applies_to: [session]
+    verified: false
+    human: "reflex trust map --aws roles.json <cloudtrail> --out trust/ && reflex trust close --dir trust/"
   - id: github.evict_person
     provider: github
     tier: 2

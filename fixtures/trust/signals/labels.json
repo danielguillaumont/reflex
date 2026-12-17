@@ -1,0 +1,32 @@
+[
+  [
+    "RFX-S-021",
+    "deploy-app",
+    "repo:example-org/app:ref:refs/heads/feature-x",
+    "medium"
+  ],
+  [
+    "RFX-S-021",
+    "deploy-app",
+    "repo:example-org/app:pull_request",
+    "high"
+  ],
+  [
+    "RFX-S-021",
+    "deploy-app",
+    "repo:example-org/tools:ref:refs/heads/main",
+    "high"
+  ],
+  [
+    "RFX-S-022",
+    "deploy-web",
+    "repo:example-org/web:environment:production",
+    "high"
+  ],
+  [
+    "RFX-S-021",
+    "new-role",
+    "repo:attacker-org/x:ref:refs/heads/main",
+    "high"
+  ]
+]
