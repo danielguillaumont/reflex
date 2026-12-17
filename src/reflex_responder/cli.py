@@ -2151,3 +2151,63 @@ def outbreak_end(
         typer.echo(f"Error: {e}", err=True)
         raise typer.Exit(code=EXIT_ERROR) from None
     typer.echo(f"Ended {d.id}.")
+
+
+vendor_app = typer.Typer(
+    help="A vendor you connected was breached: its grants, its pulls, its loot (v6.0).",
+    no_args_is_help=True,
+)
+app.add_typer(vendor_app, name="vendor")
+
+
+@vendor_app.command("grants")
+def vendor_grants(
+    out: Annotated[Path, typer.Option(help="Where to write grants.json and grants.md.")] = Path(
+        "vendor"
+    ),
+    entra: Annotated[
+        Path | None,
+        typer.Option(
+            help="A folder of Graph exports: servicePrincipals.json, oauth2PermissionGrants.json, "
+            "appRoleAssignments.json, signInActivity.json.",
+            exists=True,
+            file_okay=False,
+        ),
+    ] = None,
+    entra_tenant: Annotated[
+        str | None, typer.Option(help="Your Entra tenant ID, to tell your own apps apart.")
+    ] = None,
+    github: Annotated[
+        Path | None,
+        typer.Option(help="gh api /orgs/ORG/installations, as JSON.", exists=True, dir_okay=False),
+    ] = None,
+    salesforce: Annotated[
+        Path | None,
+        typer.Option(help="sf data query --json over OauthToken.", exists=True, dir_okay=False),
+    ] = None,
+) -> None:
+    """List every integration in your estate, what it can reach and when it was last used.
+    Files only: docs/vendor.md gives the export commands."""
+    from reflex_responder.vendor import grants as vg
+
+    try:
+        data = vg.inventory(
+            entra=entra,
+            tenant=entra_tenant,
+            github=github,
+            salesforce=salesforce,
+            now=datetime.now(UTC),
+        )
+    except (OSError, ValueError, KeyError) as e:
+        typer.echo(f"Error: {e}", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    js, md = vg.write(data, out)
+    rows = data["grants"]
+    for gap in data["gaps"]:
+        typer.echo(f"Gap: {gap}")
+    risky = sum(bool(g["risks"]) for g in rows)
+    typer.echo(
+        f"{len(rows)} grant(s), {sum(g['reach'] == 'admin' for g in rows)} with admin reach, "
+        f"{risky} with a standing risk."
+    )
+    typer.echo(f"Written: {md} and {js}")

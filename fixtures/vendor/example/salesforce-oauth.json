@@ -1,0 +1,54 @@
+{
+  "_fake": "FAKE: synthetic export for Reflex tests. Every ID, name and tenant is made up.",
+  "status": 0,
+  "result": {
+    "totalSize": 5,
+    "done": true,
+    "records": [
+      {
+        "Id": "0CR000000000001AAA",
+        "AppName": "Example Chat for Salesforce",
+        "UserId": "005000000000001AAA",
+        "CreatedDate": "2025-02-03T10:00:00.000+0000",
+        "LastUsedDate": "2026-12-14T09:30:00.000+0000",
+        "UseCount": 401,
+        "Scopes": "api refresh_token"
+      },
+      {
+        "Id": "0CR000000000002AAA",
+        "AppName": "Example Chat for Salesforce",
+        "UserId": "005000000000002AAA",
+        "CreatedDate": "2025-02-03T10:00:00.000+0000",
+        "LastUsedDate": "2026-12-14T09:30:00.000+0000",
+        "UseCount": 402,
+        "Scopes": "api refresh_token"
+      },
+      {
+        "Id": "0CR000000000003AAA",
+        "AppName": "Example Chat for Salesforce",
+        "UserId": "005000000000003AAA",
+        "CreatedDate": "2025-02-03T10:00:00.000+0000",
+        "LastUsedDate": "2026-12-14T09:30:00.000+0000",
+        "UseCount": 403,
+        "Scopes": "api refresh_token"
+      },
+      {
+        "Id": "0CR000000000009AAA",
+        "AppName": "Paper Forms Connector",
+        "UserId": "005000000000009AAA",
+        "CreatedDate": "2024-01-03T10:00:00.000+0000",
+        "LastUsedDate": "2026-12-10T09:30:00.000+0000",
+        "UseCount": 51,
+        "Scopes": "full refresh_token"
+      },
+      {
+        "Id": "0CR000000000010AAA",
+        "AppName": "Legacy Survey",
+        "UserId": "005000000000010AAA",
+        "CreatedDate": "2022-01-03T10:00:00.000+0000",
+        "LastUsedDate": "2025-01-03T10:00:00.000+0000",
+        "UseCount": 3
+      }
+    ]
+  }
+}

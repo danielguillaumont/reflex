@@ -9,6 +9,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - BUILD_PLAN section 26: the v6.0 plan, Third Party, and `docs/landscape-v6.md`, the research
   behind it.
+- `reflex vendor grants` (v6.0 F1): every integration in Entra, GitHub and Salesforce from the
+  operator's exports, with its publisher, permissions, a reach class (admin, write, read-all,
+  read, unknown), consent and last use, and two standing risks. Files only; `docs/vendor.md`.
 
 ## [5.0.0] - 2026-12-16
 

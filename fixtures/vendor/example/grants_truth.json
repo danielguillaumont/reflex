@@ -1,0 +1,60 @@
+{
+  "_fake": "FAKE: synthetic export for Reflex tests. Every ID, name and tenant is made up.",
+  "tenant": "00000000-0000-4000-8000-00000000a000",
+  "now": "2026-12-15T00:00:00Z",
+  "grants": {
+    "entra:00000000-0000-4000-8000-0000000000d1": {
+      "reach": "read-all",
+      "owner": "third-party"
+    },
+    "entra:00000000-0000-4000-8000-0000000000d2": {
+      "reach": "admin",
+      "owner": "third-party",
+      "risks": [
+        "admin reach held by a third party"
+      ]
+    },
+    "entra:00000000-0000-4000-8000-0000000000d3": {
+      "reach": "read-all",
+      "owner": "own"
+    },
+    "entra:00000000-0000-4000-8000-0000000000d4": {
+      "reach": "read",
+      "owner": "third-party",
+      "risks": [
+        "unused for 227 days"
+      ]
+    },
+    "github:example-chat-bot": {
+      "reach": "write",
+      "owner": "third-party"
+    },
+    "github:deploy-helper": {
+      "reach": "admin",
+      "owner": "own"
+    },
+    "github:docs-reader": {
+      "reach": "read-all",
+      "owner": "third-party"
+    },
+    "salesforce:Example Chat for Salesforce": {
+      "reach": "read-all",
+      "owner": "unknown"
+    },
+    "salesforce:Paper Forms Connector": {
+      "reach": "admin",
+      "owner": "unknown",
+      "risks": [
+        "admin reach held by an app of unknown owner"
+      ]
+    },
+    "salesforce:Legacy Survey": {
+      "reach": "unknown",
+      "owner": "unknown",
+      "risks": [
+        "unused for 710 days"
+      ]
+    }
+  },
+  "microsoft_apps": 1
+}
