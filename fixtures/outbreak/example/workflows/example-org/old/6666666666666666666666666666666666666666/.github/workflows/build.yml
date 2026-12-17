@@ -1,0 +1,10 @@
+name: build
+on: push
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: example-org/changed-files@bad0bad0bad0bad0bad0bad0bad0bad0bad0bad0
+      - run: ./x.sh
+        env:
+          OLD_KEY: ${{ secrets.OLD_KEY }}

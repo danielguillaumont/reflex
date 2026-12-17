@@ -1,0 +1,7 @@
+name: shared
+on: workflow_call
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: example-org/changed-files@v35

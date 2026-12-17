@@ -1,0 +1,10 @@
+name: ci
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: example-org/changed-files@600d600d600d600d600d600d600d600d600d600d
+      - run: ./test.sh
+        env:
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}

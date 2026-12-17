@@ -9,6 +9,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - BUILD_PLAN section 25: the v5.0 plan, Outbreak, and `docs/landscape-v5.md`, the research
   behind it.
+- `reflex outbreak scope` (v5.0 E1): from an IOC and the operator's exports (workflows, runs,
+  a secret inventory, AWS trust policies, lockfiles) to the graded list of credentials a
+  poisoned action or package could have read. Files only. See `docs/outbreak.md`.
 - README links the showroom, now live at https://danielguillaumont.github.io/reflex/.
 - `docs/versions.md`: what each version added, with its commands, moved out of the README.
 

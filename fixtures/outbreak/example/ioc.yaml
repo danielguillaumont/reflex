@@ -1,0 +1,14 @@
+# Fake IOC for tests: a poisoned action and a poisoned npm package. Nothing here is real.
+name: example-org/changed-files and example-colors compromise (fake)
+window:
+  from: 2026-03-14T00:00:00Z
+  to: 2026-03-16T00:00:00Z
+actions:
+  - uses: example-org/changed-files
+    bad: [bad0bad0bad0bad0bad0bad0bad0bad0bad0bad0]
+    moved_refs: [v35]
+    tags_moved: true
+packages:
+  - ecosystem: npm
+    name: example-colors
+    versions: ["4.1.1", "4.1.2"]

@@ -1831,3 +1831,95 @@ def race_bench(
     wins = sum(r["winner"] == "reflex" for r in b["matrix"])
     typer.echo(f"{len(b['matrix'])} races, {len(b['sweep'])} in the sweep. Reflex won {wins}.")
     typer.echo(f"Results: {out / 'results.md'} and {out / 'results.json'}")
+
+
+outbreak_app = typer.Typer(
+    help="Many credentials stolen at once, by a poisoned action or package (v5.0).",
+    no_args_is_help=True,
+)
+app.add_typer(outbreak_app, name="outbreak")
+
+
+@outbreak_app.command("scope")
+def outbreak_scope(
+    ioc: Annotated[
+        Path,
+        typer.Option(
+            help="What was compromised, and when: a YAML file (docs/outbreak.md).",
+            exists=True,
+            dir_okay=False,
+        ),
+    ],
+    workflows: Annotated[
+        Path | None,
+        typer.Option(
+            help="Workflow files: DIR/<owner>/<repo>/[<sha>/].github/workflows/.",
+            exists=True,
+            file_okay=False,
+        ),
+    ] = None,
+    runs: Annotated[
+        list[Path] | None,
+        typer.Option(
+            help="Workflow runs, as GitHub's REST API lists them. Repeatable.",
+            exists=True,
+            dir_okay=False,
+        ),
+    ] = None,
+    inventory: Annotated[
+        Path | None,
+        typer.Option(
+            help="What each Actions secret holds: IDs or fingerprints, never values.",
+            exists=True,
+            dir_okay=False,
+        ),
+    ] = None,
+    trusts: Annotated[
+        Path | None,
+        typer.Option(
+            help="AWS roles with their trust policies (JSON), for OIDC.",
+            exists=True,
+            dir_okay=False,
+        ),
+    ] = None,
+    lockfiles: Annotated[
+        Path | None,
+        typer.Option(
+            help="Lockfiles: DIR/<owner>/<repo>/package-lock.json and the like.",
+            exists=True,
+            file_okay=False,
+        ),
+    ] = None,
+    out: Annotated[Path, typer.Option(help="Where to write exposure.json and exposure.md.")] = Path(
+        "outbreak"
+    ),
+) -> None:
+    """Work out which credentials a poisoned action or package could have read: the secrets each
+    affected job referenced, its GITHUB_TOKEN, and roles it could assume through OIDC. Reads
+    files only. Exits 5 when anything was exposed."""
+    from reflex_responder.outbreak import scope as sc
+
+    try:
+        data = sc.scope(
+            sc.read_ioc(ioc),
+            workflows=workflows,
+            runs=sc.load_runs(runs) if runs else None,
+            inventory=sc.read_inventory(inventory) if inventory else None,
+            trusts=sc.read_trusts(trusts) if trusts else None,
+            lockfiles=lockfiles,
+        )
+    except (ValueError, OSError) as e:
+        typer.echo(f"Error: {e}", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    js, md = sc.write(data, out)
+    ex = data["exposures"]
+    confirmed = sum(1 for e in ex if e["grade"] == "confirmed")
+    typer.echo(
+        f"{len(data['affected'])} affected job run(s). {len(ex)} exposed: {confirmed} Confirmed, "
+        f"{len(ex) - confirmed} Possible."
+    )
+    for gap in data["gaps"]:
+        typer.echo(f"Gap: {gap}")
+    typer.echo(f"Written: {md} and {js}")
+    if ex:
+        raise typer.Exit(code=EXIT_SIGNALS)

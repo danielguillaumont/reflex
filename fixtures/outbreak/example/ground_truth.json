@@ -1,0 +1,23 @@
+{
+  "note": "Fake. What scoping this folder must find, and must not.",
+  "exposed": {
+    "AKIA000000051EXAMPLE": "confirmed",
+    "sha256:00000000000000a1": "confirmed",
+    "github-token:example-org/api": "confirmed",
+    "sha256:00000000000000c3": "possible",
+    "github-token:example-org/infra": "possible",
+    "aws-role:arn:aws:iam::111111111111:role/infra-deploy": "possible",
+    "sha256:00000000000000d5": "confirmed",
+    "github-token:example-org/docs": "confirmed",
+    "github-token:example-org/tools": "possible",
+    "sha256:00000000000000e6": "possible"
+  },
+  "not_exposed": [
+    "sha256:00000000000000b2",
+    "sha256:00000000000000c4",
+    "AKIA000000052EXAMPLE",
+    "github-token:example-org/web",
+    "github-token:example-org/old",
+    "aws-role:arn:aws:iam::111111111111:role/other"
+  ]
+}
