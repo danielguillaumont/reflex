@@ -43,9 +43,9 @@ Dark first: Arc is used in a war room at 3 a.m. Each colour means one thing, eve
 | `--seam` | `#2D2622` | Lines and borders (not text) |
 | `--bone` | `#F2ECE6` | Text |
 | `--ash` | `#A89D95` | Secondary text |
-| `--heat` | `#FF5A1F` | The attacker: a live leaked credential, an attacker call, an alert |
+| `--heat` | `#FF5A1F` | The attacker: its calls, and a leaked credential that still works |
 | `--ice` | `#7FD1FF` | Reflex: an action, a contained credential, proof |
-| `--amber` | `#FFB224` | A human must look: an ask, a gap, a source not read, Unknown |
+| `--amber` | `#FFB224` | Look here: an alert, an ask, a gap, a source not read, Unknown |
 
 Heat and ice differ in lightness and hue, so they hold for red-green colour blindness; every
 state also has a shape or label, never colour alone. Text colours meet WCAG AA (4.5:1) on

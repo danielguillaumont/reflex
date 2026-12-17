@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - BUILD_PLAN section 24: the v4.0 plan, The Arc; `docs/landscape-v4.md`, the research behind
   it; `docs/brand.md`, Reflex's brand.
+- The brand (v4.0 D1): the mark, wordmark and banner in `docs/brand/`, colour and type tokens,
+  the README banner, and the race replay in the brand's dark palette.
 
 ### Changed
 

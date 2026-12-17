@@ -1,5 +1,7 @@
 # Reflex
 
+<p align="center"><img src="docs/brand/banner.svg" alt="Reflex: the hand off the hot stove" width="100%"></p>
+
 [![ci](https://github.com/danielguillaumont/reflex/actions/workflows/ci.yml/badge.svg)](https://github.com/danielguillaumont/reflex/actions/workflows/ci.yml)
 
 **Contain in seconds. Explain in minutes. Heal for good.**

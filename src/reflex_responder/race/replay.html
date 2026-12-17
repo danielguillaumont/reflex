@@ -6,22 +6,22 @@
 <title>{title}</title>
 <style>
 :root {{
-  --bg: #fbfbfa; --fg: #1d1d1f; --muted: #6b6b70; --line: #dcdcdf; --panel: #ffffff;
-  --ok: #2f7d4f; --bad: #c2410c; --log: #7c6fd6; --alert: #b7791f; --act: #1d5fbf;
-  --dark: #111114;
-}}
-@media (prefers-color-scheme: dark) {{
-  :root {{
-    --bg: #141416; --fg: #ececf0; --muted: #a0a0a8; --line: #34343a; --panel: #1c1c20;
-    --ok: #57b07c; --bad: #f08a4b; --log: #a99ef0; --alert: #e3b04b; --act: #6aa5f5;
-    --dark: #f5f5f7;
-  }}
+  /* Reflex brand (docs/brand.md): heat is the attacker, ice is Reflex, amber is look here. */
+  --bg: #0E0C0B; --fg: #F2ECE6; --muted: #A89D95; --line: #2D2622; --panel: #17130F;
+  --heat: #FF5A1F; --ice: #7FD1FF; --amber: #FFB224; --dim: #6E625B; --log: #CFC4BC;
+  --ok: var(--heat); --bad: var(--dim); --alert: var(--amber); --act: var(--ice);
+  --dark: var(--fg);
+  --display: "Bahnschrift SemiBold Condensed", Bahnschrift, "Avenir Next Condensed",
+    "Roboto Condensed", "Arial Narrow", sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: dark;
 }}
 * {{ box-sizing: border-box; }}
 body {{ margin: 0; background: var(--bg); color: var(--fg);
   font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }}
 main {{ max-width: 1120px; margin: 0 auto; padding: 28px 20px 48px; }}
-h1 {{ font-size: 22px; margin: 0 0 4px; letter-spacing: -0.01em; }}
+h1 {{ font: 700 26px/1.1 var(--display); margin: 0 0 4px; letter-spacing: 0.04em;
+  text-transform: uppercase; }}
 .sim {{ display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: 0.04em;
   text-transform: uppercase; color: var(--muted); border: 1px solid var(--line);
   border-radius: 999px; padding: 2px 10px; margin-bottom: 12px; }}
@@ -49,7 +49,8 @@ svg .lane {{ fill: var(--fg); font-size: 12px; font-weight: 600; }}
   margin: 8px 2px 0; }}
 .legend i {{ display: inline-block; width: 10px; height: 10px; border-radius: 50%;
   margin-right: 6px; vertical-align: -1px; }}
-h2 {{ font-size: 16px; margin: 26px 0 8px; }}
+h2 {{ font: 700 17px/1.2 var(--display); margin: 26px 0 8px; letter-spacing: 0.04em;
+  text-transform: uppercase; }}
 ol.feed {{ list-style: none; padding: 0; margin: 0; max-height: 320px; overflow: auto;
   border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }}
 ol.feed li {{ padding: 6px 12px; border-top: 1px solid var(--line);
@@ -57,15 +58,15 @@ ol.feed li {{ padding: 6px 12px; border-top: 1px solid var(--line);
 ol.feed li:first-child {{ border-top: 0; }}
 ol.feed .t {{ color: var(--muted); display: inline-block; width: 64px; }}
 ol.feed .who {{ display: inline-block; width: 74px; font-weight: 600; }}
-.a {{ color: var(--bad); }} .r {{ color: var(--act); }} .l {{ color: var(--log); }}
+.a {{ color: var(--heat); }} .r {{ color: var(--act); }} .l {{ color: var(--log); }}
 ul.notes {{ color: var(--muted); padding-left: 18px; }}
-code {{ font-size: 13px; }}
+code {{ font: 13px var(--mono); }}
 table {{ border-collapse: collapse; width: 100%; background: var(--panel);
   border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }}
 th, td {{ text-align: left; padding: 6px 12px; border-top: 1px solid var(--line);
   font-variant-numeric: tabular-nums; }}
 th {{ font-size: 12px; color: var(--muted); font-weight: 600; border-top: 0; }}
-td.ok {{ color: var(--ok); }} td.a {{ color: var(--bad); font-weight: 600; }}
+td.ok {{ color: var(--ice); }} td.a {{ color: var(--heat); font-weight: 600; }}
 </style></head>
 <body><main>
 <div class="sim">Simulated &middot; no real account</div>
@@ -84,7 +85,7 @@ td.ok {{ color: var(--ok); }} td.a {{ color: var(--bad); font-weight: 600; }}
 <div class="chart"><svg id="svg" viewBox="0 0 1100 300" role="img"
   aria-label="Timeline of attacker calls, log delivery and Reflex actions"></svg></div>
 <div class="legend">
-  <span><i style="background:var(--ok)"></i>call worked</span>
+  <span><i style="background:var(--ok)"></i>attacker call worked</span>
   <span><i style="background:var(--bad)"></i>call refused</span>
   <span><i style="background:var(--log)"></i>its log record arrives</span>
   <span><i style="background:var(--alert)"></i>alert</span>
@@ -163,7 +164,7 @@ left. Reflex ran its real pipeline on those records.</p>
     }});
     if (o.seconds_to_objective !== null && o.seconds_to_objective <= span) {{
       var ox = x(o.seconds_to_objective);
-      el("line", {{ x1: ox, x2: ox, y1: 36, y2: Y.atk + 14, stroke: "var(--bad)", "stroke-width": 1.5 }});
+      el("line", {{ x1: ox, x2: ox, y1: 36, y2: Y.atk + 14, stroke: "var(--heat)", "stroke-width": 1.5 }});
       el("text", {{ x: ox + 4, y: 44 }}, "objective");
     }}
     steps.forEach(function (s) {{

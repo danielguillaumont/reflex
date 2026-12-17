@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Reflex">
+  <rect width="64" height="64" rx="14" fill="#0E0C0B"/>
+  <g fill="none" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M9 37H22" stroke="#F2ECE6"/>
+    <path d="M22 37L29 11" stroke="#FF5A1F"/>
+    <path d="M29 11L36 50L41 37" stroke="#7FD1FF"/>
+    <path d="M41 37H55" stroke="#F2ECE6" stroke-opacity="0.45"/>
+  </g>
+</svg>

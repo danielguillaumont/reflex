@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="Reflex: the hand off the hot stove">
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M24 0H0V24" fill="none" stroke="#1C1814" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="60" y1="0" x2="540" y2="0">
+      <stop offset="0" stop-color="#F2ECE6" stop-opacity="0.15"/>
+      <stop offset="1" stop-color="#F2ECE6" stop-opacity="0.6"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="360" rx="18" fill="#0E0C0B"/>
+  <rect x="1" y="1" width="1198" height="358" rx="17" fill="url(#grid)" stroke="#2D2622"/>
+  <g transform="translate(72 64) scale(1.5)">
+    <rect width="64" height="64" rx="14" fill="#17130F" stroke="#2D2622"/>
+    <g fill="none" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M9 37H22" stroke="#F2ECE6"/><path d="M22 37L29 11" stroke="#FF5A1F"/>
+      <path d="M29 11L36 50L41 37" stroke="#7FD1FF"/><path d="M41 37H55" stroke="#F2ECE6" stroke-opacity="0.45"/>
+    </g>
+  </g>
+  <g fill="none" stroke-width="4.6" stroke-linecap="square" stroke-linejoin="miter">
+    <path transform="translate(196 70) scale(1.6)" d="M2 30V2H14L18 6V12L14 16H2M11 16L18 30" stroke="#F2ECE6"/>
+    <path transform="translate(237.6 70) scale(1.6)" d="M18 2H2V30H18M2 16H14" stroke="#F2ECE6"/>
+    <path transform="translate(279.2 70) scale(1.6)" d="M18 2H2V30M2 16H14" stroke="#F2ECE6"/>
+    <path transform="translate(320.8 70) scale(1.6)" d="M2 2V30H18" stroke="#F2ECE6"/>
+    <path transform="translate(362.4 70) scale(1.6)" d="M18 2H2V30H18M2 16H14" stroke="#F2ECE6"/>
+    <path transform="translate(404 70) scale(1.6)" d="M2 2L18 30M18 2L2 30" stroke="#FF5A1F"/>
+  </g>
+  <text x="198" y="152" fill="#A89D95" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="22">The hand off the hot stove. Contain first, explain after.</text>
+  <g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M60 268H540" stroke="url(#fade)"/>
+    <path d="M540 268L566 194" stroke="#FF5A1F"/>
+    <path d="M566 194L596 298L616 268" stroke="#7FD1FF"/>
+    <path d="M616 268H1140" stroke="#F2ECE6" stroke-opacity="0.35"/>
+  </g>
+  <circle cx="566" cy="194" r="6" fill="#FF5A1F"/>
+  <g fill="#A89D95" font-family="ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="13" letter-spacing="1.5">
+    <line x1="110" y1="282" x2="110" y2="292" stroke="#2D2622" stroke-width="2"/><text x="110" y="314" text-anchor="middle">LEAK</text>
+    <line x1="300" y1="282" x2="300" y2="292" stroke="#2D2622" stroke-width="2"/><text x="300" y="314" text-anchor="middle">FIRST USE</text>
+    <line x1="560" y1="282" x2="560" y2="292" stroke="#2D2622" stroke-width="2"/><text x="560" y="314" text-anchor="middle">ALERT</text>
+    <line x1="700" y1="282" x2="700" y2="292" stroke="#2D2622" stroke-width="2"/><text x="700" y="314" text-anchor="middle">CONTAIN</text>
+    <line x1="1040" y1="282" x2="1040" y2="292" stroke="#2D2622" stroke-width="2"/><text x="1040" y="314" text-anchor="middle">PROVEN DEAD</text>
+  </g>
+  <text x="1140" y="52" text-anchor="end" fill="#FFB224" font-family="ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace" font-size="13" letter-spacing="1.5">OPEN SOURCE · READ-ONLY UNTIL YOU SAY</text>
+</svg>
