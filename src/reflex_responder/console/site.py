@@ -75,81 +75,201 @@ def scoreboard(results: dict[str, Any]) -> list[dict[str, Any]]:
     return rows
 
 
-ARC_SVG = """<svg class="arc" viewBox="0 0 1000 220" role="img" aria-label="The reflex arc">
-<path class="calm" d="M20 140H430"/><path class="heat" d="M430 140L470 30"/>
-<path class="ice" d="M470 30L516 196L548 140"/><path class="after" d="M548 140H980"/>
-<g class="stages">
-<text x="60" y="186">LEAK</text><text x="250" y="186">FIRST USE</text><text x="440" y="20">ALERT</text>
-<text x="600" y="186">CONTAIN</text><text x="860" y="186">PROVEN DEAD</text></g></svg>"""
-
 MARK = """<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14"
 class="mbg"/><path class="mc" d="M9 37H22"/><path class="mh" d="M22 37L29 11"/>
 <path class="mi" d="M29 11L36 50L41 37"/><path class="ma" d="M41 37H55"/></svg>"""
 
+# The hero's picture: the mark's one nerve impulse at poster size, with the race's moments on it.
+ARC = """<svg class="arc" viewBox="0 0 560 440" role="img"
+aria-label="The reflex arc: the leak, first use, the alert, containment, proof it is dead">
+<path class="a-calm" d="M20 300H210"/><path class="a-heat" d="M210 300L285 50"/>
+<path class="a-ice" d="M285 50L370 400L420 300"/><path class="a-after" d="M420 300H540"/>
+<circle cx="70" cy="300" r="11"/><circle cx="210" cy="300" r="11"/>
+<circle cx="285" cy="50" r="11" class="c-amber"/><circle cx="370" cy="400" r="11" class="c-ice"/>
+<circle cx="510" cy="300" r="11" class="c-ice"/>
+<text x="70" y="342" text-anchor="middle">Leak</text>
+<text x="196" y="262" text-anchor="end">First use</text>
+<text x="306" y="44">Alert</text>
+<text x="392" y="410">Contained</text>
+<text x="540" y="342" text-anchor="end">Proven dead</text></svg>"""
+
+
+# How it works: the same impulse, with Reflex's four stages on it.
+FLOW = """<svg class="flow" viewBox="0 0 1000 150" role="img"
+aria-label="The reflex arc: the attacker's call rises, Reflex brings it down">
+<path class="f-calm" d="M10 110H230"/><path class="f-heat" d="M230 110L300 18"/>
+<path class="f-ice" d="M300 18L372 140L420 110"/><path class="f-after" d="M420 110H990"/>
+<circle cx="125" cy="110" r="9"/><circle cx="372" cy="140" r="9" class="c-ice"/>
+<circle cx="625" cy="110" r="9" class="c-ice"/><circle cx="875" cy="110" r="9" class="c-ice"/>
+</svg>"""
+
 STYLE = """
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--char); color: var(--bone); font: 16px/1.6 var(--body);
-  background-image: linear-gradient(#15110E 1px, transparent 1px),
-    linear-gradient(90deg, #15110E 1px, transparent 1px); background-size: 28px 28px; }
-a { color: var(--ice); }
-.sim { background: var(--amber); color: var(--char); text-align: center; padding: 7px 16px;
-  font: 700 12px/1.3 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
-.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
-header.hero { padding: 64px 0 24px; }
-.lockup { display: flex; align-items: center; gap: 18px; }
-.mark { width: 64px; height: 64px; }
+:root { color-scheme: light dark;
+  --ground: light-dark(#FFFFFF, #0E0C0B); --ink: light-dark(#15100C, #F2ECE6);
+  --muted: light-dark(#5E554F, #B5AAA2); --rule: light-dark(#E7E1DB, #2D2622);
+  --tint: light-dark(#F6F2EE, #17130F); --deep: #120A05; }
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-padding-top: 24px; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 17px/1.6 var(--body);
+  overflow-x: clip; }
+a { color: inherit; }
+code, pre { font-family: var(--mono); }
+code { overflow-wrap: anywhere; }
+.band { padding: clamp(48px, 7vw, 104px) max(5vw, 16px); }
+.in { max-width: 1240px; margin: 0 auto; }
+.sim { background: var(--amber); color: var(--deep); text-align: center; padding: 8px 16px;
+  font: 600 13px/1.4 var(--body); }
+h1, h2, h3, .word, .big { font-family: var(--display); font-weight: 700; }
+h2 { font-size: clamp(30px, 4.2vw, 50px); line-height: 1.05; margin: 0 0 14px; max-width: 22ch; }
+h3 { font-size: 23px; line-height: 1.15; margin: 0 0 6px; }
+.sub { color: var(--muted); margin: 0 0 28px; max-width: 68ch; }
+
+/* The hero: a heat field. The attacker's time is hot; Reflex's move is ice. */
+.hero { position: relative; overflow: hidden; background: var(--heat); color: var(--deep);
+  padding-top: 22px; }
+.hero a { color: var(--deep); }
+.top { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 40px;
+  align-items: center; margin-bottom: 8px; }
+.arc { width: 100%; height: auto; display: block; }
+.arc path { fill: none; stroke-width: 16; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 700; animation: draw 1.6s ease-out both; }
+.a-calm { stroke: var(--deep); stroke-opacity: .35; } .a-heat { stroke: var(--deep); animation-delay: .3s !important; }
+.a-ice { stroke: var(--ice); animation-delay: .6s !important; }
+.a-after { stroke: var(--ice); stroke-opacity: .75; animation-delay: .9s !important; }
+.arc circle { fill: var(--deep); stroke: var(--heat); stroke-width: 5; }
+.arc circle.c-amber { fill: var(--amber); } .arc circle.c-ice { fill: var(--ice); }
+.arc text { fill: var(--deep); font: 700 19px var(--body); }
+@keyframes draw { from { stroke-dashoffset: 700; } }
+.hero .in { position: relative; }
+nav { display: flex; align-items: center; justify-content: space-between; gap: 18px;
+  flex-wrap: wrap; margin-bottom: clamp(40px, 7vw, 96px); }
+.lockup { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+.mark { width: 44px; height: 44px; flex: none; }
 .mark path { fill: none; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
-.mbg { fill: var(--soot); stroke: var(--seam); } .mc { stroke: var(--bone); }
-.mh { stroke: var(--heat); } .mi { stroke: var(--ice); } .ma { stroke: var(--bone); stroke-opacity: .45; }
-.word { font: 700 64px/1 var(--display); letter-spacing: .14em; }
-.word b { color: var(--heat); font-weight: 700; }
-h1 { font: 700 44px/1.05 var(--display); text-transform: uppercase; letter-spacing: .03em;
-  margin: 34px 0 10px; max-width: 900px; }
-.lede { color: var(--ash); font-size: 19px; max-width: 760px; margin: 0; }
-.arc { width: 100%; height: auto; margin: 28px 0 8px; }
-.arc path { fill: none; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
-.arc .calm { stroke: var(--bone); stroke-opacity: .35; }
-.arc .heat { stroke: var(--heat); filter: drop-shadow(0 0 8px rgba(255,90,31,.6)); }
-.arc .ice { stroke: var(--ice); filter: drop-shadow(0 0 8px rgba(127,209,255,.5)); }
-.arc .after { stroke: var(--ice); stroke-opacity: .5; }
-.arc path { stroke-dasharray: 1200; animation: draw 2.2s ease-out backwards; }
-.arc .heat { animation-delay: .6s; } .arc .ice { animation-delay: .9s; } .arc .after { animation-delay: 1.2s; }
-@keyframes draw { from { stroke-dashoffset: 1200; } }
-.stages text { fill: var(--ash); font: 600 13px var(--mono); letter-spacing: .12em; }
-h2 { font: 700 26px/1.1 var(--display); text-transform: uppercase; letter-spacing: .06em;
-  margin: 64px 0 8px; }
-.sub { color: var(--ash); margin: 0 0 20px; max-width: 760px; }
-.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
-.step { background: var(--soot); border: 1px solid var(--seam); border-radius: 14px; padding: 18px; }
-.step b { display: block; font: 700 20px/1.2 var(--display); letter-spacing: .08em;
-  text-transform: uppercase; margin-bottom: 6px; }
-.step.h { box-shadow: inset 0 3px 0 var(--heat); } .step.i { box-shadow: inset 0 3px 0 var(--ice); }
-.step.a { box-shadow: inset 0 3px 0 var(--amber); } .step.b { box-shadow: inset 0 3px 0 var(--bone); }
-.step p { margin: 0; color: var(--ash); font-size: 14.5px; }
-table { width: 100%; border-collapse: collapse; background: var(--soot); border: 1px solid var(--seam);
-  border-radius: 14px; overflow: hidden; font-size: 14.5px; }
-th, td { text-align: left; padding: 12px 14px; border-top: 1px solid var(--seam); vertical-align: top; }
-th { border-top: 0; color: var(--ash); font: 600 11.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
-td.n { font: 700 18px var(--display); letter-spacing: .04em; white-space: nowrap; }
+.mbg { fill: var(--deep); } .mc { stroke: var(--bone); } .mh { stroke: var(--heat); }
+.mi { stroke: var(--ice); } .ma { stroke: var(--bone); stroke-opacity: .45; }
+.word { font-size: 30px; letter-spacing: .12em; line-height: 1; }
+nav ul { display: flex; flex-wrap: wrap; gap: 6px 22px; list-style: none; margin: 0; padding: 0;
+  font-weight: 600; font-size: 15.5px; }
+nav ul a { text-decoration: none; border-bottom: 2px solid transparent; }
+nav ul a:hover, nav ul a:focus-visible { border-bottom-color: var(--deep); }
+.hero h1 { font-size: clamp(40px, 6vw, 80px); line-height: .98; margin: 0 0 22px;
+  max-width: 15ch; letter-spacing: -.01em; }
+.lede { font-size: clamp(18px, 1.6vw, 21px); max-width: 60ch; margin: 0 0 32px; }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; }
+.btn { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px;
+  border-radius: 999px; font-weight: 700; text-decoration: none; border: 2px solid var(--deep); }
+.btn.solid { background: var(--deep); color: var(--bone) !important; }
+.btn:hover, .btn:focus-visible { outline: 3px solid var(--deep); outline-offset: 3px; }
+
+/* The finding, drawn: how long the attacker kept working access. */
+.duel { background: var(--deep); color: var(--bone); border-radius: 22px;
+  padding: clamp(20px, 3vw, 34px); margin-top: clamp(32px, 4vw, 56px); }
+.duel-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  margin-bottom: 18px; color: var(--ash); font-size: 14.5px; }
+.duel-head b { color: var(--bone); font-size: 16px; }
+.row { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr); gap: 8px 18px;
+  align-items: center; margin: 12px 0; }
+.who { font-weight: 700; line-height: 1.25; }
+.who small { display: block; font-weight: 400; color: var(--ash); font-size: 13.5px; }
+.track { position: relative; height: 44px; border-radius: 10px; background: #2A221D; }
+.track.cold { background: var(--ice); }
+.bar { position: absolute; inset: 0 auto 0 0; border-radius: 10px; background: var(--heat);
+  display: flex; align-items: center; justify-content: flex-end; padding: 0 12px;
+  color: var(--deep); font: 700 17px/1 var(--display); white-space: nowrap; }
+.bar.short { justify-content: flex-start; overflow: visible; }
+.bar.short span { position: absolute; left: calc(100% + 10px); color: var(--deep); }
+.ticks { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr); gap: 18px;
+  color: var(--ash); font: 12.5px var(--mono); }
+.ticks div { display: flex; justify-content: space-between; }
+.duel p { margin: 16px 0 0; color: var(--ash); font-size: 14.5px; max-width: 75ch; }
+
+/* Ruled figures. */
+.figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  border-top: 2px solid var(--ink); }
+.figs div { padding: 22px 22px 6px 0; }
+.big { display: block; font-size: clamp(46px, 6vw, 76px); line-height: 1; margin-bottom: 8px; }
+.figs p { margin: 0; color: var(--muted); font-size: 15.5px; max-width: 32ch; }
+.figs b { color: var(--ink); }
+
+/* How it works. */
+.tint { background: var(--tint); }
+.after { margin-top: 20px !important; }
+.btn.ink { background: var(--ink); border-color: var(--ink); color: var(--ground) !important; }
+.flow { width: 100%; height: auto; display: block; margin: 8px 0 10px; }
+.flow path { fill: none; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.f-calm { stroke: var(--ink); stroke-opacity: .3; } .f-heat { stroke: var(--heat); }
+.f-ice, .f-after { stroke: var(--ice); } .f-after { stroke-opacity: .7; }
+.flow circle { fill: var(--amber); stroke: var(--ground); stroke-width: 4; }
+.flow circle.c-ice { fill: var(--ice); }
+.stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 26px; }
+.stages p { margin: 0 0 10px; color: var(--muted); font-size: 15.5px; }
+.stages code { font-size: 13px; color: var(--ink); background: var(--tint); padding: 3px 7px;
+  border-radius: 6px; }
+
+/* Every way a credential gets out. */
+.plays { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+  gap: 0 48px; border-top: 1px solid var(--rule); }
+.play { padding: 22px 0; border-bottom: 1px solid var(--rule); display: grid;
+  grid-template-columns: 3.4em minmax(0, 1fr); gap: 0 16px; }
+.play .v { font: 700 15px/1.9 var(--display); color: var(--muted); }
+.play p { margin: 0 0 10px; color: var(--muted); font-size: 15.5px; }
+.play code { font-size: 13px; background: var(--tint); padding: 3px 7px; border-radius: 6px; }
+
+/* Measured in public: the races, on Arc's own night ground. */
+.proof { background: var(--char); color: var(--bone); }
+.proof .sub { color: var(--ash); }
+.proof h2 { margin-top: 0; }
+.proof section { margin-top: clamp(56px, 7vw, 88px); }
+.proof section > h2 { font-size: clamp(26px, 3vw, 36px); }
+.wide { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { text-align: left; padding: 13px 14px 13px 0; border-top: 1px solid var(--seam);
+  vertical-align: top; }
+th { color: var(--ash); font-weight: 600; font-size: 13px; border-top: 0; }
+td.n { font: 700 21px/1.1 var(--display); white-space: nowrap; }
+td small { display: block; color: var(--ash); font: 12.5px/1.5 var(--mono); }
 .hot { color: var(--heat); } .cold { color: var(--ice); } .amber { color: var(--amber); }
-td small { display: block; color: var(--ash); font: 12px var(--mono); }
-.races { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
-.race { background: var(--soot); border: 1px solid var(--seam); border-radius: 14px; padding: 16px 18px; }
-.race b { font: 700 20px/1.2 var(--display); letter-spacing: .08em; text-transform: uppercase; }
-.race p { color: var(--ash); margin: 4px 0 12px; font-size: 14px; }
-.race a { display: inline-block; margin-right: 8px; text-decoration: none; font: 600 12.5px/1 var(--mono);
-  border: 1px solid var(--seam); border-radius: 8px; padding: 8px 10px; }
-.race a.v3 { color: var(--char); background: var(--ice); border-color: var(--ice); }
-.race a:hover { border-color: var(--bone); }
-pre { background: #0A0908; border: 1px solid var(--seam); border-radius: 12px; padding: 16px 18px;
-  overflow-x: auto; font: 13.5px/1.7 var(--mono); color: var(--bone); }
-.trust { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
-.trust div { border-left: 3px solid var(--ice); padding: 2px 0 2px 14px; color: var(--ash); }
-.trust b { color: var(--bone); display: block; }
-footer { margin: 72px 0 40px; padding-top: 18px; border-top: 1px solid var(--seam); color: var(--ash);
-  font: 13px var(--mono); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
-@media (prefers-reduced-motion: reduce) { .arc path { animation: none; stroke-dashoffset: 0; } }
-@media (max-width: 700px) { .word { font-size: 44px; } h1 { font-size: 32px; } }
+.races { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 14px; margin-top: 20px; }
+.races .race { border: 1px solid var(--seam); border-radius: 16px; padding: 18px; }
+.races .race b { font: 700 21px/1.2 var(--display); }
+.races .race p { color: var(--ash); margin: 4px 0 14px; font-size: 14.5px; }
+.races a { display: inline-flex; align-items: center; min-height: 40px;
+  margin: 0 8px 8px 0; padding: 0 14px; border-radius: 999px; text-decoration: none;
+  font: 600 13.5px var(--mono); border: 1px solid var(--seam); color: var(--bone); }
+.races a.v3 { background: var(--ice); border-color: var(--ice); color: var(--deep); }
+.races a:hover, .races a:focus-visible { border-color: var(--bone); }
+
+/* Why you can trust it: Reflex's colour. */
+.trust { background: var(--ice); color: var(--deep); }
+.trust .sub { color: #1F3540; }
+.trust a { color: var(--deep); font-weight: 700; }
+.points { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 30px 40px; }
+.points h3 { font-size: 25px; }
+.points p { margin: 0; font-size: 16px; }
+.points code { white-space: nowrap; font-size: 13.5px; background: rgba(18,10,5,.09); padding: 2px 6px;
+  border-radius: 6px; }
+
+.try { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 36px; align-items: start; }
+pre { background: var(--deep); color: var(--bone); border-radius: 16px; padding: 20px 22px;
+  overflow-x: auto; font-size: 14px; line-height: 1.8; margin: 0; }
+pre .c { color: var(--ash); }
+footer { border-top: 1px solid var(--rule); padding: 26px max(5vw, 16px) 40px; color: var(--muted);
+  font-size: 14.5px; }
+footer .in { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+
+@media (max-width: 760px) {
+  .stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .top { grid-template-columns: minmax(0, 1fr); }
+  .arc { max-width: 420px; }
+  .row, .ticks { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .ticks span.pad { display: none; }
+  nav ul { font-size: 15px; gap: 4px 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .arc path { animation: none; } }
 """
 
 
@@ -456,6 +576,129 @@ measurement.</p>
 """
 
 
+def first_race(results: dict[str, Any]) -> dict[str, Any]:
+    """The hero's numbers, from the published v1.0 race: how long the attacker kept working
+    access unopposed and against Reflex (the principal-containing policy), and when it got
+    what it came for."""
+
+    def med(contender: str, key: str) -> tuple[float, int] | None:
+        vals = [
+            r[key] for r in results["matrix"] if r["contender"] == contender and r[key] is not None
+        ]
+        return (statistics.median(vals), len(vals)) if vals else None
+
+    races = sum(r["contender"] == "react-principal" for r in results["matrix"])
+    seeds = results["seeds"]
+    return {
+        "races": races,
+        "seeds": (seeds[0], seeds[-1]),
+        "horizon": med("unopposed", "seconds_exposed"),
+        "exposed": med("react-principal", "seconds_exposed"),
+        "alert": med("react-principal", "seconds_to_alert"),
+        "objective": med("react-principal", "seconds_to_objective"),
+    }
+
+
+def _clock(seconds: float) -> str:
+    s = round(seconds)
+    if s < 120:
+        return f"{s} s"
+    m = round(s / 60)
+    return f"{m} min" if m < 120 else f"{m // 60} h" + (f" {m % 60:02d} min" if m % 60 else "")
+
+
+def duel_css(first: dict[str, Any] | None) -> str:
+    if first is None or not (first["horizon"] and first["exposed"]):
+        return ""
+    pct = max(2.0, 100 * first["exposed"][0] / first["horizon"][0])
+    return f".bar.full {{ width: 100%; }} .bar.short {{ width: {pct:.1f}%; }}\n"
+
+
+def _duel(first: dict[str, Any] | None) -> str:
+    """The finding, drawn: one bar for an attacker unopposed, one against Reflex."""
+    if first is None or not (first["horizon"] and first["exposed"]):
+        return ""
+    horizon, exposed = first["horizon"][0], first["exposed"][0]
+    alert = first["alert"]
+    objective = first["objective"]
+    hours = round(horizon / 3600)
+    ticks = "".join(f"<span>{h} h</span>" for h in range(hours + 1))
+    note = (
+        f"Median of {first['races']} simulated races per row, held-out seeds "
+        f"{first['seeds'][0]} to {first['seeds'][1]}, eight attackers at two speeds."
+    )
+    if alert:
+        note += f" Reflex alerted in a median {_clock(alert[0])} ({alert[1]} of {first['races']})."
+    if objective:
+        note += (
+            f" In both rows the attacker still got what it came for in a median "
+            f"{_clock(objective[0])}: Reflex shortens the hours, not the first minute."
+        )
+    return f"""<div class="duel" role="figure" aria-label="How long a stolen key kept working">
+<div class="duel-head"><b>How long the attacker kept working access</b><span>Simulated · the v1.0 race</span></div>
+<div class="row"><div class="who">Nobody responds<small>the whole race</small></div>
+<div class="track"><div class="bar full">{_e(_clock(horizon))}</div></div></div>
+<div class="row"><div class="who">Reflex<small>contains, then you decide</small></div>
+<div class="track cold"><div class="bar short"><span>{_e(_clock(exposed))}</span></div></div></div>
+<div class="ticks"><span class="pad"></span><div>{ticks}</div></div>
+<p>{_e(note)}</p>
+</div>"""
+
+
+PLAYS = [
+    (
+        "v0.1",
+        "A key leaks",
+        "Whose it is, what it can reach, what it did since, and every key and identity it made.",
+        "reflex explain --aws-key-id AKIA…",
+    ),
+    (
+        "v0.2",
+        "Someone is using it",
+        "Reads the logs you already export. Learns each key's normal, alerts on the abuse.",
+        "reflex sense trail.json",
+    ),
+    (
+        "v0.4",
+        "It has to stop now",
+        "Switches the key and what it made off, reversibly, after a window you can veto.",
+        "reflex react --apply-due --execute",
+    ),
+    (
+        "v5.0",
+        "A worm takes every secret",
+        "Finds everything a poisoned action exposed and rotates readers first, so nothing is "
+        "stolen twice.",
+        "reflex outbreak plan",
+    ),
+    (
+        "v6.0",
+        "A vendor is breached",
+        "Lists what each third party holds, sees its tokens pulling data, hunts keys in the loot.",
+        "reflex vendor scope",
+    ),
+    (
+        "v7.0",
+        "An AI agent holds the keys",
+        "Who can steer each agent and what it would hand over, and the change that gates it.",
+        "reflex agents inventory",
+    ),
+    (
+        "v8.0",
+        "A person is phished",
+        "What a device code phish handed over in Entra, GitHub and AWS, evicted in the order "
+        "that holds.",
+        "reflex sessions scope",
+    ),
+    (
+        "v0.5",
+        "Prove it is over",
+        "Walks the owner through rotation and proves the old credential dead from the logs.",
+        "reflex heal verify",
+    ),
+]
+
+
 def index(
     results: dict[str, Any],
     races: list[tuple[str, str]],
@@ -463,9 +706,10 @@ def index(
     vendor: dict[str, Any] | None = None,
     agents: dict[str, Any] | None = None,
     sessions: dict[str, Any] | None = None,
+    first: dict[str, Any] | None = None,
 ) -> str:
     tokens = static("tokens.css").decode("utf-8")
-    style = tokens + STYLE
+    style = tokens + STYLE + duel_css(first)
     icon = "data:image/svg+xml;base64," + base64.b64encode(static("mark.svg")).decode()
     csp = (
         f"default-src 'none'; style-src 'sha256-{_sha(style)}'; img-src data:; "
@@ -489,6 +733,49 @@ def index(
     applied = sum(c["applied"] for c in corpus)
     v3 = [r for r in results["contested"] if r["contender"] == "react-v3"]
     lost = sum(r["winner"] == "attacker" for r in v3)
+    rows = {r["adversary"]: r for r in scoreboard(results)}
+    caught = rows["camouflage"]["react-v3"]
+    figs = [
+        (
+            f"{applied}",
+            f"innocent keys switched off in <b>{days:,}</b> days of normal activity across "
+            "held-out simulated companies.",
+        ),
+        (
+            f"{caught['alerted']}/{caught['races']}",
+            "races caught against an attacker who copied Reflex's own fingerprint to hide.",
+        ),
+    ]
+    if outbreak:
+        ob = {r["contender"]: r for r in outbreak_board(outbreak)}
+        o, manual = ob["react-v5"], ob["manual"]["re_stolen"]
+        figs.append(
+            (
+                f"{o['re_stolen']}",
+                f"rotated values stolen again in the outbreak race, against {manual} when "
+                "rotating from a list by hand.",
+            )
+        )
+    figs.append(("0", "new cloud operations since v1.0.0. The allowlists are pinned by a test."))
+    fig_html = "".join(f'<div><span class="big">{_e(n)}</span><p>{t}</p></div>' for n, t in figs)
+    plays = "".join(
+        f'<div class="play"><span class="v">{_e(v)}</span><div><h3>{_e(h)}</h3>'
+        f"<p>{_e(p)}</p><code>{_e(c)}</code></div></div>"
+        for v, h, p, c in PLAYS
+    )
+    proof = "\n".join(
+        s
+        for s in (
+            f"<section>{_sessions_section(sessions)}</section>" if sessions else "",
+            f"<section>{_agents_section(agents)}</section>" if agents else "",
+            f"<section>{_vendor_section(vendor)}</section>" if vendor else "",
+            f"<section>{_outbreak_section(outbreak)}</section>" if outbreak else "",
+        )
+        if s
+    )
+    proof = proof.replace("<table>", '<div class="wide"><table>').replace(
+        "</table>", "</table></div>"
+    )
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -497,49 +784,80 @@ def index(
 <meta http-equiv="Content-Security-Policy" content="{csp}">
 <meta name="referrer" content="no-referrer">
 <title>Reflex · The hand off the hot stove</title>
-<meta name="description" content="Reflex, an open-source responder for leaked and stolen cloud credentials. Contain first, explain after. Simulated results.">
+<meta name="description" content="Reflex, an open-source responder for leaked and stolen cloud credentials in AWS, Entra and GitHub. Contain first, explain after. Simulated results.">
 <link rel="icon" href="{icon}">
 <style>{style}</style>
 </head>
 <body>
 <div class="sim">Simulated. Reflex has never been run against a real account. Every number here comes from its race.</div>
-<div class="wrap">
-<header class="hero">
-<div class="lockup">{MARK}<div class="word">REFLE<b>X</b></div></div>
-<h1>The hand off the hot stove.</h1>
-<p class="lede">An open-source responder for leaked and stolen cloud keys, tokens and app secrets
-in AWS, Entra and GitHub. It contains first, with a move you can undo, then explains what
-happened and proves the old credential dead.</p>
-{ARC_SVG}
+
+<header class="hero band">
+<div class="in">
+<nav aria-label="Sections"><a class="lockup" href="#top" id="top">{MARK}<span class="word">REFLEX</span></a>
+<ul><li><a href="#how">How it works</a></li><li><a href="#covers">What it covers</a></li>
+<li><a href="#proof">The races</a></li><li><a href="#trust">Trust</a></li>
+<li><a href="#try">Try it</a></li><li><a href="{REPO}">GitHub</a></li></ul></nav>
+<div class="top"><div>
+<h1>Your leaked cloud key, switched off in minutes, not hours.</h1>
+<p class="lede">Reflex is a free, open-source responder for leaked and stolen keys, tokens and
+sessions in AWS, Microsoft Entra and GitHub. It reads the logs you already keep, contains with a
+move you can undo, then tells you whose key it was, what the attacker did, and proves the old one
+dead.</p>
+<div class="cta"><a class="btn solid" href="races/flooder-react-v3.html">Watch a race in Arc</a>
+<a class="btn" href="{REPO}">Read the code on GitHub</a></div>
+</div>
+{ARC}
+</div>
+{_duel(first)}
+</div>
 </header>
 
+<section class="band"><div class="in">
 <h2>Contain first. Explain after.</h2>
-<p class="sub">Read-only until you say otherwise. Every move is reversible, waits a ratify window
-you can veto, and goes through an allowlist.</p>
-<div class="steps">
-<div class="step a"><b>Sense</b><p>Reads exported logs, learns what each credential normally does, and alerts on the abuse: leaks, bursts from new places, blinding, footholds.</p></div>
-<div class="step h"><b>React</b><p>Switches the leaked credential and what it made off, after a window to veto. Caps keep room for the critical alert. Undo is one command.</p></div>
-<div class="step b"><b>Explain</b><p>Whose it is, what it can reach, what it did. Claims are graded: confirmed, possible, unknown. A missing log is a gap, never quiet.</p></div>
-<div class="step i"><b>Heal</b><p>Walks the owner through rotation and proves the old credential dead. Footholds and irreversible steps are asks for a human.</p></div>
-</div>
+<p class="sub">An attacker with a leaked key works at machine speed. People answer alerts at human
+speed, and the right console takes longer to find. Reflex is the hand that leaves the hot stove before the brain feels it:
+the fast, safe, reversible move comes first, the understanding after.</p>
+<div class="figs">{fig_html}</div>
+</div></section>
 
-<h2>The contested race</h2>
-<p class="sub">Six attackers who have read Reflex's source, each raced {len(seeds) * 2} times
-(held-out seeds {seeds[0]} to {seeds[-1]}, two speeds) against v2.0.0's behaviour and v3.0's.
-Simulated. Every race is published in the repository.</p>
-<table>
+<section class="band tint" id="how"><div class="in">
+<h2>One arc, from the leak to proof it is dead.</h2>
+<p class="sub">Every incident runs the same four stages. Each one stands alone: start read-only,
+measure the false alarms in shadow mode, then let it act.</p>
+{FLOW}
+<div class="stages">
+<div><h3>Sense</h3><p>Learns what each credential normally does from the logs you export, and
+alerts on the abuse: leaks, bursts from new places, blinding, footholds.</p><code>reflex sense</code></div>
+<div><h3>React</h3><p>Switches the credential and what it made off after a window you can veto.
+Caps keep room for the critical alert. Undo is one command.</p><code>reflex react</code></div>
+<div><h3>Explain</h3><p>Whose it is, what it can reach, what it did. Every claim is graded
+confirmed, possible or unknown. A missing log is a gap, never quiet.</p><code>reflex explain</code></div>
+<div><h3>Heal</h3><p>Walks the owner through rotation and proves the old credential dead.
+Irreversible steps stay asks for a human.</p><code>reflex heal</code></div>
+</div>
+</div></section>
+
+<section class="band" id="covers"><div class="in">
+<h2>Every way a credential gets out.</h2>
+<p class="sub">Keys are pasted into code and stolen from laptops, worms take every secret in a
+pipeline, vendors are breached, AI agents are steered, and people are phished. One responder,
+one set of rails, for all of it.</p>
+<div class="plays">{plays}</div>
+</div></section>
+
+<section class="band proof" id="proof"><div class="in">
+<h2>Measured in public. Losses included.</h2>
+<p class="sub">Every claim on this page comes from a simulated race that anyone can replay from
+its seed. Six attackers who have read Reflex's source raced {len(seeds) * 2} times each
+(held-out seeds {seeds[0]} to {seeds[-1]}, two speeds) against v2.0.0's behaviour and v3.0's.</p>
+<div class="wide"><table>
 <tr><th>Adversary</th><th>Measure</th><th>v2.0.0</th><th>v3.0</th></tr>
 {board}
-</table>
-<p class="sub">On {days:,} benign credential-days of held-out synthetic organisations, v3.0
-switched off {applied} credentials that were never attacked. The attacker still reaches its
-objective in {lost} of v3.0's {len(v3)} races: logs take minutes. Losses are published beside
-the wins.</p>
-
-{_sessions_section(sessions) if sessions else ""}
-{_agents_section(agents) if agents else ""}
-{_vendor_section(vendor) if vendor else ""}
-{_outbreak_section(outbreak) if outbreak else ""}
+</table></div>
+<p class="sub after">On {days:,} benign credential-days of held-out synthetic
+organisations, v3.0 switched off {applied} credentials that were never attacked. The attacker still reaches its objective in {lost} of v3.0's {len(v3)} races: logs take minutes. Losses are published beside the wins.</p>
+{proof}
+<section>
 <h2>Open Arc on a race</h2>
 <p class="sub">Arc is Reflex's console: the incident as the reflex arc runs, a timeline where
 every log record travels from the attacker's call to when a responder could read it, the blast
@@ -547,24 +865,36 @@ radius, the queue, the gaps and the asks. These are seed {SEED}, at machine spee
 <div class="races">
 {"".join(cards)}
 </div>
+</section>
+</div></section>
 
-<h2>Try it</h2>
-<pre>uv sync
-uv run reflex race run --attacker flooder --contender react-v3 --seed {SEED} --out race
+<section class="band trust" id="trust"><div class="in">
+<h2>Built to be trusted with the keys.</h2>
+<p class="sub">An automatic responder is only worth running if you can say exactly what it will
+never do.</p>
+<div class="points">
+<div><h3>Read-only by construction</h3><p>Every cloud call goes through an allowlist. The only writes are reversible containment, with <code>mode: react</code>, a matching scope and <code>--execute</code>.</p></div>
+<div><h3>Secrets never persist</h3><p>A leaked secret lives in memory only. Reflex keeps its kind, a fingerprint and four characters at each end.</p></div>
+<div><h3>Signed releases</h3><p>Every release from v3.0.0 is built from its tag and attested. <a href="{REPO}/blob/main/docs/verify-release.md">Verify one</a>.</p></div>
+<div><h3>Honest numbers</h3><p>Simulated, and said so on every page. Losses published beside wins. Live: not measured.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="try"><div class="in try">
+<div><h2>Run a race on your laptop.</h2>
+<p class="sub">No cloud account needed. A simulated attacker against Reflex's real pipeline, then
+Arc on the result. <code>reflex console</code> serves on 127.0.0.1 with a per-run token, answers
+only GET, and changes nothing.</p>
+<a class="btn ink" href="{REPO}">Get the code</a></div>
+<pre><span class="c"># Python 3.12 and uv</span>
+git clone {REPO}.git
+cd reflex &amp;&amp; uv sync
+uv run reflex race run --attacker flooder \\
+  --contender react-v3 --seed {SEED} --out race
 uv run reflex console race</pre>
-<p class="sub">No cloud account needed. <code>reflex console</code> serves on 127.0.0.1 with a
-per-run token, answers only GET, and changes nothing.</p>
+</div></section>
 
-<h2>Why you can trust it</h2>
-<div class="trust">
-<div><b>Read-only by construction</b>Every cloud call goes through an allowlist; the only writes are reversible containment, with <code>mode: react</code>, a matching scope and <code>--execute</code>.</div>
-<div><b>Secrets never persist</b>A leaked secret lives in memory only. Reflex keeps its kind, a fingerprint and four characters at each end.</div>
-<div><b>Signed releases</b>Every release from v3.0.0 is built from its tag and attested. <a href="{REPO}/blob/main/docs/verify-release.md">Verify one</a>.</div>
-<div><b>Honest numbers</b>Simulated, and said so. Losses published beside wins. Live: not measured.</div>
-</div>
-
-<footer><span>Reflex {_e(__version__)} · MIT · Daniel Guillaumont</span><a href="{REPO}">{_e(REPO.removeprefix("https://"))}</a></footer>
-</div>
+<footer><div class="in"><span>Reflex {_e(__version__)} · MIT · Daniel Guillaumont</span><a href="{REPO}">{_e(REPO.removeprefix("https://"))}</a></div></footer>
 </body>
 </html>
 """
@@ -577,6 +907,7 @@ def build(
     vendor_path: Path | None = None,
     agents_path: Path | None = None,
     sessions_path: Path | None = None,
+    first_path: Path | None = None,
 ) -> list[Path]:
     """Write the showroom to ``out``. Returns the pages written."""
     results = json.loads(results_path.read_text("utf-8"))
@@ -584,6 +915,7 @@ def build(
     vendor = json.loads(vendor_path.read_text("utf-8")) if vendor_path else None
     agents = json.loads(agents_path.read_text("utf-8")) if agents_path else None
     sessions = json.loads(sessions_path.read_text("utf-8")) if sessions_path else None
+    first = first_race(json.loads(first_path.read_text("utf-8"))) if first_path else None
     out.mkdir(parents=True, exist_ok=True)
     (out / "races").mkdir(exist_ok=True)
     races = [(a, c) for a in ADVERSARIES for c in CONTENDERS]
@@ -653,7 +985,9 @@ def build(
                 pages.append(page)
     home = out / "index.html"
     home.write_text(
-        index(results, races, outbreak, vendor, agents, sessions), encoding="utf-8", newline="\n"
+        index(results, races, outbreak, vendor, agents, sessions, first),
+        encoding="utf-8",
+        newline="\n",
     )
     (out / ".nojekyll").write_text("", encoding="utf-8")
     return [home, *pages]

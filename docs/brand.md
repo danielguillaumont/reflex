@@ -77,7 +77,25 @@ System fonts only: no web fonts, no requests.
   "no activity".
 - Every simulated number says **Simulated**.
 
+## The showroom and the banner
+
+Arc is the war room, so it stays dark. The showroom and the README banner are the daylight face,
+and they lead with colour fields rather than a dark page with bright accents:
+
+- **The heat field** is the first screen: the attacker's colour, filling the page edge to edge,
+  with `#120A05` ink on it. Its picture is the reflex arc at poster size, labelled with the race's
+  own moments, and the finding drawn as two bars: how long the attacker kept working access with
+  nobody responding, and against Reflex. On heat, the rise is drawn in ink and the fall in ice.
+- **White (night: `--char`)** carries the explaining: figures set large on one rule, the arc's
+  four stages, every way a credential gets out.
+- **Arc's night ground** carries the proof: every race, losses included.
+- **The ice field** carries trust: what Reflex will never do. Ice is Reflex's colour.
+
+Headlines state a finding or a point in sentence case, not a slogan in tracked capitals. A number
+on the showroom comes from a published result and says Simulated.
+
 ## Motion
 
-One pulse when something new arrives, nothing that loops for its own sake. With
+One pulse when something new arrives, nothing that loops for its own sake. On the showroom, the
+arc draws itself once on load. With
 `prefers-reduced-motion`, nothing moves.

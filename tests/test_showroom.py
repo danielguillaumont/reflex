@@ -23,7 +23,7 @@ RESULTS = ROOT / "docs" / "results-v3.0.json"
 @pytest.fixture(scope="module")
 def site(tmp_path_factory: pytest.TempPathFactory) -> Path:
     out = tmp_path_factory.mktemp("site")
-    build(out, RESULTS)
+    build(out, RESULTS, first_path=ROOT / "docs" / "results-v1.0.json")
     return out
 
 
@@ -50,6 +50,9 @@ def test_home_links_resolve_and_go_nowhere_else(site: Path) -> None:
     home = (site / "index.html").read_text("utf-8")
     for href in re.findall(r'href="([^"]+)"', home):
         if href.startswith("data:"):
+            continue
+        if href.startswith("#"):  # an in-page anchor must name an id on the page
+            assert f'id="{href[1:]}"' in home, href
             continue
         if href.startswith("https://"):
             assert href.startswith(REPO), href
@@ -122,3 +125,15 @@ def test_pages_workflow_is_pinned_and_deploys_from_main_only() -> None:
     assert "pages: write" in text
     assert "scripts/build_site.py" in text
     assert "needs.check.outputs.enabled == 'true'" in text  # off until the owner turns it on
+
+
+def test_home_leads_with_the_published_finding(site: Path) -> None:
+    from reflex_responder.console.site import first_race
+
+    home = (site / "index.html").read_text("utf-8")
+    first = first_race(json.loads((ROOT / "docs" / "results-v1.0.json").read_text("utf-8")))
+    assert first["horizon"][0] == 21600  # unopposed: the whole six-hour race
+    assert first["exposed"][0] < first["horizon"][0] / 4
+    assert "How long the attacker kept working access" in home
+    assert "Reflex shortens the hours, not the first minute" in home  # the loss, beside the win
+    assert 'style="' not in home  # the CSP allows one stylesheet by hash, no inline styles

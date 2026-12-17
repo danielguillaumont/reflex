@@ -5,6 +5,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The showroom, rebuilt around one finding. The first screen is a heat field showing the reflex arc
+  labelled with the race's moments, plus how long a stolen key kept working in the v1.0 race:
+  the whole six hours unopposed, a median 45 minutes against Reflex. The honest catch sits beside
+  it: the attacker still got what it came for in about a minute.
+- The rest of the page:
+  - large figures on one rule;
+  - the four stages on the arc;
+  - every way a credential gets out, with its command;
+  - every race, losses included, on Arc's night ground;
+  - what Reflex will never do, on an ice field.
+- The page follows the light or dark setting of the reader's system, still loads nothing from
+  elsewhere and runs no script. Its security policy allows one stylesheet by hash and no inline
+  style.
+- The README banner and docs/brand.md follow the same identity.
+
 ## [8.0.0] - 2026-12-17
 
 ### Added
