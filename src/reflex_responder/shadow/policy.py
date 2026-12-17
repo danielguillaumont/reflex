@@ -46,6 +46,8 @@ DETECTOR_PROVIDERS: dict[str, tuple[str, ...]] = {
     "RFX-S-012": ("aws", "entra", "github"),
     "RFX-S-017": ("aws", "entra"),  # v7.0; what neither can contain raises a signal no rule acts on
     "RFX-S-018": ("aws",),
+    "RFX-S-019": ("entra",),  # v8.0: a person, not a credential; only a person can act
+    "RFX-S-020": ("entra", "github"),
 }
 MAX_RATIFY = timedelta(hours=24)
 
@@ -67,6 +69,8 @@ def provider_of(source: str) -> str:
 def credential_kind(credential: str, source: str) -> str:
     """What an action can act on: matches ``applies_to`` in the action catalog."""
     provider = provider_of(source)
+    if credential.startswith("person:"):  # v8.0: a phished person
+        return "person"
     if provider == "aws":
         return "session" if credential.startswith("ASIA") else "access-key"
     return {"entra": "app-secret", "github": "token"}.get(provider, "unknown")

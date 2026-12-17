@@ -54,6 +54,11 @@ def next_command(source: str, credential: str, principal: str | None, leaked_at:
     """The Explain handoff. Explain needs the credential itself for GitHub and Entra, so those
     read it from standard input; placeholders in <> are things the logs don't say."""
     at = f"--leaked-at {_iso(leaked_at)}"
+    if credential.startswith("person:"):  # v8.0: a phished person, not a credential
+        return (
+            "reflex sessions scope <sign-ins, audit, GitHub audit and Identity Center logs> "
+            "--users users.json --out sessions/"
+        )
     if source == "cloudtrail":
         return f"reflex explain --aws-key-id {credential} {at}"
     if source.startswith("github"):

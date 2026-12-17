@@ -13,6 +13,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   log's OAuth tokens and IAM Identity Center events, read into what each phished person's
   attacker holds: devices, methods, sessions, OAuth tokens, portal and role sessions, graded.
   Missing exports are gaps. [docs/sessions.md](docs/sessions.md).
+- Signals for phished people (v8.0 H2): `RFX-S-019` phished sign-in (a first device code
+  sign-in) and `RFX-S-020` a device, security info or new GitHub token after a risky sign-in.
+  People's sign-ins are kept apart from credential events. `--users` on sense, shadow and react;
+  two Tier 2 asks (`entra.evict_person`, `github.evict_person`) and the rules that use them.
 
 ## [7.0.0] - 2026-12-17
 

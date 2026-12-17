@@ -63,3 +63,25 @@ networks and times, and no other part of a sign-in record. No token value is eve
 
 Field names were checked against the vendors' docs on 2026-12-17; the ones that weren't
 confirmed carry `TODO(verify)` in `sessions/signins.py`.
+
+## 2. Signals
+
+Sense reads people's sign-ins and audit records alongside everything else, but keeps them apart:
+no credential detector sees a person's sign-in. Two detectors use them
+([detectors.md](detectors.md)):
+
+- `RFX-S-019`, phished sign-in: a person's first device code sign-in. High when it is to the
+  Microsoft Authentication Broker or its session is used from another network within the hour.
+- `RFX-S-020`, foothold after a risky sign-in: a device, security info or a new GitHub token with
+  `workflow` scope within 24 hours of a risky sign-in.
+
+```bash
+uv run reflex sense entra-signins.json entra-audit.json github-audit.jsonl --users users.json
+```
+
+Without `--users`, a GitHub token can't be joined to its person, and Sense says so. No reversible
+action exists for a person's sign-in, so the example policy asks: `entra.evict_person` and
+`github.evict_person` are Tier 2 and print `reflex sessions scope`, then `plan`. Twelve fake
+people doing ordinary things (`fixtures/sessions/benign`) raise neither. GitHub-only phishing,
+with no Entra sign-in before it, raises neither: `reflex sessions scope` finds it from the
+incident's networks.
