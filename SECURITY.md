@@ -47,6 +47,12 @@ Especially welcome:
   no value it finds and checks every file it writes. A way to get a value from an export into
   any output, or to make scope call a grant Confirmed on a publisher name alone, is especially
   welcome.
+- **v7.0 adds no operation.** `agents/` reads files you copy, imports nothing that can reach a
+  cloud, and runs no process: it never starts an agent or a configured server. Agent configs
+  hold secrets in plain text; Reflex keeps only key IDs, hashed tokens and fingerprints, and
+  checks every file it writes. `RFX-S-017` containment goes through v0.4's Tier 1 action and
+  every existing guard. A way to get a value from a config into any output, or to make scope
+  call a run Confirmed that the incident doesn't name, is especially welcome.
 - **Your credentials only.** Reflex is for investigating credentials that belong to your own
   organization, using a least-privilege responder identity.
 

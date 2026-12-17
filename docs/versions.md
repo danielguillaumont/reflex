@@ -274,3 +274,38 @@ In the simulated vendor race, `react-v6` blocked each grant before rotating what
 of 10 races and had everything dead in a median 5.2 hours; 36 keys from the loot were used
 before it could act, published as a loss. Acting on the vendor's notice never finished. See
 [results-v6.0.md](results-v6.0.md).
+
+## v7.0: Agents
+
+**Agents:** when an AI agent holds your keys. Reflex lists every agent in MCP configs, `.env`
+files and workflows, what each holds and who can steer it, turns an injection or an infected
+machine into the outbreak list, alerts on an outsider starting an agent and on a key harvesting
+secrets, and prints the change that removes each risk.
+
+```bash
+uv run reflex agents inventory --configs configs/ --workflows workflows/ \
+  --agents agents.yaml --inventory inventory.yaml --reach reach.yaml --out agents/
+uv run reflex agents harden --agents agents/ --out agents/
+uv run reflex agents check --agents agents/
+uv run reflex agents scope --agents agents/ --runs runs.json --members members.json \
+  --incident incident.yaml --reach reach.yaml --out outbreak/
+uv run reflex sense trail.json runs.json --agents agents/ --members members.json
+uv run reflex race bench --release 7.0 --out race-bench-v7
+```
+
+- **Inventory:** a step is an agent only when `agents.yaml` names its action or model secret;
+  held credentials by key ID, hashed token or fingerprint; who can steer it from its triggers
+  and any `author_association` gate; risks injectable, plaintext, long-lived, reader, shared.
+- **Scope:** a non-member's run of an injectable agent exposes what it held, Confirmed only when
+  the incident names the run or account; an infected machine's configs are Confirmed; written
+  in the v5.0 format.
+- **Signals:** `RFX-S-017` (agent started by an outsider) and `RFX-S-018` (secret harvest); the
+  example policy contains an AWS key on both.
+- **Harden:** a snippet per risk, never applied; `agents check` fails CI on injectable or
+  plaintext.
+- **Arc:** a ninth view, Agents, and the agent race on the showroom.
+
+In the simulated agent race, `react-v7` cut the credentials stolen from 87 to 37 across 10 races
+and had everything stolen dead in a median 51 minutes, but switched off 81 keys nobody had
+stolen, published as a loss. After `reflex agents harden` there were no false containments and
+24 credentials stolen. See [results-v7.0.md](results-v7.0.md).

@@ -30,6 +30,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Arc's ninth view, Agents (v7.0 G6): an inventory's agents, who can steer them and their
   risks, or an agent race with every false containment. The showroom adds the agent race's
   scoreboard and Arc on each contender.
+- The v7.0 gate (G7): `tests/test_v7_gate.py`, release notes, README, versions, SECURITY and
+  threat model.
 
 ## [6.0.0] - 2026-12-17
 

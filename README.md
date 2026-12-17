@@ -43,7 +43,11 @@ GitHub go with it, Reflex lists what every third party holds, sees those tokens 
 data, finds the keys in what was taken before the attacker uses them, and blocks each grant
 before rotating what it could read.
 
-> **Honest status:** v6.0.0 is released. Reflex has **never been run against a real account**.
+And when an AI agent holds your keys, Reflex lists every agent, what it holds and who can steer
+it, alerts when a stranger starts one or a key starts harvesting secrets, and prints the change
+that stops anyone outside your org from steering it.
+
+> **Honest status:** v7.0.0 is released. Reflex has **never been run against a real account**.
 > Everything is tested against fake, simulated cloud accounts, and every number in this repo
 > comes from that simulation. Live results are marked "not measured".
 
@@ -59,6 +63,8 @@ Reflex's console:
 - **Queue, gaps and asks:** what Reflex did, what it couldn't see, and what needs a human.
 - **Outbreak:** many keys stolen at once, wave by wave, until every one is dead.
 - **Vendor:** what each third party holds, and how long each stolen grant and key worked.
+- **Agents:** each AI agent, who can steer it, and how long each credential stolen through it
+  worked.
 
 ## Try it in two minutes
 
@@ -111,6 +117,7 @@ flowchart LR
 | Heal | `reflex heal` | A step-by-step plan to replace the key, then proof the old one no longer works |
 | Outbreak | `reflex outbreak` | Many keys stolen at once by a poisoned action or package: finds every one, rotates readers first so nothing is stolen back, and says when it is over |
 | Vendor | `reflex vendor` | A breached vendor's tokens: lists every third party's grants and reach, hunts its tokens in your logs, finds the keys in what was taken, and scopes it all for the outbreak plan |
+| Agents | `reflex agents` | AI agents holding keys: lists who can steer each one and what it holds, scopes an injection or an infected laptop, and prints the fix for each risk |
 | See | `reflex console` | Arc: all of the above as a local, read-only console |
 | Test | `reflex race` | Races simulated attackers against Reflex and publishes every result, losses included |
 
@@ -118,6 +125,20 @@ It covers **AWS**, **Microsoft Entra** and **GitHub**. It also recognises OpenAI
 Hugging Face API keys and npm and PyPI tokens, and writes a rotation plan for them.
 
 ## Results at a glance
+
+**The agent race (v7.0).** An attacker steers a simulated org's AI agent with a comment or a pull
+request. Within seconds it uses the agent's AWS key, reads every secret it can and leaves
+footholds. Strangers start the same agents all day, for good reasons. Ten races each:
+
+| Response | Credentials stolen | False containments | Everything stolen dead (median) |
+|---|---|---|---|
+| Rotate when the theft is reported | 87 | 0 | never (6 of 10 races) |
+| v6.0's React: contain a key once it is used | 87 | 0 | 166 min |
+| **v7.0: also contain when an outsider starts an agent** | **37** | **81** | **51 min** |
+| **v7.0 after `reflex agents harden`** | **24** | **0** | **55 min** |
+
+Acting on who started a run stops most thefts, and also switches off keys nobody stole. Gating
+the agents removes those false containments. See [docs/results-v7.0.md](docs/results-v7.0.md).
 
 **The vendor race (v6.0).** A vendor is breached and its tokens into a simulated company go with
 it. The attacker pulls Salesforce, searches what it took for keys and uses them within minutes;
@@ -202,6 +223,7 @@ GitHub Actions, and plain JavaScript and SVG for the console.
 | v4.0 | The Arc | A brand, the Arc console, and the showroom |
 | v5.0 | Outbreak | Many keys stolen at once: scope, waves, outbreak mode, proof it's over |
 | v6.0 | Third Party | A breached vendor's tokens: grants, Salesforce pulls, loot, the vendor race |
+| v7.0 | Agents | AI agents holding keys: inventory, injection scope, two detectors, hardening, the agent race |
 
 Details and commands for each: [docs/versions.md](docs/versions.md) · release notes:
 [docs/release-notes/](docs/release-notes/) · the full plan: [BUILD_PLAN.md](BUILD_PLAN.md).
