@@ -35,3 +35,9 @@ def md_text(value: object, limit: int = LIMIT) -> str:
     """``value`` as plain text inside Markdown: no link, image, HTML, heading, code span or
     table cell can come out of it, and a URL in it no longer works as one."""
     return _MARKUP.sub(r"\\\1", defanged(value, limit))
+
+
+def md_own(value: object, limit: int = LIMIT) -> str:
+    """Reflex's own text, whose parts from logs were defanged when it was written, inside
+    Markdown: one line and no markup, but its own ``file://`` arguments keep working."""
+    return _MARKUP.sub(r"\\\1", one_line(value, limit))

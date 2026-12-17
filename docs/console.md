@@ -32,6 +32,7 @@ case folder it came from.
 | 8 | **Vendor** | v6.0: a third party's grants coloured by reach with their standing risks, the hunt's matches, and the credentials loot found (values never kept). On a vendor race: how long each grant and stolen key worked, and what happened ([vendor.md](vendor.md)) |
 | 9 | **Agents** | v7.0: each AI agent, who can steer it, what it holds (values never kept) and its risks, with the commands to harden and check. On an agent race: the org's agents, how long each stolen credential worked, the footholds, and every false containment ([agents.md](agents.md)) |
 | 0 | **Sessions** | v8.0: each phished person, what the attacker holds (devices, methods, sessions, OAuth tokens, portal and role sessions, graded), and the eviction steps in order with the next `mark` command; status and gaps. On a session race: how long each foothold worked, every step and every time the attacker got back in ([sessions.md](sessions.md)) |
+| T | **Trust** | v9.0: every AWS role and Entra application a GitHub token can mint into, coloured by reach, with the subjects each minted for, which the narrowed trust keeps, and the close steps in order with the next `mark` command; status and gaps. On a trust race: when the attacker had each role, every revoke and narrowing, and every deploy a narrowed trust refused ([trust.md](trust.md)) |
 
 Ctrl-K (or `/`) opens the palette: jump to a view, find a credential, copy a command. `?` lists
 the keys. Colour follows the brand: heat is the attacker, ice is Reflex, amber is look here.
@@ -49,6 +50,7 @@ the keys. Colour follows the brand: heat is the attacker, ice is Reflex, amber i
 | An outbreak (v5.0) | `exposure.json`, `plan.json`, `marks.jsonl` (`reflex outbreak`), `outbreak.json` (a declaration, in the state folder), `prove-dead.json` (Heal), `outbreak-race.json` (`reflex race outbreak`) |
 | A third party (v6.0) | `grants.json` (`reflex vendor grants`), `hunt.json` (`reflex vendor hunt`), `loot.jsonl` (`reflex vendor loot`), `vendor-race.json` (`reflex race vendor`) |
 | AI agents (v7.0) | `agents.json` (`reflex agents inventory`), `agent-race.json` (`reflex race agents`) |
+| Trusts (v9.0) | `trust.json` (`reflex trust map`), `close.json` and `close-status.json` (`reflex trust close`, `status`), `trust-race.json` (`reflex race trust`) |
 
 Whatever isn't there is listed as **not read**. A missing source is a gap, not a sign that
 nothing happened. `--policy reflex.yaml` adds the policy's caps to the Queue view; a race
@@ -97,6 +99,8 @@ uv run python scripts/build_site.py --out _site
   seed 111 the attacker never steers an agent).
 - The session race (v8.0): its scoreboard from `docs/results-v8.0.json`, and
   `races/sessions-<contender>.html`, Arc's Sessions view on each contender's race at seed 111.
+- The trust race (v9.0): its scoreboard from `docs/results-v9.0.json`, and
+  `races/trust-<contender>.html`, Arc's Trust view on the `squat` race at seed 111.
 
 Every page says Simulated. Nothing loads from elsewhere. `.github/workflows/pages.yml` builds it
 on every push to `main` and deploys it to GitHub Pages, with each action pinned by commit. It

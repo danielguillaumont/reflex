@@ -14,7 +14,8 @@
     { id: "outbreak", key: "7", name: "Outbreak", hint: "Every exposed credential, wave by wave" },
     { id: "vendor", key: "8", name: "Vendor", hint: "Third parties: what they hold, what was taken" },
     { id: "agents", key: "9", name: "Agents", hint: "AI agents: what they hold, who can steer them" },
-    { id: "sessions", key: "0", name: "Sessions", hint: "Phished people: what the attacker holds, and the order to evict it" }
+    { id: "sessions", key: "0", name: "Sessions", hint: "Phished people: what the attacker holds, and the order to evict it" },
+    { id: "trust", key: "t", name: "Trust", hint: "GitHub trusts: what each role accepts, who minted, and the order to close it" }
   ];
   var B = null;
   var current = "arc";
@@ -213,6 +214,7 @@
     if (id === "vendor") { var vv = B.vendor; return vv ? String(vv.source === "race" ? (vv.outcome || {}).loot_used || "" : count(vv.hits, function (x) { return x.grade === "confirmed"; }) + count(vv.loot, function (x) { return x.grade === "confirmed"; }) || "") : ""; }
     if (id === "agents") { var ga = B.agents; return ga ? String(ga.source === "race" ? (ga.outcome || {}).keys_used || "" : count(ga.agents, function (a) { return a.injectable; }) || "") : ""; }
     if (id === "sessions") { var gs = B.sessions; return gs ? String(gs.source === "race" ? (gs.outcome || {}).phished || "" : count(gs.steps, function (x) { return !x.done_at || x.reopened; }) || "") : ""; }
+    if (id === "trust") { var gt = B.trust; return gt ? String(gt.source === "race" ? (gt.outcome || {}).roles_reached || "" : count(gt.trusts, function (x) { return (x.fails || []).length; }) || "") : ""; }
     if (id === "outbreak") { var o = B.outbreak; return o ? String(count(o.tiles, function (x) { return OB_OPEN[x.state]; }) || "") : ""; }
     return "";
   }
@@ -227,7 +229,7 @@
     });
     stopPlay();
     main.replaceChildren();
-    ({ arc: viewArc, timeline: viewTimeline, blast: viewBlast, queue: viewQueue, gaps: viewGaps, asks: viewAsks, outbreak: viewOutbreak, vendor: viewVendor, agents: viewAgents, sessions: viewSessions })[id]();
+    ({ arc: viewArc, timeline: viewTimeline, blast: viewBlast, queue: viewQueue, gaps: viewGaps, asks: viewAsks, outbreak: viewOutbreak, vendor: viewVendor, agents: viewAgents, sessions: viewSessions, trust: viewTrust })[id]();
     main.focus({ preventScroll: true });
   }
 
@@ -1148,6 +1150,147 @@
     var tl = el("div", "panel");
     tl.appendChild(el("h2", null, "What happened"));
     (v.events || []).forEach(function (e) {
+      tl.appendChild(add(el("div", "ob-do"), el("code", null, String(e.at || "").slice(5, 10) + " " + clock(e.at)), el("span", e.who === "attacker" ? "hot" : e.who === "reflex" ? "cold" : "sub", "  " + e.who + ": "), el("span", null, e.what)));
+    });
+    if (!(v.events || []).length) tl.appendChild(empty("Nothing happened."));
+    main.appendChild(tl);
+  }
+
+  // -- Trust (v9.0) ----------------------------------------------------------------------------
+
+  var REACH = { any: "hot", owner: "hot", repo: "amber", unknown: "amber", exact: "cold", "repo-pr": "amber", "by-name": "hot" };
+
+  function viewTrust() {
+    var v = B.trust;
+    main.appendChild(heading("Trust", "A GitHub token is a credential without a key. Each role trusts some of GitHub; close the trust before revoking what it minted, or the attacker mints again."));
+    if (!v) { main.appendChild(empty("No trusts in this folder: no trust.json or trust race. Run reflex trust map.")); return; }
+    if (v.source === "race") { trustRace(v); return; }
+    var trusts = v.trusts || [], steps = v.steps || [];
+    var bad = count(trusts, function (t) { return (t.fails || []).length; });
+    var open = count(steps, function (x) { return !x.done_at || x.reopened; });
+    var row = el("div", "tiles");
+    add(row,
+      tile("GitHub trusts", String(trusts.length), "cold", v.other ? v.other + " other federated trust(s)" : "AWS roles and Entra applications"),
+      tile("Too wide", String(bad), bad ? "hot" : "cold", "fail reflex trust check"),
+      tile("Warnings", String(count(trusts, function (t) { return (t.warns || []).length && !(t.fails || []).length; })), "amber", "by name, no audience, wildcards"),
+      tile("Steps open", v.planned ? open + " / " + steps.length : "-", open ? "amber" : "cold", v.planned ? "narrow, revoke, review" : "no close plan yet"),
+      tile("Held", v.held === true ? "Yes" : v.held === false ? "No" : "-", v.held === true ? "cold" : "amber", v.held === null || v.held === undefined ? "no status yet" : "from the logs after the marks"));
+    main.appendChild(row);
+    var dir = dirOf("trust_map");
+    var sorted = trusts.slice().sort(function (a, b) { return (b.fails || []).length - (a.fails || []).length; });
+    var grid = el("div", "ob-grid");
+    sorted.forEach(function (t) {
+      var cls = (t.fails || []).length ? "hot" : (t.warns || []).length ? "amber" : "cold";
+      var cell = el("div", "ob-cell " + cls);
+      add(cell, el("div", "ob-state", t.provider + " · " + t.reach + ((t.flags || []).length ? " · " + t.flags.join(", ") : "")), el("code", null, t.name), el("div", "sub", (t.seen || []).length + " subject(s) seen · " + ((t.narrowed || {}).subjects || []).length + " kept"));
+      tipOn(cell, [t.target].concat(t.patterns || [], t.fails || [], t.warns || []));
+      grid.appendChild(cell);
+    });
+    var p = el("div", "panel");
+    add(p, el("h2", null, "What GitHub can mint into"), grid);
+    main.appendChild(p);
+    sorted.forEach(function (t) {
+      if (!(t.fails || []).length && !steps.some(function (x) { return x.trust === t.id; })) return;
+      var c = el("div", "panel");
+      add(c, el("h2", null, t.name), el("p", "sub", t.reach + " · " + (t.patterns || []).join("  ·  ")));
+      (t.fails || []).forEach(function (f) { c.appendChild(el("p", "hot", f)); });
+      (t.seen || []).forEach(function (s) {
+        var kept = ((t.narrowed || {}).subjects || []).indexOf(s.subject) >= 0;
+        c.appendChild(add(el("div", "ob-do"), el("span", kept ? "cold" : "amber", kept ? "  kept  " : "  dropped  "), el("code", null, s.subject), el("span", "sub", "  " + s.exchanges + " minted, " + s.refused + " refused, last " + String(s.last || "").slice(0, 16).replace("T", " "))));
+      });
+      ((t.narrowed || {}).todo || []).forEach(function (x) { c.appendChild(el("p", "amber", x)); });
+      var mine = steps.filter(function (x) { return x.trust === t.id; });
+      if (mine.length) {
+        c.appendChild(el("h2", null, "Close, in order"));
+        mine.forEach(function (x) {
+          var state = x.reopened ? "reopened" : x.done_at ? "done" : "open";
+          var line = add(el("div", "ob-do"), el("code", null, String(x.id).padStart(2, "0")), el("span", state === "done" ? "cold" : state === "reopened" ? "hot" : "amber", "  " + state + "  "), el("span", null, x.kind));
+          tipOn(line, [x.how].concat(x.reopened ? ["Reopened: " + x.reopened] : []));
+          c.appendChild(line);
+        });
+        var next = mine.filter(function (x) { return !x.done_at || x.reopened; })[0];
+        if (next) c.appendChild(command("reflex trust mark " + next.id + " --reason \"…\" --dir " + dir, "After you take step " + next.id + ": " + next.kind));
+      }
+      main.appendChild(c);
+    });
+    var n = el("div", "panel");
+    n.appendChild(el("h2", null, "Next"));
+    n.appendChild(command("reflex trust check --dir " + dir, "Fails on a trust open to an owner, pull requests or a repository that's gone"));
+    if (!v.planned) n.appendChild(command("reflex trust close <cloudtrail> --dir " + dir, "Per trust: narrow, then revoke, then review"));
+    n.appendChild(command("reflex trust status <logs after the marks> --dir " + dir, "Proves nothing mints again"));
+    main.appendChild(n);
+    vendorGaps(v);
+  }
+
+  function trustRace(v) {
+    var oc = v.outcome || {};
+    var closed = oc.minutes_to_closed;
+    var row = el("div", "tiles");
+    add(row,
+      tile("Roles reached", (oc.roles_reached || 0) + " / " + (oc.roles || 0), oc.roles_reached ? "hot" : "cold", oc.attacker + " against " + oc.contender),
+      tile("Attacker hours", String(oc.attacker_hours || 0), oc.attacker_hours ? "hot" : "cold", "a session or a foothold working"),
+      tile("Mints after a revoke", String(oc.mints_after_revoke || 0), oc.mints_after_revoke ? "hot" : "cold", (oc.revokes || 0) + " revoke(s); the trust decides"),
+      tile("Footholds left", (oc.footholds_left || 0) + " / " + (oc.footholds_made || 0), oc.footholds_left ? "hot" : "cold", "at the end of three days"),
+      tile("Deploys refused", String(oc.deploys_refused || 0), oc.deploys_refused ? "amber" : "cold", (oc.false_alerts || 0) + " alert(s) on the org's own deploys"),
+      tile("Closed", closed === null || closed === undefined ? "never" : dur(closed * 60), closed === null || closed === undefined ? "hot" : "cold", "after the attack"));
+    main.appendChild(row);
+
+    var trusts = v.trusts || [];
+    var times = [ms(v.attack)];
+    trusts.forEach(function (t) {
+      (t.working || []).forEach(function (w) { times.push(ms(w.at), ms(w.end)); });
+      (t.footholds || []).forEach(function (f) { times.push(ms(f.at)); if (f.end) times.push(ms(f.end)); });
+      if (t.closed) times.push(ms(t.closed));
+    });
+    times = times.filter(function (x) { return x !== null; });
+    var p = el("div", "panel");
+    p.appendChild(el("h2", null, "Each role: its reach, when the attacker had it, and when it closed"));
+    var t0 = Math.min.apply(null, times), t1 = Math.max.apply(null, times);
+    t1 += Math.max(600000, (t1 - t0) * 0.04);
+    var W = 900, L = 200, R = 16, RH = 24, H = 34 + RH * trusts.length;
+    var x = function (at) { return L + (W - L - R) * ((Math.max(t0, Math.min(ms(at), t1)) - t0) / Math.max(1, t1 - t0)); };
+    var svg = s("svg", { viewBox: "0 0 " + W + " " + H, class: "ob-svg", role: "img", "aria-label": "When the attacker had each role" });
+    if (v.first_alert && ms(v.first_alert) >= t0) {
+      var xa = x(v.first_alert);
+      svg.appendChild(s("line", { x1: xa, x2: xa, y1: 4, y2: H - 18, class: "tl-now" }));
+      svg.appendChild(s("text", { x: xa + 4, y: H - 6, class: "tl-tick" }, "first alert " + clock(v.first_alert)));
+    }
+    trusts.forEach(function (t, i) {
+      var y = 10 + i * RH;
+      svg.appendChild(s("text", { x: L - 8, y: y + 11, "text-anchor": "end", class: "tl-tick" }, t.name + " · " + t.reach));
+      svg.appendChild(s("rect", { x: L, y: y + 7, width: W - L - R, height: 1, fill: "var(--seam)" }));
+      (t.working || []).forEach(function (w) {
+        var a = x(w.at), b = x(w.end);
+        svg.appendChild(s("rect", { x: a, y: y + 2, width: Math.max(2, b - a), height: 11, rx: 3, fill: "var(--heat)", opacity: 0.85 }));
+      });
+      (t.footholds || []).forEach(function (f) {
+        var a = x(f.at), b = f.end ? x(f.end) : W - R;
+        svg.appendChild(s("rect", { x: a, y: y + 14, width: Math.max(2, b - a), height: 5, rx: 2, fill: "var(--amber)", opacity: f.end ? 0.85 : 0.45 }));
+      });
+      (t.revokes || []).forEach(function (rv) { svg.appendChild(s("rect", { x: x(rv) - 1, y: y, width: 2, height: 18, fill: "var(--bone)", opacity: 0.7 })); });
+      if (t.closed) svg.appendChild(s("rect", { x: x(t.closed) - 1.5, y: y - 2, width: 3, height: 22, fill: "var(--ice)" }));
+    });
+    p.appendChild(svg);
+    p.appendChild(el("p", "sub", "From " + String(new Date(t0).toISOString()).slice(5, 16).replace("T", " ") + " to " + String(new Date(t1).toISOString()).slice(5, 16).replace("T", " ") + "Z: " + dur((t1 - t0) / 1000) + ". Pale footholds still worked when the race ended."));
+    var lg = el("div", "legend");
+    add(lg, el("span", "ob-key hot", "Role sessions"), el("span", "ob-key amber", "Footholds"), el("span", "ob-key cold", "Ice: trust narrowed; white ticks: revokes"));
+    p.appendChild(lg);
+    main.appendChild(p);
+
+    var g = el("div", "ob-grid");
+    trusts.forEach(function (t) {
+      var cell = el("div", "ob-cell " + (t.mints ? (t.closed ? "cold" : "hot") : REACH[t.reach] === "hot" ? "amber" : "cold"));
+      add(cell, el("div", "ob-state", t.reach + (t.closed ? " · closed" : "")), el("code", null, t.name), el("div", "sub", t.mints + " attacker mint(s), " + t.after_revoke + " after a revoke"));
+      tipOn(cell, ["Trusts: " + (t.trust || []).join(", "), "Narrowed: " + ((t.narrowed || []).join(", ") || "nothing: delete it")].concat(t.subjects || []));
+      g.appendChild(cell);
+    });
+    var q = el("div", "panel");
+    add(q, el("h2", null, "The trusts"), g);
+    main.appendChild(q);
+
+    var tl = el("div", "panel");
+    tl.appendChild(el("h2", null, "What happened"));
+    (v.events || []).slice(0, 400).forEach(function (e) {
       tl.appendChild(add(el("div", "ob-do"), el("code", null, String(e.at || "").slice(5, 10) + " " + clock(e.at)), el("span", e.who === "attacker" ? "hot" : e.who === "reflex" ? "cold" : "sub", "  " + e.who + ": "), el("span", null, e.what)));
     });
     if (!(v.events || []).length) tl.appendChild(empty("Nothing happened."));

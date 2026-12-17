@@ -9,6 +9,8 @@
   ``races/agents-<contender>.html``, Arc's Agents view on one agent race.
 - v8.0: the session race's scoreboard (from ``docs/results-v8.0.json``) and
   ``races/sessions-<contender>.html``, Arc's Sessions view on one session race.
+- v9.0: the trust race's scoreboard (from ``docs/results-v9.0.json``) and
+  ``races/trust-<contender>.html``, Arc's Trust view on one trust race.
 - v5.0: the outbreak race's scoreboard (from ``docs/results-v5.0.json``) and
   ``races/outbreak-<contender>.html``, Arc's Outbreak view on one outbreak race.
 
@@ -576,6 +578,81 @@ measurement.</p>
 """
 
 
+TRUST_WHAT = {
+    "manual": "Rotate the GitHub token and stored keys",
+    "revoke": "Revoke the role's sessions; the trust stays",
+    "react-v9": "Narrow the trust, then revoke, then review",
+    "narrowed": "react-v9, every trust checked beforehand",
+}
+TRUST_ATTACKER = "squat"  # seed 111's squatter reaches three roles and leaves a foothold
+
+
+def trust_board(results: dict[str, Any]) -> list[dict[str, Any]]:
+    """Per contender, from the published v9.0 trust races."""
+    from reflex_responder.race.trust import CONTENDERS as TC
+    from reflex_responder.race.trust import median_closed
+
+    out = []
+    for c in TC:
+        rs = [r for r in results["races"] if r["contender"] == c]
+        closed = median_closed(rs)
+        out.append(
+            {
+                "contender": c,
+                "races": len(rs),
+                "reached": sum(r["roles_reached"] for r in rs),
+                "hours": round(sum(r["attacker_hours"] for r in rs)),
+                "after_revoke": sum(r["mints_after_revoke"] for r in rs),
+                "footholds_left": sum(r["footholds_left"] for r in rs),
+                "made": sum(r["footholds_made"] for r in rs),
+                "refused": sum(r["deploys_refused"] for r in rs),
+                "closed_hours": None if closed is None else round(closed / 60, 1),
+                "not_closed": sum(r["minutes_to_closed"] is None for r in rs),
+            }
+        )
+    return out
+
+
+def _trust_section(results: dict[str, Any]) -> str:
+    rows = []
+    for r in trust_board(results):
+        closed = "never" if r["closed_hours"] is None else f"{r['closed_hours']} h"
+        rows.append(
+            f"<tr><td><b>{_e(r['contender'])}</b><small>{_e(TRUST_WHAT[r['contender']])}"
+            f'</small></td><td class="n {"hot" if r["reached"] else "cold"}">{r["reached"]}'
+            f"<small>{r['hours']:,} attacker hours</small></td>"
+            f'<td class="n {"hot" if r["after_revoke"] else "cold"}">{r["after_revoke"]:,}</td>'
+            f'<td class="n {"hot" if r["footholds_left"] else "cold"}">{r["footholds_left"]}'
+            f"<small>of {r['made']}</small></td>"
+            f'<td class="n {"amber" if r["refused"] else "cold"}">{r["refused"]}</td>'
+            f'<td class="n {"hot" if r["closed_hours"] is None else "cold"}">{closed}'
+            f"<small>{r['not_closed']} of {r['races']} not closed</small></td></tr>"
+        )
+    links = " ".join(
+        f'<a class="{"v3" if c in ("react-v9", "narrowed") else "v2"}" '
+        f'href="races/trust-{c}.html#trust">Arc · {_e(c)}</a>'
+        for c in TRUST_WHAT
+    )
+    seeds = results["seeds"]
+    return f"""
+<h2>The trust race (v9.0)</h2>
+<p class="sub">No key at all: the deploy trusts GitHub. A stolen GitHub token runs a workflow on a
+new branch, a token read out of a pull request run is traded from elsewhere, or someone registers
+the org's old name and mints into every role that still trusts it. Three days, three attackers,
+four ways to respond, held-out seeds {seeds[0]} to {seeds[-1]}.</p>
+<table>
+<tr><th>Contender</th><th>Roles reached</th><th>Mints after a revoke</th><th>Footholds left</th><th>Own deploys refused</th><th>Closed (median of all)</th></tr>
+{"".join(rows)}
+</table>
+<p class="sub">Revoking the role's sessions while the trust stays open is minted around within the
+hour, as counted above. v9.0 maps what each role accepts, raises on a subject the role never saw
+or a token traded off the runners, and closes in the order that holds: narrow the trust, then
+revoke, then review what those sessions made. The cost is counted too: a narrowed trust refuses
+the org's own new branches until a person adds them. Simulated: a model, not a measurement.</p>
+<div class="races"><div class="race"><b>Seed {SEED}, {TRUST_ATTACKER}</b><p>Arc's Trust view: each role's reach, when the attacker had it, every revoke and the narrowing.</p>{links}</div></div>
+"""
+
+
 def first_race(results: dict[str, Any]) -> dict[str, Any]:
     """The hero's numbers, from the published v1.0 race: how long the attacker kept working
     access unopposed and against Reflex (the principal-containing policy), and when it got
@@ -691,6 +768,13 @@ PLAYS = [
         "reflex sessions scope",
     ),
     (
+        "v9.0",
+        "A deploy trust is abused",
+        "Every role a GitHub token can mint into, who minted, and the trust closed before the "
+        "sessions are revoked.",
+        "reflex trust map",
+    ),
+    (
         "v0.5",
         "Prove it is over",
         "Walks the owner through rotation and proves the old credential dead from the logs.",
@@ -707,6 +791,7 @@ def index(
     agents: dict[str, Any] | None = None,
     sessions: dict[str, Any] | None = None,
     first: dict[str, Any] | None = None,
+    trust: dict[str, Any] | None = None,
 ) -> str:
     tokens = static("tokens.css").decode("utf-8")
     style = tokens + STYLE + duel_css(first)
@@ -766,6 +851,7 @@ def index(
     proof = "\n".join(
         s
         for s in (
+            f"<section>{_trust_section(trust)}</section>" if trust else "",
             f"<section>{_sessions_section(sessions)}</section>" if sessions else "",
             f"<section>{_agents_section(agents)}</section>" if agents else "",
             f"<section>{_vendor_section(vendor)}</section>" if vendor else "",
@@ -908,6 +994,7 @@ def build(
     agents_path: Path | None = None,
     sessions_path: Path | None = None,
     first_path: Path | None = None,
+    trust_path: Path | None = None,
 ) -> list[Path]:
     """Write the showroom to ``out``. Returns the pages written."""
     results = json.loads(results_path.read_text("utf-8"))
@@ -916,6 +1003,7 @@ def build(
     agents = json.loads(agents_path.read_text("utf-8")) if agents_path else None
     sessions = json.loads(sessions_path.read_text("utf-8")) if sessions_path else None
     first = first_race(json.loads(first_path.read_text("utf-8"))) if first_path else None
+    trust = json.loads(trust_path.read_text("utf-8")) if trust_path else None
     out.mkdir(parents=True, exist_ok=True)
     (out / "races").mkdir(exist_ok=True)
     races = [(a, c) for a in ADVERSARIES for c in CONTENDERS]
@@ -983,9 +1071,25 @@ def build(
                     export(folder, home="../index.html"), encoding="utf-8", newline="\n"
                 )
                 pages.append(page)
+        if trust is not None:
+            from reflex_responder.race import trust as rtrust
+
+            for c in rtrust.CONTENDERS:
+                folder = Path(d) / f"trust-{c}"
+                folder.mkdir()
+                (folder / rtrust.RACE_FILE).write_text(
+                    json.dumps(rtrust.record(SEED, TRUST_ATTACKER, c)),
+                    encoding="utf-8",
+                    newline="\n",
+                )
+                page = out / "races" / f"trust-{c}.html"
+                page.write_text(
+                    export(folder, home="../index.html"), encoding="utf-8", newline="\n"
+                )
+                pages.append(page)
     home = out / "index.html"
     home.write_text(
-        index(results, races, outbreak, vendor, agents, sessions, first),
+        index(results, races, outbreak, vendor, agents, sessions, first, trust),
         encoding="utf-8",
         newline="\n",
     )

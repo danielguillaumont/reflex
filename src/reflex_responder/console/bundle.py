@@ -65,6 +65,14 @@ SESSION_SOURCES = {
     "sessions_status": "status.json",
     "session_race": "session-race.json",
 }
+# v9.0: GitHub trusts (reflex trust map), their close plan and status, or a trust race. A gap only
+# in the Trust view. Each counts only when its kind says it is one of ours.
+TRUST_SOURCES = {
+    "trust_map": "trust.json",
+    "trust_close": "close.json",
+    "trust_status": "close-status.json",
+    "trust_race": "trust-race.json",
+}
 # A race's contender and the policy it ran (race/engine.py); others have no single policy file.
 RACE_POLICIES = {
     "react-v3": ("react", "example.yaml"),
@@ -129,7 +137,8 @@ class Builder:
             or OUTBREAK_SOURCES.get(kind)
             or VENDOR_SOURCES.get(kind)
             or AGENT_SOURCES.get(kind)
-            or SESSION_SOURCES[kind]
+            or SESSION_SOURCES.get(kind)
+            or TRUST_SOURCES[kind]
         )
         rows: list[Any] = []
         for path in _find(self.root, name):
@@ -153,7 +162,13 @@ class Builder:
     def build(self, policy: Path | None = None) -> dict[str, Any]:
         for kind in SOURCES:
             self._load(kind)
-        for kind in (*OUTBREAK_SOURCES, *VENDOR_SOURCES, *AGENT_SOURCES, *SESSION_SOURCES):
+        for kind in (
+            *OUTBREAK_SOURCES,
+            *VENDOR_SOURCES,
+            *AGENT_SOURCES,
+            *SESSION_SOURCES,
+            *TRUST_SOURCES,
+        ):
             self._load(kind)
         races = self.found["race"]
         race = races[0] if races else None
@@ -165,6 +180,14 @@ class Builder:
         a_race = a_races[0] if a_races and not race and not ob_race and not v_race else None
         s_races = [r for r in self.found["session_race"] if isinstance(r, dict)]
         s_race = s_races[0] if s_races and not (race or ob_race or v_race or a_race) else None
+        t_races = [
+            r
+            for r in self.found["trust_race"]
+            if isinstance(r, dict) and r.get("kind") == "trust-race"
+        ]
+        t_race = (
+            t_races[0] if t_races and not (race or ob_race or v_race or a_race or s_race) else None
+        )
         outbreak = _outbreak(self.found, ob_race, self.found["actions"])
         caps = _caps(policy) if policy else (_race_caps(race) if race else None)
         alerts = self.found["alerts"]
@@ -173,7 +196,9 @@ class Builder:
         bundle = {
             "schema": SCHEMA,
             "reflex_version": __version__,
-            "title": _s_title(s_race)
+            "title": _t_title(t_race)
+            if t_race
+            else _s_title(s_race)
             if s_race
             else _a_title(a_race)
             if a_race
@@ -187,6 +212,7 @@ class Builder:
             or v_race is not None
             or a_race is not None
             or s_race is not None
+            or t_race is not None
             or any(bool(c.get("synthetic")) for c in self.found["cases"]),
             "read": self.read,
             "not_read": [k for k in SOURCES if not self.found[k]],
@@ -201,7 +227,9 @@ class Builder:
             "caps": caps,
             "timeline": timeline,
             "lineage": _lineage(race, self.found["decisions"], self.found["asks"], actions),
-            "arc": _s_arc(s_race)
+            "arc": _t_arc(t_race)
+            if t_race
+            else _s_arc(s_race)
             if s_race
             else _a_arc(a_race)
             if a_race
@@ -214,6 +242,7 @@ class Builder:
             "vendor": _vendor(self.found, v_race),
             "agents": _agents(self.found, a_race),
             "sessions": _sessions(self.found, s_race),
+            "trust": _trust(self.found, t_race),
             "untrusted_note": UNTRUSTED_NOTE,
         }
         vendor = bundle["vendor"]
@@ -226,6 +255,16 @@ class Builder:
         sessions = bundle["sessions"]
         if isinstance(sessions, dict) and sessions["source"] == "files" and idle and not agents:
             bundle["title"] = f"Sessions: {len(sessions['people'])} people phished"
+        trust = bundle["trust"]
+        if (
+            isinstance(trust, dict)
+            and trust["source"] == "files"
+            and idle
+            and not agents
+            and not (isinstance(sessions, dict) and sessions["source"] == "files")
+        ):
+            bad = sum(bool(t["fails"]) for t in trust["trusts"])
+            bundle["title"] = f"Trust: {len(trust['trusts'])} GitHub trusts, {bad} too wide"
         out: dict[str, Any] = _inert(clean(bundle))
         return out
 
@@ -1262,6 +1301,246 @@ def _session_race(r: dict[str, Any]) -> dict[str, Any]:
         "alerts": alerts,
         "first_alert": _at_m(r, (r.get("stages") or {}).get("first_alert")),
         "events": sorted(events, key=lambda e: str(e["at"] or "")),
+        "gaps": [],
+        "outcome": outcome,
+    }
+
+
+# -- v9.0: trust ---------------------------------------------------------------------------------
+
+
+FOOTHOLD_TEXT = {
+    "access-key": "an access key on a user of its own",
+    "role": "a role of its own",
+    "trust": "a trust to its own owner",
+}
+
+
+def _t_title(r: dict[str, Any]) -> str:
+    return f"Trust race: {r.get('attacker')} against {r.get('contender')}, seed {r.get('seed')}"
+
+
+def _t_arc(r: dict[str, Any]) -> list[dict[str, Any]]:
+    """The arc of a trust race: the way in, the first mint, the first alert, the first close
+    step, and closed."""
+    s = r.get("stages") or {}
+    bad = [
+        int(m["at"])
+        for m in r.get("mint_log") or []
+        if isinstance(m, dict) and not m.get("legit") and isinstance(m.get("at"), int)
+    ]
+    marks = {**s, "first_mint": min(bad, default=None)}
+
+    def stage(name: str, key: str, note: str, unknown: str) -> dict[str, Any]:
+        at = _at_m(r, marks.get(key))
+        if at is None:
+            return {"stage": name, "at": None, "grade": "unknown", "note": unknown}
+        return {"stage": name, "at": at, "grade": "confirmed", "note": note}
+
+    return [
+        stage("leak", "attack", "The attacker's way in: a token, a pull request, a name.", "-"),
+        stage(
+            "first use",
+            "first_mint",
+            "The first role a GitHub token minted into for the attacker.",
+            "No trust accepted the attacker.",
+        ),
+        stage("alert", "first_alert", "The first alert on the attacker.", "Nothing alerted."),
+        stage("contain", "first_step", "The first step: a revoke or a narrowing.", "No step."),
+        stage(
+            "dark",
+            "closed",
+            "Nothing works and no trust mints for the attacker.",
+            "Something still worked, or could still mint, at the end.",
+        ),
+    ]
+
+
+def _spans(r: dict[str, Any], rows: Any) -> list[dict[str, Any]]:
+    """Back-to-back sessions merged into the spans the attacker had a role."""
+    out: list[list[int]] = []
+    for x in sorted(
+        (x for x in rows or [] if isinstance(x, dict) and isinstance(x.get("at"), int)),
+        key=lambda x: int(x["at"]),
+    ):
+        a, b = int(x["at"]), int(x.get("end") or x["at"])
+        if out and a <= out[-1][1]:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return [{"at": _at_m(r, a), "end": _at_m(r, b)} for a, b in out]
+
+
+def _trust(found: dict[str, list[Any]], race: dict[str, Any] | None) -> dict[str, Any] | None:
+    if race is not None:
+        return _trust_race(race)
+    tmap = _kind(found, "trust_map", "trust-map")
+    if tmap is None:
+        return None
+    plan = _kind(found, "trust_close", "trust-close")
+    status = _kind(found, "trust_status", "trust-status")
+    trusts = [
+        {
+            "id": t.get("id"),
+            "name": t.get("name"),
+            "provider": t.get("provider"),
+            "target": t.get("target"),
+            "reach": t.get("reach"),
+            "flags": t.get("flags") or [],
+            "fails": t.get("fails") or [],
+            "warns": t.get("warns") or [],
+            "patterns": [s.get("pattern") for s in t.get("subjects") or [] if isinstance(s, dict)],
+            "seen": [
+                {k: s.get(k) for k in ("subject", "exchanges", "refused", "last", "networks")}
+                for s in t.get("seen") or []
+                if isinstance(s, dict)
+            ],
+            "narrowed": {
+                k: (t.get("narrowed") or {}).get(k) for k in ("subjects", "todo", "condition")
+            },
+        }
+        for t in tmap.get("trusts") or []
+        if isinstance(t, dict)
+    ]
+    steps = [
+        {k: x.get(k) for k in ("id", "trust", "provider", "kind", "how", "done_at", "reopened")}
+        for x in (plan or {}).get("steps") or []
+        if isinstance(x, dict)
+    ]
+    gaps: list[str] = []
+    for src in (tmap, plan or {}, status or {}):
+        gaps += [str(g) for g in src.get("gaps") or [] if str(g) not in gaps]
+    return {
+        "source": "files",
+        "trusts": trusts,
+        "other": len(tmap.get("other") or []),
+        "steps": steps,
+        "planned": plan is not None,
+        "held": status.get("held") if status else None,
+        "gaps": gaps,
+    }
+
+
+def _trust_race(r: dict[str, Any]) -> dict[str, Any]:
+    mints = [m for m in r.get("mint_log") or [] if isinstance(m, dict)]
+    trusts: list[dict[str, Any]] = []
+    for t in r.get("trusts") or []:
+        if not isinstance(t, dict):
+            continue
+        mine = [m for m in mints if m.get("role") == t.get("name") and not m.get("legit")]
+        trusts.append(
+            {
+                "name": t.get("name"),
+                "reach": t.get("reach"),
+                "trust": t.get("trust") or [],
+                "narrowed": t.get("narrowed") or [],
+                "closed": _at_m(r, t.get("closed_at")),
+                "working": _spans(r, t.get("sessions")),
+                "footholds": [
+                    {
+                        "kind": f.get("kind"),
+                        "at": _at_m(r, f.get("at")),
+                        "end": _at_m(r, f.get("end")),
+                    }
+                    for f in t.get("footholds") or []
+                    if isinstance(f, dict)
+                ],
+                "revokes": [_at_m(r, x) for x in t.get("revokes") or []],
+                "mints": len(mine),
+                "after_revoke": sum(bool(m.get("after_revoke")) for m in mine),
+                "subjects": sorted({str(m.get("subject")) for m in mine}),
+            }
+        )
+    events: list[dict[str, Any]] = []
+    firsts: set[tuple[Any, Any]] = set()
+    for m in mints:
+        key = (m.get("role"), m.get("subject"))
+        if m.get("legit") or key in firsts:
+            continue
+        firsts.add(key)
+        events.append(
+            {
+                "at": _at_m(r, m.get("at")),
+                "who": "attacker",
+                "what": f"{m.get('subject')} mints into {m.get('role')}",
+            }
+        )
+    for t in trusts:
+        events += [
+            {
+                "at": f["at"],
+                "who": "attacker",
+                "what": f"{t['name']}: makes {FOOTHOLD_TEXT.get(str(f['kind']), f['kind'])}",
+            }
+            for f in t["footholds"]
+        ]
+    for x in r.get("refused") or []:
+        if isinstance(x, dict):
+            events.append(
+                {
+                    "at": _at_m(r, x.get("at")),
+                    "who": "people",
+                    "what": f"deploy refused: {x.get('subject')} into {x.get('role')}",
+                }
+            )
+    alerts = [
+        {
+            "at": _at_m(r, a.get("at")),
+            "role": a.get("role"),
+            "what": a.get("detector"),
+            "severity": a.get("severity"),
+            "legit": bool(a.get("legit")),
+            "subject": a.get("subject"),
+        }
+        for a in r.get("alert_log") or []
+        if isinstance(a, dict)
+    ]
+    events += [
+        {
+            "at": a["at"],
+            "who": "reflex",
+            "what": f"{a['severity']} alert, {a['what']}: {a['subject']} into {a['role']}"
+            + (" (the org's own deploy)" if a["legit"] else ""),
+        }
+        for a in alerts
+    ]
+    events += [
+        {
+            "at": _at_m(r, x.get("at")),
+            "who": "people",
+            "what": f"{x.get('action')} {x.get('role') or ''}".strip(),
+        }
+        for x in r.get("steps") or []
+        if isinstance(x, dict)
+    ]
+    outcome = {
+        k: r.get(k)
+        for k in (
+            "attacker",
+            "contender",
+            "roles",
+            "roles_reached",
+            "attacker_hours",
+            "mints",
+            "mints_after_revoke",
+            "revokes",
+            "footholds_made",
+            "footholds_left",
+            "alerts",
+            "false_alerts",
+            "deploys_refused",
+            "trusts_closed",
+            "minutes_to_closed",
+        )
+    }
+    return {
+        "source": "race",
+        "name": f"{r.get('attacker')} against {r.get('contender')}, seed {r.get('seed')}",
+        "trusts": trusts,
+        "alerts": alerts,
+        "attack": _at_m(r, (r.get("stages") or {}).get("attack")),
+        "first_alert": _at_m(r, (r.get("stages") or {}).get("first_alert")),
+        "events": sorted(events, key=lambda e: str(e["at"] or ""))[:MAX_ROWS],
         "gaps": [],
         "outcome": outcome,
     }
