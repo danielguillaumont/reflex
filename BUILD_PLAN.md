@@ -1734,7 +1734,7 @@ See `docs/landscape-v4.md` for links. In short:
 | **D1** | Brand | `docs/brand.md`; mark and wordmark as SVG; colour and type tokens; README header; race replay restyled | The tokens pass contrast checks in a test; README shows the mark |
 | **D2** | Bundle and server | `console/bundle.py`; `reflex console` with the 24.4 rules; `--export` | A race folder, a Sense folder and an empty folder bundle; hostile log text arrives cleaned; each 24.4 rule has a test |
 | **D3** | Arc | The six views, palette and keys, in `console/static/` | Every view renders a race bundle (browser check in the PR); the static-safety test passes; page under 150 KB |
-| **D4** | Showroom | `scripts/build_site.py`; `site/`; Pages workflow pinned by commit | The site builds from published results only, says "Simulated" on every page, and links `verify-release.md` |
+| **D4** | Showroom | `scripts/build_site.py` and `console/site.py`, built into `_site/`, not committed; Pages workflow pinned by commit | The site builds from published results only, says "Simulated" on every page, and links `verify-release.md` |
 | **D5** | Gate and release | v4.0 gate; release notes; README "What v4.0 adds" | The v4.0 gate passes in CI |
 
 ### 24.6 v4.0 release gate

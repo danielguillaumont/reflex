@@ -20,6 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The showroom (v4.0 D4): `scripts/build_site.py` builds a static site from the published,
   simulated results (scoreboard, and Arc on each adversary's race); `pages.yml` deploys it from
   `main`, actions pinned by commit. See `docs/console.md`.
+- The v4.0 gate (`tests/test_v4_gate.py`), release notes and README "What v4.0 adds".
 
 ### Changed
 
