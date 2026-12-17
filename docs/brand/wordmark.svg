@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 152 32" width="304" height="64" role="img" aria-label="Reflex">
+  <g fill="none" stroke-width="4.6" stroke-linecap="square" stroke-linejoin="miter">
+    <path transform="translate(0 0) scale(1)" d="M2 30V2H14L18 6V12L14 16H2M11 16L18 30" stroke="#F2ECE6"/>
+    <path transform="translate(26 0) scale(1)" d="M18 2H2V30H18M2 16H14" stroke="#F2ECE6"/>
+    <path transform="translate(52 0) scale(1)" d="M18 2H2V30M2 16H14" stroke="#F2ECE6"/>
+    <path transform="translate(78 0) scale(1)" d="M2 2V30H18" stroke="#F2ECE6"/>
+    <path transform="translate(104 0) scale(1)" d="M18 2H2V30H18M2 16H14" stroke="#F2ECE6"/>
+    <path transform="translate(130 0) scale(1)" d="M2 2L18 30M18 2L2 30" stroke="#FF5A1F"/>
+  </g>
+</svg>

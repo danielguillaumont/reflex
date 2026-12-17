@@ -1,0 +1,16 @@
+/* Reflex brand tokens (docs/brand.md). Heat is the attacker, ice is Reflex, amber is look here. */
+:root {
+  --char: #0E0C0B;
+  --soot: #17130F;
+  --seam: #2D2622;
+  --bone: #F2ECE6;
+  --ash: #A89D95;
+  --heat: #FF5A1F;
+  --ice: #7FD1FF;
+  --amber: #FFB224;
+  --display: "Bahnschrift SemiBold Condensed", Bahnschrift, "Avenir Next Condensed",
+    "Roboto Condensed", "Arial Narrow", sans-serif;
+  --body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
