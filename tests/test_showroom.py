@@ -121,3 +121,4 @@ def test_pages_workflow_is_pinned_and_deploys_from_main_only() -> None:
     assert re.search(r"^permissions:\n  contents: read$", text, re.M)
     assert "pages: write" in text
     assert "scripts/build_site.py" in text
+    assert "needs.check.outputs.enabled == 'true'" in text  # off until the owner turns it on
