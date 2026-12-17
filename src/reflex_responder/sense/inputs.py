@@ -136,6 +136,13 @@ def load_leaks(paths: list[Path]) -> LeakReport:
                 else:
                     report.exposures.append(exposure)
                 continue
+            if finding.get("reflex_loot") == 1:  # v6.0: reflex vendor loot, derived values only
+                loot = _loot(finding)
+                if loot is None:
+                    report.unmatchable += 1
+                else:
+                    report.leaks.append(loot)
+                continue
             if "secret_type" in finding and "number" in finding:
                 if finding.get("state") != "open":
                     report.resolved += 1
@@ -174,6 +181,23 @@ def _derived(value: Any) -> tuple[CredentialKind, str] | None:
     if kind in GITHUB_KINDS:
         return kind, github_hashed_token(matched)
     return None
+
+
+def _loot(f: dict[str, Any]) -> Leak | None:
+    """A ``loot.jsonl`` row: already a key ID or a hashed token, never a value."""
+    try:
+        kind = CredentialKind(str(f.get("kind")))
+    except ValueError:
+        return None
+    if kind not in AWS_KINDS and kind not in GITHUB_KINDS:
+        return None  # Sense can't tie the others to log events
+    return Leak(
+        str(f["credential"]),
+        kind,
+        _rfc3339(f.get("found_at")),
+        str(f.get("where") or "an export"),
+        "reflex vendor loot",
+    )
 
 
 def _github_alert(f: dict[str, Any]) -> Leak | None:

@@ -22,6 +22,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   bulk pull, `RFX-S-016` five or more integration tokens first used from one new network.
   `reflex vendor hunt` lists log events matching an advisory's networks and user agents
   (Confirmed) and its apps in its window (Possible); it exits 5 on a Confirmed match.
+- `reflex vendor loot` (v6.0 F4): searches an export of the records a grant could read (CSV,
+  JSON, JSONL) for credentials intake recognises (Confirmed) and passwords after a keyword
+  (Possible), keeping only key IDs, hashed tokens, fingerprints, record IDs and field names.
+  Every file is checked for secrets before it is written. `loot.jsonl` works with `vendor scope
+  --loot` and with `--leaks`. `intake.find_all` finds every credential in a text.
 
 ## [5.0.0] - 2026-12-16
 

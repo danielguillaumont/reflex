@@ -2298,3 +2298,49 @@ def vendor_hunt(
     typer.echo(f"Written: {md} and {js}")
     if confirmed:
         raise typer.Exit(code=EXIT_SIGNALS)
+
+
+@vendor_app.command("loot")
+def vendor_loot(
+    export: Annotated[
+        Path,
+        typer.Option(
+            help="An export of the records the grant could read: CSV, JSON or JSONL, one file "
+            "per object.",
+            exists=True,
+            file_okay=False,
+        ),
+    ],
+    platform: Annotated[str, typer.Option(help="Where the records came from.")] = "salesforce",
+    out: Annotated[Path, typer.Option(help="Where to write loot.jsonl and loot.md.")] = Path(
+        "vendor"
+    ),
+) -> None:
+    """Search what was taken for credentials, as the attacker would. Values stay in memory:
+    loot.jsonl holds key IDs, hashed tokens and fingerprints. Exits 5 if any are found."""
+    from reflex_responder.sanitize import UnsafeFixture
+    from reflex_responder.vendor import loot as vl
+
+    try:
+        data = vl.scan(export, platform)
+        js, md = vl.write(data, out)
+    except UnsafeFixture:
+        typer.echo("Error: a finding still looked like a secret; nothing was written.", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    except (OSError, ValueError) as e:
+        typer.echo(f"Error: {e}", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    for gap in data["gaps"]:
+        typer.echo(f"Gap: {gap}")
+    found = data["found"]
+    confirmed = [f for f in found if f["grade"] == "confirmed"]
+    typer.echo(
+        f"{data['records']} record(s) searched: {len(confirmed)} credential(s) and "
+        f"{len(found) - len(confirmed)} possible password(s)."
+    )
+    for f in found:
+        shown = f["display"] or f["fingerprint"]
+        typer.echo(f"  {f['grade'].capitalize()}: {f['label']} {shown}, {f['where']}")
+    typer.echo(f"Written: {md} and {js}")
+    if found:
+        raise typer.Exit(code=EXIT_SIGNALS)
