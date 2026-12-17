@@ -68,3 +68,22 @@ It has no button that changes anything. Where an action is possible, it shows th
 run (`reflex undo`, `reflex done`, a veto), so a human runs it, with the usual rails.
 
 Each rule has a test in `tests/test_console.py`.
+
+## The showroom
+
+`scripts/build_site.py` builds a static site from the published, simulated results:
+
+```bash
+uv run python scripts/build_site.py --out _site
+```
+
+- `index.html`: what Reflex does, the contested race's scoreboard from
+  `docs/results-v3.0.json`, and the races to open. No script; its CSP allows its one style by
+  hash.
+- `races/<adversary>-<contender>.html`: Arc on each adversary's race at seed 111, against v3.0
+  and against v2.0.0's behaviour, exported as one file with a link back.
+
+Every page says Simulated. Nothing loads from elsewhere. `.github/workflows/pages.yml` builds it
+on every push to `main` and deploys it to GitHub Pages, with each action pinned by commit. It
+deploys only once Pages is switched on in the repository's settings, with GitHub Actions as the
+source.

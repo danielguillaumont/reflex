@@ -38,6 +38,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .mark-ice { stroke: var(--ice); } .mark-after { stroke: var(--bone); stroke-opacity: 0.45; }
 .brand-name { font: 700 24px/1 var(--display); letter-spacing: 0.18em; }
 .brand-by { color: var(--ash); font-size: 12px; font-family: var(--mono); }
+.home { margin-left: 10px; color: var(--ice); font: 600 11.5px/1 var(--mono); text-decoration: none; border: 1px solid var(--seam); border-radius: 6px; padding: 5px 8px; }
+.home::before { content: "← "; }
+.home:hover { border-color: var(--ice); }
 .incident-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .incident-meta { display: flex; gap: 6px; margin-top: 3px; flex-wrap: wrap; }
 .badge {
@@ -116,9 +119,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .arc-seg.hot { stroke: var(--heat); filter: drop-shadow(0 0 6px rgba(255, 90, 31, 0.55)); }
 .arc-seg.cold { stroke: var(--ice); filter: drop-shadow(0 0 6px rgba(127, 209, 255, 0.4)); }
 .arc-seg.unknown { stroke: var(--amber); stroke-dasharray: 8 8; filter: none; opacity: 0.8; }
-.animate .arc-seg { stroke-dasharray: 1400; stroke-dashoffset: 1400; animation: draw 1.4s ease-out forwards; }
+.animate .arc-seg { stroke-dasharray: 1400; animation: draw 1.4s ease-out backwards; }
 .animate .arc-seg.unknown { stroke-dasharray: 8 8; stroke-dashoffset: 0; animation: none; }
-@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes draw { from { stroke-dashoffset: 1400; } }
 .arc-dot { fill: var(--char); stroke-width: 4; }
 .arc-node.confirmed .arc-dot { stroke: var(--bone); fill: var(--bone); }
 .arc-node.confirmed.n0 .arc-dot, .arc-node.confirmed.n1 .arc-dot { fill: var(--heat); stroke: var(--heat); }

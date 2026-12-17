@@ -17,6 +17,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Arc (v4.0 D3): the console's six views (Arc, Timeline, Blast, Queue, Gaps, Asks), a command
   palette and keys. Plain JavaScript and SVG, no dependencies, under 150 KB; every action is a
   command to copy.
+- The showroom (v4.0 D4): `scripts/build_site.py` builds a static site from the published,
+  simulated results (scoreboard, and Arc on each adversary's race); `pages.yml` deploys it from
+  `main`, actions pinned by commit. See `docs/console.md`.
 
 ### Changed
 

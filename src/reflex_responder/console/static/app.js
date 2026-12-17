@@ -161,6 +161,12 @@
     keys.type = "button";
     keys.title = "Command palette";
     keys.addEventListener("click", openPalette);
+    var home = document.documentElement.dataset.home;
+    if (home && /^[A-Za-z0-9._\/-]+$/.test(home) && home.indexOf("//") < 0) {
+      var back = el("a", "home", "Showroom");
+      back.href = home;
+      brand.appendChild(back);
+    }
     add(top, brand, title, clockBox, keys);
 
     nav = el("nav", "rail");
