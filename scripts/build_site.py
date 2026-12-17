@@ -20,7 +20,10 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=ROOT / "_site")
     args = parser.parse_args()
     pages = build(
-        args.out, ROOT / "docs" / "results-v3.0.json", ROOT / "docs" / "results-v5.0.json"
+        args.out,
+        ROOT / "docs" / "results-v3.0.json",
+        ROOT / "docs" / "results-v5.0.json",
+        ROOT / "docs" / "results-v6.0.json",
     )
     print(f"Wrote {len(pages)} pages to {args.out}")
 

@@ -174,3 +174,16 @@ the vendor's notice; `react-v5` adds v5.0's React; `react-v6` is alerted by Sale
 logs, blocks the vendor's grants, runs loot and contains the keys it finds. The results are in
 [results-v6.0.md](results-v6.0.md), with every assumption named and the keys used before Reflex
 could act published as losses.
+
+## 6. In Arc
+
+Point Arc at the folder `vendor grants`, `hunt` and `loot` wrote to, or at a vendor race:
+
+```bash
+uv run reflex console vendor/
+uv run reflex console vendor-race/
+```
+
+The Vendor view (key 8) shows every grant coloured by what it can reach, with its standing risks,
+the hunt's matches and the credentials loot found. A step not run is a gap there, not a clean
+result.

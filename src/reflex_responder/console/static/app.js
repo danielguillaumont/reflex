@@ -11,7 +11,8 @@
     { id: "queue", key: "4", name: "Queue", hint: "Actions, countdowns and the caps" },
     { id: "gaps", key: "5", name: "Gaps", hint: "What was read, and what wasn't" },
     { id: "asks", key: "6", name: "Asks", hint: "What waits for a human" },
-    { id: "outbreak", key: "7", name: "Outbreak", hint: "Every exposed credential, wave by wave" }
+    { id: "outbreak", key: "7", name: "Outbreak", hint: "Every exposed credential, wave by wave" },
+    { id: "vendor", key: "8", name: "Vendor", hint: "Third parties: what they hold, what was taken" }
   ];
   var B = null;
   var current = "arc";
@@ -138,6 +139,8 @@
     var arc = {};
     (B.arc || []).forEach(function (a) { arc[a.stage] = a; });
     var start = ms((arc["first use"] || {}).at), stop = ms((arc.contain || {}).at);
+    var vh = (B.vendor || {}).hits || [];
+    if (start === null && vh.some(function (h) { return h.grade === "confirmed"; })) return { text: "Vendor activity seen", cls: "hot" };
     if (start === null) return { text: "No attacker activity read", cls: "calm" };
     if (stop === null) return { text: "Exposed, not contained", cls: "hot" };
     return { text: "Exposed " + dur((stop - start) / 1000), cls: "cold" };
@@ -201,6 +204,7 @@
     if (id === "queue") { var q = (B.actions || []).length; return q ? String(q) : ""; }
     if (id === "timeline") return String((B.timeline || []).length || "");
     if (id === "blast") return String(((B.lineage || {}).nodes || []).length || "");
+    if (id === "vendor") { var vv = B.vendor; return vv ? String(vv.source === "race" ? (vv.outcome || {}).loot_used || "" : count(vv.hits, function (x) { return x.grade === "confirmed"; }) + count(vv.loot, function (x) { return x.grade === "confirmed"; }) || "") : ""; }
     if (id === "outbreak") { var o = B.outbreak; return o ? String(count(o.tiles, function (x) { return OB_OPEN[x.state]; }) || "") : ""; }
     return "";
   }
@@ -215,7 +219,7 @@
     });
     stopPlay();
     main.replaceChildren();
-    ({ arc: viewArc, timeline: viewTimeline, blast: viewBlast, queue: viewQueue, gaps: viewGaps, asks: viewAsks, outbreak: viewOutbreak })[id]();
+    ({ arc: viewArc, timeline: viewTimeline, blast: viewBlast, queue: viewQueue, gaps: viewGaps, asks: viewAsks, outbreak: viewOutbreak, vendor: viewVendor })[id]();
     main.focus({ preventScroll: true });
   }
 
@@ -757,6 +761,142 @@
     keys.forEach(function (k) { var sw = el("span", "ob-key"); sw.style.borderColor = k[1]; sw.textContent = k[2]; lg.appendChild(sw); });
     p.appendChild(lg);
     return p;
+  }
+
+  // -- Vendor (v6.0) ---------------------------------------------------------------------------
+
+  var REACH_ORDER = ["admin", "write", "read-all", "unknown", "read"];
+  var REACH_CLASS = { admin: "hot", write: "hot", "read-all": "amber", unknown: "amber", read: "cold" };
+  var REACH_TEXT = { admin: "Admin", write: "Write", "read-all": "Reads everything", unknown: "Unknown reach", read: "Reads some" };
+
+  function viewVendor() {
+    var v = B.vendor;
+    main.appendChild(heading("Vendor", "A third party holds tokens into your tenant. When it is breached, its tokens are yours to kill: block the grant first, then rotate what it could read."));
+    if (!v) { main.appendChild(empty("No third party in this folder: no grants.json, hunt.json, loot.jsonl or vendor race. Run reflex vendor grants.")); return; }
+    if (v.source === "race") { vendorRace(v); return; }
+    var grants = v.grants || [];
+    var hits = v.hits || [];
+    var loot = v.loot || [];
+    var risky = count(grants, function (g) { return (g.risks || []).length; });
+    var row = el("div", "tiles");
+    add(row,
+      tile("Grants", String(grants.length), null, (v.microsoft_apps ? v.microsoft_apps + " Microsoft apps counted, not listed" : "apps and installations")),
+      tile("Admin or write", String(count(grants, function (g) { return g.reach === "admin" || g.reach === "write"; })), "hot", "can change things"),
+      tile("Standing risks", String(risky), risky ? "amber" : "cold", "before any breach"),
+      tile("Seen in your logs", String(count(hits, function (h) { return h.grade === "confirmed"; })), hits.length ? "hot" : "cold", hits.length ? "Confirmed, from the advisory" : (v.name ? "nothing matched" : "no hunt run")),
+      tile("Keys in what was taken", String(count(loot, function (x) { return x.grade === "confirmed"; })), loot.length ? "hot" : "cold", count(loot, function (x) { return x.grade !== "confirmed"; }) + " possible passwords"));
+    main.appendChild(row);
+
+    var gp = el("div", "panel");
+    gp.appendChild(el("h2", null, "Who holds what"));
+    var bar = el("div", "ob-meter");
+    var legend = el("div", "legend");
+    REACH_ORDER.forEach(function (k) {
+      var n = count(grants, function (g) { return g.reach === k; });
+      if (!n) return;
+      var seg = el("span", "ob-seg " + REACH_CLASS[k]);
+      seg.style.flexGrow = String(n);
+      seg.title = REACH_TEXT[k] + ": " + n;
+      bar.appendChild(seg);
+      legend.appendChild(el("span", "ob-key " + REACH_CLASS[k], REACH_TEXT[k] + " " + n));
+    });
+    add(gp, bar, legend);
+    var cells = el("div", "ob-grid");
+    grants.slice().sort(function (a, b) { return REACH_ORDER.indexOf(a.reach) - REACH_ORDER.indexOf(b.reach) || String(a.name).localeCompare(String(b.name)); }).forEach(function (g) {
+      var c = el("div", "ob-cell " + (REACH_CLASS[g.reach] || ""));
+      add(c, el("div", "ob-state", REACH_TEXT[g.reach] || g.reach), el("code", null, g.name || g.id), el("div", "sub", g.platform + " · " + (g.owner || "owner unknown") + (g.enabled === false ? " · disabled" : "")));
+      (g.risks || []).forEach(function (r) { c.appendChild(el("div", "amber", r)); });
+      tipOn(c, [g.id, g.why || "", g.last_used ? "last used " + g.last_used.slice(0, 10) : "never seen used"].filter(Boolean));
+      cells.appendChild(c);
+    });
+    gp.appendChild(cells);
+    if (!grants.length) gp.appendChild(empty("No grants.json read."));
+    main.appendChild(gp);
+
+    var hp = el("div", "panel");
+    hp.appendChild(el("h2", null, "Hunt" + (v.name ? ": " + v.name : "")));
+    if (!hits.length) hp.appendChild(empty(v.name ? "Nothing in the logs read matched the advisory. Logs not read are gaps, below." : "No hunt.json read."));
+    hits.forEach(function (h) {
+      var line = el("div", "ob-do");
+      add(line, el("span", "status " + (h.grade === "confirmed" ? "applied" : "pending"), h.grade), el("code", null, " " + h.credential), el("div", "sub", (h.why || []).join("; ") + " · " + h.events + " events, " + clock(h.first) + " to " + clock(h.last) + " " + String(h.first || "").slice(0, 10)));
+      hp.appendChild(line);
+    });
+    if (hits.length) hp.appendChild(command("reflex vendor scope --advisory advisory.yaml --grants " + (dirOf("grants") || "vendor") + " --loot " + (dirOf("loot") || "vendor") + " --out outbreak", "Scope it, then plan with reflex outbreak plan"));
+    main.appendChild(hp);
+
+    var lp = el("div", "panel");
+    lp.appendChild(el("h2", null, "Loot: credentials in what was taken"));
+    lp.appendChild(el("p", "sub", "Values are never kept: a key ID, a hashed token or a fingerprint, and where it was."));
+    if (!loot.length) lp.appendChild(empty("No loot.jsonl read, or it found nothing."));
+    loot.forEach(function (x) {
+      var line = el("div", "ob-do");
+      add(line, el("span", "status " + (x.grade === "confirmed" ? "applied" : "pending"), x.grade), el("code", null, " " + x.shown), el("span", null, " " + x.label), el("div", "sub", x.where + (x.count > 1 ? " and " + (x.count - 1) + " more" : "")));
+      lp.appendChild(line);
+    });
+    if (loot.length) lp.appendChild(command("reflex sense LOGS --leaks " + (dirOf("loot") || "vendor") + "/loot.jsonl --out sense", "Let React contain the AWS keys before they're used"));
+    main.appendChild(lp);
+    vendorGaps(v);
+  }
+
+  function vendorGaps(v) {
+    if (!(v.gaps || []).length) return;
+    var g = el("div", "panel");
+    g.appendChild(el("h2", null, "Gaps"));
+    v.gaps.forEach(function (x) { g.appendChild(el("p", "amber", x)); });
+    main.appendChild(g);
+  }
+
+  function vendorRace(v) {
+    var oc = v.outcome || {};
+    var row = el("div", "tiles");
+    add(row,
+      tile("Records taken", Number(oc.records_taken || 0).toLocaleString("en-US"), "hot", (oc.mail_taken ? Number(oc.mail_taken).toLocaleString("en-US") + " of them mail" : "rows from Salesforce")),
+      tile("Keys from the loot used", (oc.loot_used || 0) + " / " + (oc.loot || 0), oc.loot_used ? "hot" : "cold", oc.loot_used ? "before anything stopped them: a loss" : "none used"),
+      tile("Salesforce alert", v.first_alert ? clock(v.first_alert) : "none", v.first_alert ? "amber" : "hot", v.first_alert ? "a pull or sweep in its event logs" : "waited for the vendor's notice"),
+      tile("All dead", oc.minutes_to_all_dead === null || oc.minutes_to_all_dead === undefined ? "never" : dur(oc.minutes_to_all_dead * 60), oc.minutes_to_all_dead === null || oc.minutes_to_all_dead === undefined ? "hot" : "cold", "after the theft"));
+    main.appendChild(row);
+
+    var lanes = (v.grants || []).map(function (g) { return { id: g.name, from: B.arc[0].at, end: g.blocked, used: null, cls: "hot" }; }).concat((v.keys || []).filter(function (k) { return k.stolen; }).map(function (k) {
+      return { id: k.id + " · " + k.kind, from: k.stolen, end: k.dead, used: k.used, cls: k.used ? "hot" : "amber", how: k.how };
+    }));
+    var p = el("div", "panel");
+    p.appendChild(el("h2", null, "How long each one worked"));
+    var times = [ms(B.arc[0].at)];
+    lanes.forEach(function (l) { [l.end, l.used].forEach(function (at) { if (at) times.push(ms(at)); }); });
+    if (v.first_alert) times.push(ms(v.first_alert));
+    var open = lanes.some(function (l) { return !l.end; });
+    if (open && v.notice) times.push(ms(v.notice));
+    var t0 = times[0], t1 = Math.max.apply(null, times.filter(function (x) { return x !== null; }));
+    t1 += (t1 - t0) * 0.04;
+    var W = 900, L = 210, R = 16, RH = 22, H = 30 + RH * lanes.length;
+    function x(at) { return L + (W - L - R) * ((ms(at) - t0) / Math.max(1, t1 - t0)); }
+    var svg = s("svg", { viewBox: "0 0 " + W + " " + H, class: "ob-svg", role: "img", "aria-label": "How long each grant and stolen key worked" });
+    [["first_alert", "alert"], ["notice", "notice"]].forEach(function (m) {
+      if (!v[m[0]] || ms(v[m[0]]) > t1) return;
+      var xi = x(v[m[0]]);
+      svg.appendChild(s("line", { x1: xi, x2: xi, y1: 4, y2: H - 18, class: "tl-now" }));
+      svg.appendChild(s("text", { x: xi + 4, y: H - 6, class: "tl-tick" }, m[1] + " " + clock(v[m[0]])));
+    });
+    lanes.forEach(function (l, i) {
+      var y = 10 + i * RH;
+      svg.appendChild(s("text", { x: L - 8, y: y + 11, "text-anchor": "end", class: "tl-tick" }, l.id.length > 30 ? l.id.slice(0, 29) + "…" : l.id));
+      var a = x(l.from), b = l.end ? x(l.end) : W - R;
+      svg.appendChild(s("rect", { x: a, y: y + 2, width: Math.max(2, b - a), height: 12, rx: 3, fill: l.cls === "hot" ? "var(--heat)" : "var(--amber)", opacity: l.end ? 0.85 : 0.45 }));
+      if (l.used) svg.appendChild(s("circle", { cx: x(l.used), cy: y + 8, r: 4, fill: "var(--ice)" }));
+    });
+    p.appendChild(svg);
+    if (v.notice && ms(v.notice) > t1) p.appendChild(el("p", "sub", "The vendor's notice came " + dur((ms(v.notice) - t0) / 1000) + " after the theft, off the right of this chart."));
+    var lg = el("div", "legend");
+    add(lg, el("span", "ob-key hot", "Working, then blocked or switched off"), el("span", "ob-key amber", "Stolen, never used"), el("span", "ob-key cold", "Dot: used by the attacker"));
+    p.appendChild(lg);
+    main.appendChild(p);
+
+    var tl = el("div", "panel");
+    tl.appendChild(el("h2", null, "What happened"));
+    (v.events || []).forEach(function (e) {
+      tl.appendChild(add(el("div", "ob-do"), el("code", null, clock(e.at) + " " + String(e.at || "").slice(5, 10)), el("span", e.who === "attacker" ? "hot" : e.who === "reflex" ? "cold" : "sub", "  " + e.who + ": "), el("span", null, e.what)));
+    });
+    main.appendChild(tl);
   }
 
   // -- Asks ------------------------------------------------------------------------------------

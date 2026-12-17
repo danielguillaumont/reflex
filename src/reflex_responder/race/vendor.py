@@ -356,6 +356,20 @@ def _median(values: list[float]) -> float:
     return float(s[mid]) if len(s) % 2 else (s[mid - 1] + s[mid]) / 2
 
 
+def median_dead(rs: list[dict[str, Any]]) -> float | None:
+    """The median time to everything dead over every race, a race not over counting as never:
+    None when the median falls on a race that never ended."""
+    inf = float("inf")
+    s = sorted(
+        inf if r["minutes_to_all_dead"] is None else float(r["minutes_to_all_dead"]) for r in rs
+    )
+    if not s:
+        return None
+    mid = len(s) // 2
+    m = s[mid] if len(s) % 2 else (s[mid - 1] + s[mid]) / 2
+    return None if m == inf else m
+
+
 def _hours(minutes: float) -> str:
     return f"{minutes / 60:.1f} h"
 
@@ -374,18 +388,18 @@ def markdown(b: dict[str, Any]) -> str:
         f"{AFTER_NOTICE // 60} hours after the vendor's notice.",
         "",
         "| Contender | Records taken (median) | Keys from the loot used | Keys from the loot "
-        "stolen | Everything dead after the theft (median) | Races not over | Still working at "
-        "the end |",
+        "stolen | Everything dead after the theft (median of all races) | Races not over | "
+        "Still working at the end |",
         "|---|---|---|---|---|---|---|",
     ]
     for c in CONTENDERS:
         rs = [r for r in rows if r["contender"] == c]
-        dead = [r["minutes_to_all_dead"] for r in rs if r["minutes_to_all_dead"] is not None]
+        dead = median_dead(rs)
         out.append(
             f"| `{c}` | {_median([r['records_taken'] for r in rs]):,.0f} | "
             f"{sum(r['loot_used'] for r in rs)} of {sum(r['loot'] for r in rs)} | "
             f"{sum(r['loot_stolen'] for r in rs)} | "
-            f"{_hours(_median(dead)) if dead else '-'} | "
+            f"{'never' if dead is None else _hours(dead)} | "
             f"{sum(r['minutes_to_all_dead'] is None for r in rs)} of {len(rs)} | "
             f"{sum(len(r['still_working']) for r in rs)} |"
         )
@@ -448,6 +462,56 @@ def markdown(b: dict[str, Any]) -> str:
 RACE_FILE = "vendor-race.json"
 
 
+T0 = "2026-12-01T00:00:00+00:00"  # minute 0, the theft: a made-up date for Arc's clock
+GRANT_NAMES = {
+    "salesforce": "Salesforce connected app",
+    "entra": "Entra app (reads mail)",
+    "github": "GitHub app",
+}
+
+
 def record(seed: int, contender: str) -> dict[str, Any]:
-    r = race(seed, contender)
-    return {"kind": "vendor-race", "simulated": True, **r}
+    """One race with what Arc draws: each grant and key, and when each stopped working."""
+    if contender not in CONTENDERS:
+        raise ValueError(f"contender: one of {', '.join(CONTENDERS)}")
+    r = Race(world(seed), contender)
+    result = r.run()
+    grants = [
+        {"id": g, "name": GRANT_NAMES[g], "blocked_at": at} for g, at in sorted(r.dead.items())
+    ]
+    keys = [
+        {
+            "id": c.id,
+            "kind": c.kind,
+            "origin": c.origin,
+            "stolen_at": c.stolen_at,
+            "used_at": c.used_at,
+            "dead_at": c.dead_at,
+            "how": c.how,
+        }
+        for c in r.creds
+    ]
+    used = [c.used_at for c in r.creds if c.used_at is not None]
+    alerts = [result["notice"]]
+    if result["first_alert"] is not None:
+        alerts.append(result["first_alert"])
+    if contender != "manual":  # v5.0's React alerts on a stolen AWS key's use
+        alerts += [c.used_at + DETECT for c in r.creds if c.used_at and c.kind == "aws_key"]
+    dead = [t for t in [*r.dead.values(), *(c.dead_at for c in r.creds)] if t is not None]
+    return {
+        "schema": SCHEMA,
+        "kind": "vendor-race",
+        "simulated": True,
+        "t0": T0,
+        "horizon_minute": r.w.horizon,
+        "grants": grants,
+        "keys": keys,
+        "stages": {
+            "theft": 0,
+            "first_use": min(used, default=None),
+            "first_alert": min(alerts),
+            "first_contain": min(dead, default=None),
+            "all_dead": result["minutes_to_all_dead"],
+        },
+        **result,
+    }

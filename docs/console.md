@@ -29,6 +29,7 @@ case folder it came from.
 | 5 | **Gaps** | What was read and what wasn't, defences impaired, the ledger head with its `verify --expect` command |
 | 6 | **Asks** | Steps only a human takes, each with its `reflex done` command |
 | 7 | **Outbreak** | v5.0: every exposed credential as a cell coloured by state (open, contained, marked, proven dead, still working), a completeness meter, the waves with their commands, and the spread over time ([outbreak.md](outbreak.md)) |
+| 8 | **Vendor** | v6.0: a third party's grants coloured by reach with their standing risks, the hunt's matches, and the credentials loot found (values never kept). On a vendor race: how long each grant and stolen key worked, and what happened ([vendor.md](vendor.md)) |
 
 Ctrl-K (or `/`) opens the palette: jump to a view, find a credential, copy a command. `?` lists
 the keys. Colour follows the brand: heat is the attacker, ice is Reflex, amber is look here.
@@ -44,6 +45,7 @@ the keys. Colour follows the brand: heat is the attacker, ice is Reflex, amber i
 | Debt | `debt.json` (Heal) |
 | A race | `race.json` (`reflex race run`) |
 | An outbreak (v5.0) | `exposure.json`, `plan.json`, `marks.jsonl` (`reflex outbreak`), `outbreak.json` (a declaration, in the state folder), `prove-dead.json` (Heal), `outbreak-race.json` (`reflex race outbreak`) |
+| A third party (v6.0) | `grants.json` (`reflex vendor grants`), `hunt.json` (`reflex vendor hunt`), `loot.jsonl` (`reflex vendor loot`), `vendor-race.json` (`reflex race vendor`) |
 
 Whatever isn't there is listed as **not read**. A missing source is a gap, not a sign that
 nothing happened. `--policy reflex.yaml` adds the policy's caps to the Queue view; a race
@@ -84,6 +86,9 @@ uv run python scripts/build_site.py --out _site
   hash.
 - `races/<adversary>-<contender>.html`: Arc on each adversary's race at seed 111, against v3.0
   and against v2.0.0's behaviour, exported as one file with a link back.
+- The vendor race (v6.0) and the outbreak race (v5.0): their scoreboards from
+  `docs/results-v6.0.json` and `docs/results-v5.0.json`, and `races/vendor-<contender>.html` and
+  `races/outbreak-<contender>.html`, Arc on each contender's race at seed 111.
 
 Every page says Simulated. Nothing loads from elsewhere. `.github/workflows/pages.yml` builds it
 on every push to `main` and deploys it to GitHub Pages, with each action pinned by commit. It

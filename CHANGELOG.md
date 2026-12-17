@@ -32,6 +32,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   seeds 111 to 120. `react-v6` blocks the Salesforce grant before rotating what it read in
   every race; keys used before it could act are published as losses
   ([results-v6.0.md](docs/results-v6.0.md)). Pinned.
+- Arc's Vendor view (v6.0 F6, key 8): grants by reach with standing risks, hunt matches and
+  loot from `grants.json`, `hunt.json` and `loot.jsonl`, with each missing step a gap; on a
+  vendor race, how long each grant and stolen key worked. The header shows confirmed vendor
+  activity. The showroom gains the vendor race's scoreboard and three race pages.
 
 ## [5.0.0] - 2026-12-16
 
