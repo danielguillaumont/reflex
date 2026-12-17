@@ -1,0 +1,7 @@
+# FAKE. What each credential can read. Account 111111111111.
+reach:
+  - credential: AKIA000000091EXAMPLE          # review bot key reads Secrets Manager
+    reads: ["aws-secretsmanager:arn:aws:secretsmanager:us-east-1:111111111111:secret:*"]
+  - credential: "sha256:00000000000000f2"     # web deploy token can write two repositories
+    write: [example-org/web, example-org/api]
+  - credential: "sha256:00000000000000f1"     # model key reads nothing

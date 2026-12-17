@@ -1,0 +1,11 @@
+{
+  "_fake": "FAKE agent config for Reflex tests: references only.",
+  "servers": {
+    "tickets": {
+      "type": "http",
+      "url": "https://mcp.example.com/tickets",
+      "headers": {"Authorization": "Bearer ${input:tickets-token}"}
+    }
+  },
+  "inputs": [{"id": "tickets-token", "type": "promptString", "password": true}]
+}

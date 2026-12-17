@@ -1,0 +1,12 @@
+# FAKE. A homemade agent answers comments; it is an agent because it gets the model key.
+name: assist
+on: issue_comment
+permissions: read-all
+jobs:
+  assist:
+    runs-on: ubuntu-latest
+    steps:
+      - run: python scripts/assist.py
+        env:
+          MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}

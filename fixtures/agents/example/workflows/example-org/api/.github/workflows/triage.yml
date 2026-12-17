@@ -1,0 +1,17 @@
+# FAKE. An agent triages issues, but only when a member asks.
+name: triage
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+permissions:
+  issues: write
+jobs:
+  triage:
+    if: contains(fromJSON('["OWNER","MEMBER"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: example-org/triage-agent@v1
+        with:
+          model_key: ${{ secrets.MODEL_API_KEY }}

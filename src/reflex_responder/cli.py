@@ -2388,3 +2388,83 @@ def vendor_loot(
     typer.echo(f"Written: {md} and {js}")
     if found:
         raise typer.Exit(code=EXIT_SIGNALS)
+
+
+agents_app = typer.Typer(
+    help="v7.0: the credentials your AI agents hold, and who can steer them. Files only.",
+    no_args_is_help=True,
+)
+app.add_typer(agents_app, name="agents")
+
+
+@agents_app.command("inventory")
+def agents_inventory(
+    out: Annotated[Path, typer.Option(help="Where to write agents.json and agents.md.")] = Path(
+        "agents"
+    ),
+    configs: Annotated[
+        Path | None,
+        typer.Option(
+            help="A folder of agent configs: MCP client configs and .env files.",
+            exists=True,
+            file_okay=False,
+        ),
+    ] = None,
+    workflows: Annotated[
+        Path | None,
+        typer.Option(
+            help="Workflow files under OWNER/REPO/.github/workflows/ (v5.0's layout).",
+            exists=True,
+            file_okay=False,
+        ),
+    ] = None,
+    agents: Annotated[
+        Path | None,
+        typer.Option(help="agents.yaml: which steps are agents.", exists=True, dir_okay=False),
+    ] = None,
+    inventory: Annotated[
+        Path | None,
+        typer.Option(
+            help="What each Actions secret holds (v5.0's inventory.yaml).",
+            exists=True,
+            dir_okay=False,
+        ),
+    ] = None,
+    reach: Annotated[
+        Path | None,
+        typer.Option(
+            help="What each credential can read (v5.0's reach.yaml).", exists=True, dir_okay=False
+        ),
+    ] = None,
+) -> None:
+    """List every agent, the credentials it holds and who can steer it. Values stay in memory:
+    agents.json holds key IDs, hashed tokens and fingerprints."""
+    from reflex_responder.agents import inventory as ai
+    from reflex_responder.outbreak.plan import read_reach
+    from reflex_responder.outbreak.scope import read_inventory
+    from reflex_responder.sanitize import UnsafeFixture
+
+    try:
+        data = ai.inventory(
+            configs=configs,
+            workflows=workflows,
+            markers=ai.read_markers(agents) if agents else None,
+            inv=read_inventory(inventory) if inventory else None,
+            reach=read_reach(reach) if reach else None,
+        )
+        js, md = ai.write(data, out)
+    except UnsafeFixture:
+        typer.echo("Error: a finding still looked like a secret; nothing was written.", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    except (OSError, ValueError) as e:
+        typer.echo(f"Error: {e}", err=True)
+        raise typer.Exit(code=EXIT_ERROR) from None
+    for gap in data["gaps"]:
+        typer.echo(f"Gap: {gap}")
+    rows = data["agents"]
+    typer.echo(
+        f"{len(rows)} agent(s): {sum(a['injectable'] for a in rows)} injectable, "
+        f"{sum(any(r['kind'] == 'plaintext' for r in a['risks']) for a in rows)} with a "
+        "credential in plain text."
+    )
+    typer.echo(f"Written: {md} and {js}")

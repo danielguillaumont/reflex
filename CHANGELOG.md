@@ -9,6 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - v7.0 Agents plan: BUILD_PLAN section 27 and the research in
   [docs/landscape-v7.md](docs/landscape-v7.md).
+- `reflex agents inventory` (v7.0 G1): every agent in MCP configs, `.env` files and workflow
+  steps (`agents.yaml` says which), the credentials each holds (key IDs, hashed tokens and
+  fingerprints only), who can steer it, and its risks: injectable, plaintext, long-lived,
+  reader, shared. See [docs/agents.md](docs/agents.md).
 
 ## [6.0.0] - 2026-12-17
 

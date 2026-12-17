@@ -1,0 +1,67 @@
+{
+  "_fake": "FAKE: what reflex agents inventory must find in fixtures/agents/example.",
+  "agents": {
+    "workflow:example-org/api/.github/workflows/review.yml#review": {
+      "injectable": true,
+      "holds": [
+        "AKIA000000091EXAMPLE",
+        "sha256:00000000000000f1",
+        "github-token:example-org/api"
+      ],
+      "risks": [
+        "injectable",
+        "long-lived",
+        "reader",
+        "shared"
+      ]
+    },
+    "workflow:example-org/web/.github/workflows/assist.yml#assist": {
+      "injectable": true,
+      "holds": [
+        "sha256:00000000000000f2",
+        "sha256:00000000000000f1",
+        "github-token:example-org/web"
+      ],
+      "risks": [
+        "injectable",
+        "reader",
+        "shared"
+      ]
+    },
+    "workflow:example-org/api/.github/workflows/triage.yml#triage": {
+      "injectable": false,
+      "holds": [
+        "sha256:00000000000000f1",
+        "github-token:example-org/api"
+      ],
+      "risks": [
+        "shared"
+      ]
+    },
+    "workflow:example-org/infra/.github/workflows/plan.yml#plan": {
+      "injectable": false,
+      "holds": [
+        "sha256:00000000000000f3",
+        "github-token:example-org/infra"
+      ],
+      "risks": []
+    },
+    "config:laptop-dev/.mcp.json": {
+      "injectable": false,
+      "holds": [
+        "AKIA000000092EXAMPLE"
+      ],
+      "risks": [
+        "plaintext"
+      ]
+    },
+    "config:laptop-ops/mcp.json": {
+      "injectable": false,
+      "holds": [],
+      "risks": []
+    }
+  },
+  "not_agents": [
+    "workflow:example-org/web/.github/workflows/ci.yml#build"
+  ]
+}
