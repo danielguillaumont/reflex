@@ -1,44 +1,39 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="Reflex: the hand off the hot stove">
-  <defs>
-    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
-      <path d="M24 0H0V24" fill="none" stroke="#1C1814" stroke-width="1"/>
-    </pattern>
-    <linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="60" y1="0" x2="540" y2="0">
-      <stop offset="0" stop-color="#F2ECE6" stop-opacity="0.15"/>
-      <stop offset="1" stop-color="#F2ECE6" stop-opacity="0.6"/>
-    </linearGradient>
-  </defs>
-  <rect width="1200" height="360" rx="18" fill="#0E0C0B"/>
-  <rect x="1" y="1" width="1198" height="358" rx="17" fill="url(#grid)" stroke="#2D2622"/>
-  <g transform="translate(72 64) scale(1.5)">
-    <rect width="64" height="64" rx="14" fill="#17130F" stroke="#2D2622"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="Reflex: your leaked cloud key, switched off in minutes, not hours">
+  <rect width="1200" height="360" rx="18" fill="#FF5A1F"/>
+  <g transform="translate(64 60) scale(1.25)">
+    <rect width="64" height="64" rx="14" fill="#120A05"/>
     <g fill="none" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
       <path d="M9 37H22" stroke="#F2ECE6"/><path d="M22 37L29 11" stroke="#FF5A1F"/>
       <path d="M29 11L36 50L41 37" stroke="#7FD1FF"/><path d="M41 37H55" stroke="#F2ECE6" stroke-opacity="0.45"/>
     </g>
   </g>
   <g fill="none" stroke-width="4.6" stroke-linecap="square" stroke-linejoin="miter">
-    <path transform="translate(196 70) scale(1.6)" d="M2 30V2H14L18 6V12L14 16H2M11 16L18 30" stroke="#F2ECE6"/>
-    <path transform="translate(237.6 70) scale(1.6)" d="M18 2H2V30H18M2 16H14" stroke="#F2ECE6"/>
-    <path transform="translate(279.2 70) scale(1.6)" d="M18 2H2V30M2 16H14" stroke="#F2ECE6"/>
-    <path transform="translate(320.8 70) scale(1.6)" d="M2 2V30H18" stroke="#F2ECE6"/>
-    <path transform="translate(362.4 70) scale(1.6)" d="M18 2H2V30H18M2 16H14" stroke="#F2ECE6"/>
-    <path transform="translate(404 70) scale(1.6)" d="M2 2L18 30M18 2L2 30" stroke="#FF5A1F"/>
+    <path transform="translate(170 66) scale(1.4)" d="M2 30V2H14L18 6V12L14 16H2M11 16L18 30" stroke="#120A05"/>
+    <path transform="translate(206 66) scale(1.4)" d="M18 2H2V30H18M2 16H14" stroke="#120A05"/>
+    <path transform="translate(242 66) scale(1.4)" d="M18 2H2V30M2 16H14" stroke="#120A05"/>
+    <path transform="translate(278 66) scale(1.4)" d="M2 2V30H18" stroke="#120A05"/>
+    <path transform="translate(314 66) scale(1.4)" d="M18 2H2V30H18M2 16H14" stroke="#120A05"/>
+    <path transform="translate(350 66) scale(1.4)" d="M2 2L18 30M18 2L2 30" stroke="#120A05"/>
   </g>
-  <text x="198" y="152" fill="#A89D95" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="22">The hand off the hot stove. Contain first, explain after.</text>
-  <g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M60 268H540" stroke="url(#fade)"/>
-    <path d="M540 268L566 194" stroke="#FF5A1F"/>
-    <path d="M566 194L596 298L616 268" stroke="#7FD1FF"/>
-    <path d="M616 268H1140" stroke="#F2ECE6" stroke-opacity="0.35"/>
+  <g fill="#120A05" font-family="Bahnschrift, 'Avenir Next Condensed', 'Roboto Condensed', 'Arial Narrow', system-ui, sans-serif" font-weight="700">
+    <text x="64" y="196" font-size="44">Your leaked cloud key, switched off</text>
+    <text x="64" y="248" font-size="44">in minutes, not hours.</text>
   </g>
-  <circle cx="566" cy="194" r="6" fill="#FF5A1F"/>
-  <g fill="#A89D95" font-family="ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="13" letter-spacing="1.5">
-    <line x1="110" y1="282" x2="110" y2="292" stroke="#2D2622" stroke-width="2"/><text x="110" y="314" text-anchor="middle">LEAK</text>
-    <line x1="300" y1="282" x2="300" y2="292" stroke="#2D2622" stroke-width="2"/><text x="300" y="314" text-anchor="middle">FIRST USE</text>
-    <line x1="560" y1="282" x2="560" y2="292" stroke="#2D2622" stroke-width="2"/><text x="560" y="314" text-anchor="middle">ALERT</text>
-    <line x1="700" y1="282" x2="700" y2="292" stroke="#2D2622" stroke-width="2"/><text x="700" y="314" text-anchor="middle">CONTAIN</text>
-    <line x1="1040" y1="282" x2="1040" y2="292" stroke="#2D2622" stroke-width="2"/><text x="1040" y="314" text-anchor="middle">PROVEN DEAD</text>
+  <text x="64" y="300" fill="#120A05" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="19">Open-source responder for AWS, Entra and GitHub · results simulated</text>
+  <g fill="none" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M820 250H952" stroke="#120A05" stroke-opacity="0.35"/>
+    <path d="M952 250L1004 70" stroke="#120A05"/>
+    <path d="M1004 70L1064 318L1098 250" stroke="#7FD1FF"/>
+    <path d="M1098 250H1150" stroke="#7FD1FF" stroke-opacity="0.75"/>
   </g>
-  <text x="1140" y="52" text-anchor="end" fill="#FFB224" font-family="ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace" font-size="13" letter-spacing="1.5">OPEN SOURCE · READ-ONLY UNTIL YOU SAY</text>
+  <g stroke="#FF5A1F" stroke-width="4">
+    <circle cx="952" cy="250" r="9" fill="#120A05"/>
+    <circle cx="1004" cy="70" r="9" fill="#FFB224"/>
+    <circle cx="1064" cy="318" r="9" fill="#7FD1FF"/>
+  </g>
+  <g fill="#120A05" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="16" font-weight="700">
+    <text x="940" y="284" text-anchor="end">First use</text>
+    <text x="1020" y="66">Alert</text>
+    <text x="1082" y="330">Contained</text>
+  </g>
 </svg>
