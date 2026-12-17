@@ -242,3 +242,35 @@ uv run reflex race bench --release 5.0 --out race-bench-v5
 In the simulated outbreak race, `react-v5` had no rotated value stolen again in 10 of 10 races
 and every stolen credential dead in a median 7.5 hours; rotating from a list had 128 values
 stolen again and never finished within 48 hours. See [results-v5.0.md](results-v5.0.md).
+
+## v6.0: Third Party
+
+**Third Party:** when a vendor holding OAuth tokens into your tenant is breached. Reflex lists
+every third party's grants and what they reach, finds the vendor's tokens in your logs, searches
+what was taken for credentials, and plans the response so each grant is blocked before anything
+it read is rotated.
+
+```bash
+uv run reflex vendor grants --entra entra/ --entra-tenant TENANT --github installs.json \
+  --salesforce oauth.json --out vendor/
+uv run reflex vendor hunt logs/*.csv --advisory advisory.yaml --out vendor/
+uv run reflex vendor loot --export salesforce-export/ --out vendor/
+uv run reflex vendor scope --advisory advisory.yaml --grants vendor/ --loot vendor/ --out outbreak/
+uv run reflex outbreak plan --dir outbreak/ --reach outbreak/reach.yaml
+uv run reflex race bench --release 6.0 --out race-bench-v6
+```
+
+- **Grants:** Entra service principals and grants, GitHub App installations and Salesforce
+  connected apps, classed by reach and owner, with standing risks; a missing export is a gap.
+- **Scope:** an advisory's apps by ID or name are Confirmed, by publisher only Possible; written
+  in the v5.0 format, so the outbreak plan, mode and status work unchanged; no new operation.
+- **Pulls:** Salesforce event log files in Sense; `RFX-S-015` (bulk pull) and `RFX-S-016`
+  (integration sweep); `reflex vendor hunt` against an advisory's networks and user agents.
+- **Loot:** every credential in an export of what was taken, keeping only key IDs, hashed tokens
+  and fingerprints; works with `--leaks`.
+- **Arc:** an eighth view, Vendor, and the vendor race on the showroom.
+
+In the simulated vendor race, `react-v6` blocked each grant before rotating what it read in 10
+of 10 races and had everything dead in a median 5.2 hours; 36 keys from the loot were used
+before it could act, published as a loss. Acting on the vendor's notice never finished. See
+[results-v6.0.md](results-v6.0.md).

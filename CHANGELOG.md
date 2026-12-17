@@ -36,6 +36,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   loot from `grants.json`, `hunt.json` and `loot.jsonl`, with each missing step a gap; on a
   vendor race, how long each grant and stolen key worked. The header shows confirmed vendor
   activity. The showroom gains the vendor race's scoreboard and three race pages.
+- The v6.0 release gate (F7): `tests/test_v6_gate.py` checks BUILD_PLAN 26.6. Release notes,
+  README, versions, SECURITY and threat-model rows for v6.0.
 
 ## [5.0.0] - 2026-12-16
 

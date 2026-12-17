@@ -38,7 +38,12 @@ And when a poisoned GitHub Action or package steals **every** key in your pipeli
 Reflex finds all of them, rotates them in an order the attacker can't steal back, and proves
 when the outbreak is over.
 
-> **Honest status:** v5.0.0 is released. Reflex has **never been run against a real account**.
+And when a vendor you trusted is breached and its tokens into your Salesforce, Microsoft or
+GitHub go with it, Reflex lists what every third party holds, sees those tokens pulling your
+data, finds the keys in what was taken before the attacker uses them, and blocks each grant
+before rotating what it could read.
+
+> **Honest status:** v6.0.0 is released. Reflex has **never been run against a real account**.
 > Everything is tested against fake, simulated cloud accounts, and every number in this repo
 > comes from that simulation. Live results are marked "not measured".
 
@@ -53,6 +58,7 @@ Reflex's console:
 - **Blast radius:** the leaked key and everything the attacker made with it.
 - **Queue, gaps and asks:** what Reflex did, what it couldn't see, and what needs a human.
 - **Outbreak:** many keys stolen at once, wave by wave, until every one is dead.
+- **Vendor:** what each third party holds, and how long each stolen grant and key worked.
 
 ## Try it in two minutes
 
@@ -104,6 +110,7 @@ flowchart LR
 | Explain | `reflex explain` | Writes a report: whose key it is, what it can reach, everything it did and everything it created |
 | Heal | `reflex heal` | A step-by-step plan to replace the key, then proof the old one no longer works |
 | Outbreak | `reflex outbreak` | Many keys stolen at once by a poisoned action or package: finds every one, rotates readers first so nothing is stolen back, and says when it is over |
+| Vendor | `reflex vendor` | A breached vendor's tokens: lists every third party's grants and reach, hunts its tokens in your logs, finds the keys in what was taken, and scopes it all for the outbreak plan |
 | See | `reflex console` | Arc: all of the above as a local, read-only console |
 | Test | `reflex race` | Races simulated attackers against Reflex and publishes every result, losses included |
 
@@ -111,6 +118,19 @@ It covers **AWS**, **Microsoft Entra** and **GitHub**. It also recognises OpenAI
 Hugging Face API keys and npm and PyPI tokens, and writes a rotation plan for them.
 
 ## Results at a glance
+
+**The vendor race (v6.0).** A vendor is breached and its tokens into a simulated company go with
+it. The attacker pulls Salesforce, searches what it took for keys and uses them within minutes;
+the vendor gives notice days later. Ten races each:
+
+| Response | Records taken (median) | Keys from the loot used | Everything dead |
+|---|---|---|---|
+| Act on the vendor's notice | 365,845 | 55 of 55 | never |
+| v5.0's React, plus the same people | 365,845 | 55 of 55 | never (9 of 10 races) |
+| **v6.0: Salesforce logs, grants blocked, loot first** | **62,175** | **36 of 55** | **5.2 hours after the theft (median)** |
+
+v6.0 still loses the keys used in the first hours: Salesforce's event logs arrive hourly. See
+[docs/results-v6.0.md](docs/results-v6.0.md).
 
 **The outbreak race (v5.0).** A poisoned action runs in a simulated company's pipelines and a
 worm spreads with the keys it steals. When a key is rotated while something stolen can still
@@ -181,6 +201,7 @@ GitHub Actions, and plain JavaScript and SVG for the console.
 | v3.0 | Contested | Holds up against an attacker who has read the source; signed releases |
 | v4.0 | The Arc | A brand, the Arc console, and the showroom |
 | v5.0 | Outbreak | Many keys stolen at once: scope, waves, outbreak mode, proof it's over |
+| v6.0 | Third Party | A breached vendor's tokens: grants, Salesforce pulls, loot, the vendor race |
 
 Details and commands for each: [docs/versions.md](docs/versions.md) · release notes:
 [docs/release-notes/](docs/release-notes/) · the full plan: [BUILD_PLAN.md](BUILD_PLAN.md).
