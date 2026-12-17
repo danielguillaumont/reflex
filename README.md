@@ -47,7 +47,11 @@ And when an AI agent holds your keys, Reflex lists every agent, what it holds an
 it, alerts when a stranger starts one or a key starts harvesting secrets, and prints the change
 that stops anyone outside your org from steering it.
 
-> **Honest status:** v7.0.0 is released. Reflex has **never been run against a real account**.
+And when a person is phished with a device code instead, Reflex lists what the attacker holds in
+Entra, GitHub and AWS, evicts it in the order that holds (the device before the password reset)
+and proves from the logs that it's over.
+
+> **Honest status:** v8.0.0 is released. Reflex has **never been run against a real account**.
 > Everything is tested against fake, simulated cloud accounts, and every number in this repo
 > comes from that simulation. Live results are marked "not measured".
 
@@ -118,6 +122,7 @@ flowchart LR
 | Outbreak | `reflex outbreak` | Many keys stolen at once by a poisoned action or package: finds every one, rotates readers first so nothing is stolen back, and says when it is over |
 | Vendor | `reflex vendor` | A breached vendor's tokens: lists every third party's grants and reach, hunts its tokens in your logs, finds the keys in what was taken, and scopes it all for the outbreak plan |
 | Agents | `reflex agents` | AI agents holding keys: lists who can steer each one and what it holds, scopes an injection or an infected laptop, and prints the fix for each risk |
+| Sessions | `reflex sessions` | A phished person: what the attacker holds (devices, methods, sessions, OAuth tokens), the eviction steps in order, proof it's over, and a check that device code sign-in is blocked |
 | See | `reflex console` | Arc: all of the above as a local, read-only console |
 | Test | `reflex race` | Races simulated attackers against Reflex and publishes every result, losses included |
 
@@ -125,6 +130,20 @@ It covers **AWS**, **Microsoft Entra** and **GitHub**. It also recognises OpenAI
 Hugging Face API keys and npm and PyPI tokens, and writes a rotation plan for them.
 
 ## Results at a glance
+
+**The session race (v8.0).** A week of device code phishing against a simulated org. A person who
+approves the attacker's code hands over a session; the attacker registers a device whose token
+outlives a password reset, and reaches GitHub and AWS through single sign-on. Ten races each:
+
+| Response | Back in after a revoke or reset | Footholds left | Everyone evicted (median) |
+|---|---|---|---|
+| The person reports it; the helpdesk resets the password | 14 | 82 of 84 | never (10 of 10 races) |
+| Revoke sessions, then reset the password | 46 | 75 of 81 | never (9 of 10 races) |
+| **v8.0: scope, then evict in the order that holds** | **0** | **0 of 80** | **7.5 h** |
+
+Revoking and resetting leaves the device, and the device walks back in. v8.0 still raised 15
+alerts on people using device code for real, published as a loss. See
+[docs/results-v8.0.md](docs/results-v8.0.md).
 
 **The agent race (v7.0).** An attacker steers a simulated org's AI agent with a comment or a pull
 request. Within seconds it uses the agent's AWS key, reads every secret it can and leaves
@@ -224,6 +243,7 @@ GitHub Actions, and plain JavaScript and SVG for the console.
 | v5.0 | Outbreak | Many keys stolen at once: scope, waves, outbreak mode, proof it's over |
 | v6.0 | Third Party | A breached vendor's tokens: grants, Salesforce pulls, loot, the vendor race |
 | v7.0 | Agents | AI agents holding keys: inventory, injection scope, two detectors, hardening, the agent race |
+| v8.0 | Sessions | Phished people: scope, two detectors, eviction in order with proof, the device code check, the session race |
 
 Details and commands for each: [docs/versions.md](docs/versions.md) · release notes:
 [docs/release-notes/](docs/release-notes/) · the full plan: [BUILD_PLAN.md](BUILD_PLAN.md).

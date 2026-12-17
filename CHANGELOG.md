@@ -31,6 +31,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Arc's Sessions view (v8.0 H6, key 0): phished people, what the attacker holds, and the
   eviction steps in order with the next command; on a session race, how long each foothold
   worked and every time the attacker got back in. The showroom adds the session race.
+- The v8.0 gate (H7): tests/test_v8_gate.py, the v8.0.0 release notes, README, versions,
+  SECURITY and the threat model.
 
 ## [7.0.0] - 2026-12-17
 

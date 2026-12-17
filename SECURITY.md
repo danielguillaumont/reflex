@@ -53,6 +53,12 @@ Especially welcome:
   checks every file it writes. `RFX-S-017` containment goes through v0.4's Tier 1 action and
   every existing guard. A way to get a value from a config into any output, or to make scope
   call a run Confirmed that the incident doesn't name, is especially welcome.
+- **v8.0 adds no operation.** `sessions/` reads exported sign-in, audit and CloudTrail logs and
+  Conditional Access policies, imports nothing that can reach a cloud, and runs no process.
+  Evicting a person is a Tier 2 ask: Reflex never deletes a device, revokes a session or resets
+  a password. A way to make scope call a holding Confirmed without an incident, to mark a step
+  before an earlier one, or to make `status` say over while something still works or a log is
+  missing, is especially welcome.
 - **Your credentials only.** Reflex is for investigating credentials that belong to your own
   organization, using a least-privilege responder identity.
 
