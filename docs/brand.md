@@ -65,7 +65,7 @@ System fonts only: no web fonts, no requests.
 
 | Role | Stack |
 |---|---|
-| Display (headings, numbers on the arc) | `"Bahnschrift SemiBold Condensed", Bahnschrift, "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", sans-serif`, bold, uppercase, tracked +4% |
+| Display (headings, numbers on the arc) | `"Bahnschrift SemiBold Condensed", Bahnschrift, "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", sans-serif`, bold, sentence case |
 | Body | `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif` |
 | Data (IDs, times, commands) | `ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace` |
 
@@ -79,7 +79,12 @@ System fonts only: no web fonts, no requests.
 
 ## The showroom and the banner
 
-Arc is the war room, so it stays dark. The showroom and the README banner are the daylight face,
+Arc is the war room, so it stays dark: a flat night ground, no grid and no glow. Its top bar is
+the incident's state as a colour field, with ink on it: heat while the attacker still has access,
+ice once it is contained or proved, amber to look here, night when nothing was read. Figures sit
+large on a rule in their colour, and controls are pills; the view you are on is bone.
+
+The showroom and the README banner are the daylight face,
 and they lead with colour fields rather than a dark page with bright accents:
 
 - **The heat field** is the first screen: the attacker's colour, filling the page edge to edge,
