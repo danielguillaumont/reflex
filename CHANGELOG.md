@@ -12,6 +12,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `reflex outbreak scope` (v5.0 E1): from an IOC and the operator's exports (workflows, runs,
   a secret inventory, AWS trust policies, lockfiles) to the graded list of credentials a
   poisoned action or package could have read. Files only. See `docs/outbreak.md`.
+- Spread (v5.0 E2): npm (`npm_`) and PyPI (`pypi-`) tokens at intake, with a playbook;
+  `RFX-S-013`, one GitHub credential spreading across repositories; `RFX-S-014`, five or more
+  credentials reported exposed from one place within an hour.
 - README links the showroom, now live at https://danielguillaumont.github.io/reflex/.
 - `docs/versions.md`: what each version added, with its commands, moved out of the README.
 

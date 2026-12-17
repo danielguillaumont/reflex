@@ -93,6 +93,8 @@ Neither ever silences `RFX-S-001`, `RFX-S-002` or `RFX-S-004`.
 
 | `RFX-S-011` | Foothold that outlives the key (v3.0) | A credential leaves access behind: in AWS a new IAM user or console password, a changed role trust policy, a new OIDC or SAML provider or client, a Roles Anywhere trust anchor or profile, a KMS grant, an Identity Center account assignment, a Lambda permission, termination protection turned on, leaving the organization, a federation or outbound web identity token. In Entra, by an app: an app role assignment, a delegated grant or consent, a new owner, a service principal, domain federation, a federated credential. In GitHub: a deploy key, webhook, member, collaborator, self-hosted runner or app installation. Also **burn and rotate**: a user, role or console password created and deleted again within 30 minutes. Denied attempts are left to the other detectors. | critical for burn and rotate or from a network the credential never used; high for a credential with no history or doing something new; medium when it administered those services before | the first foothold |
 | `RFX-S-012` | Fan-out across many networks (v3.0) | One credential used from 5 or more networks (/24 or /48) it never used, within an hour, all with one tool: a key shared out across a proxy pool, each exit too quiet to burst. A credential that already roams (5 or more known networks) with that tool is left alone. | critical from 10 networks, or for a credential that used 2 or fewer before; high otherwise | the call that reaches 5 networks |
+| `RFX-S-013` | Spreading across repositories (v5.0) | One GitHub credential, within an hour, creates repositories, changes their visibility, adds or changes Actions secrets, removes or pushes past branch protection, or pushes, in 3 or more repositories; or creates a repository and changes its visibility. That is what a worm does with a token it stole. Event names: `TODO(verify)` against GitHub's audit log reference. | critical for a created repository whose visibility it changed, or for 10 repositories; high otherwise | the event that reaches 3 repositories |
+| `RFX-S-014` | One of many exposed at once (v5.0) | A `--leaks` report has 5 or more credentials from one repository (secret scanning) or one commit (gitleaks, TruffleHog) within an hour. Each credential gets its own alert, which says how many came with it and points to `reflex outbreak scope`. No use is needed. Findings without a date aren't counted. | high | the last finding of the group |
 
 Each foothold is also a lineage child (Tier 2): React asks a human to remove it, and the ask
 stays on the debt page until `reflex done` (see [react.md](react.md)).
@@ -101,6 +103,10 @@ Sense also reports a **quiet source**: a log source whose records stop more than
 the others'. It is a gap (Unknown), printed with the run, never an alert and never "no activity".
 
 ## What each detector can't see
+
+- **Spreading** reads the org audit log. `git.push` is only in streamed enterprise audit logs;
+  without it, a worm that only pushes is seen only through the other actions. A worm working
+  from many stolen tokens, each touching one or two repositories, fires on none of them.
 
 - **Burst and session theft** need IPs. CloudTrail writes a service name such as
   `cloudformation.amazonaws.com` when an AWS service made the call, and those calls aren't

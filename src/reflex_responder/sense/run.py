@@ -172,6 +172,7 @@ def detect(
         result.impairments, result.baseline, result.trail_buckets, since=result.since
     )
     signals += detectors.github_defences_impaired(result.window)
+    signals += detectors.spreading(result.window)
     signals += detectors.footholds(
         result.footholds, result.window, result.baseline, since=result.since
     )
@@ -179,6 +180,7 @@ def detect(
         signals += detectors.honey_touch(result.window, honey)
     if leaks is not None:
         signals += detectors.known_leak(result.window, leaks)
+        signals += detectors.mass_exposure(leaks)
     exposures = result.exposures + (leaks.exposures if leaks is not None else [])
     if exposures:
         signals += detectors.reported_exposed(
