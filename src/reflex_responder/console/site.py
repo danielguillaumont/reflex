@@ -5,6 +5,8 @@
 - ``races/<adversary>-<contender>.html``: Arc on one race, self-contained (``export``).
 - v6.0: the vendor race's scoreboard (from ``docs/results-v6.0.json``) and
   ``races/vendor-<contender>.html``, Arc's Vendor view on one vendor race.
+- v7.0: the agent race's scoreboard (from ``docs/results-v7.0.json``) and
+  ``races/agents-<contender>.html``, Arc's Agents view on one agent race.
 - v5.0: the outbreak race's scoreboard (from ``docs/results-v5.0.json``) and
   ``races/outbreak-<contender>.html``, Arc's Outbreak view on one outbreak race.
 
@@ -309,11 +311,82 @@ are counted above, not hidden. Simulated: a model, not a measurement.</p>
 """
 
 
+AGENT_SEED = 112  # seed 111's attacker never steers an agent, so the showroom opens the next
+AGENT_WHAT = {
+    "manual": "Rotates when the theft is reported",
+    "react-v6": "Contains a stolen key once it is used",
+    "react-v7": "Also on an outsider's run and a harvest",
+    "hardened": "react-v7 after reflex agents harden",
+}
+
+
+def agent_board(results: dict[str, Any]) -> list[dict[str, Any]]:
+    """Per contender, from the published v7.0 agent races."""
+    from reflex_responder.race.agents import CONTENDERS as AC
+    from reflex_responder.race.agents import median_dead as amd
+
+    out = []
+    for c in AC:
+        rs = [r for r in results["races"] if r["contender"] == c]
+        dead = amd(rs)
+        out.append(
+            {
+                "contender": c,
+                "races": len(rs),
+                "stolen": sum(r["keys_stolen"] for r in rs),
+                "used": sum(r["keys_used"] for r in rs),
+                "false": sum(r["false_containments"] for r in rs),
+                "footholds_left": sum(r["footholds_left"] for r in rs),
+                "all_dead_minutes": None if dead is None else round(dead / 60),
+                "not_over": sum(r["seconds_to_all_dead"] is None for r in rs),
+            }
+        )
+    return out
+
+
+def _agents_section(results: dict[str, Any]) -> str:
+    rows = []
+    for r in agent_board(results):
+        dead = "never" if r["all_dead_minutes"] is None else f"{r['all_dead_minutes']} min"
+        rows.append(
+            f"<tr><td><b>{_e(r['contender'])}</b><small>{_e(AGENT_WHAT[r['contender']])}"
+            f'</small></td><td class="n hot">{r["stolen"]}<small>{r["used"]} used</small></td>'
+            f'<td class="n {"amber" if r["false"] else "cold"}">{r["false"]}</td>'
+            f'<td class="n {"hot" if r["footholds_left"] else "cold"}">{r["footholds_left"]}</td>'
+            f'<td class="n {"hot" if r["all_dead_minutes"] is None else "cold"}">{dead}'
+            f"<small>{r['not_over']} of {r['races']} not over</small></td></tr>"
+        )
+    links = " ".join(
+        f'<a class="{"v3" if c in ("react-v7", "hardened") else "v2"}" '
+        f'href="races/agents-{c}.html#agents">Arc · {_e(c)}</a>'
+        for c in AGENT_WHAT
+    )
+    seeds = results["seeds"]
+    return f"""
+<h2>The agent race (v7.0)</h2>
+<p class="sub">An attacker steers a simulated org's AI agent with a comment or a pull request,
+and the agent hands over what it holds. Within seconds the attacker uses the AWS key, reads
+every secret it can and leaves footholds. Strangers start the same agents all day, for good
+reasons. Four ways to respond, held-out seeds {seeds[0]} to {seeds[-1]}.</p>
+<table>
+<tr><th>Contender</th><th>Credentials stolen</th><th>False containments</th><th>Footholds left</th><th>Everything stolen dead (median of all)</th></tr>
+{"".join(rows)}
+</table>
+<p class="sub">v7.0 lists every agent, what it holds and who can steer it, and alerts when an
+outsider starts one or a key harvests secrets. Acting on who started a run stops thefts and
+also switches off keys nobody stole: those false containments are counted above. Gating the
+agents removes them, and the attacker then needs a member to hand the agent its text.
+Simulated: a model, not a measurement.</p>
+<div class="races"><div class="race"><b>Seed {AGENT_SEED}</b><p>Arc's Agents view: the org's agents, how long each stolen credential worked, and every false containment.</p>{links}</div></div>
+"""
+
+
 def index(
     results: dict[str, Any],
     races: list[tuple[str, str]],
     outbreak: dict[str, Any] | None = None,
     vendor: dict[str, Any] | None = None,
+    agents: dict[str, Any] | None = None,
 ) -> str:
     tokens = static("tokens.css").decode("utf-8")
     style = tokens + STYLE
@@ -387,6 +460,7 @@ switched off {applied} credentials that were never attacked. The attacker still 
 objective in {lost} of v3.0's {len(v3)} races: logs take minutes. Losses are published beside
 the wins.</p>
 
+{_agents_section(agents) if agents else ""}
 {_vendor_section(vendor) if vendor else ""}
 {_outbreak_section(outbreak) if outbreak else ""}
 <h2>Open Arc on a race</h2>
@@ -424,11 +498,13 @@ def build(
     results_path: Path,
     outbreak_path: Path | None = None,
     vendor_path: Path | None = None,
+    agents_path: Path | None = None,
 ) -> list[Path]:
     """Write the showroom to ``out``. Returns the pages written."""
     results = json.loads(results_path.read_text("utf-8"))
     outbreak = json.loads(outbreak_path.read_text("utf-8")) if outbreak_path else None
     vendor = json.loads(vendor_path.read_text("utf-8")) if vendor_path else None
+    agents = json.loads(agents_path.read_text("utf-8")) if agents_path else None
     out.mkdir(parents=True, exist_ok=True)
     (out / "races").mkdir(exist_ok=True)
     races = [(a, c) for a in ADVERSARIES for c in CONTENDERS]
@@ -468,7 +544,21 @@ def build(
                     export(folder, home="../index.html"), encoding="utf-8", newline="\n"
                 )
                 pages.append(page)
+        if agents is not None:
+            from reflex_responder.race import agents as ra
+
+            for c in ra.CONTENDERS:
+                folder = Path(d) / f"agents-{c}"
+                folder.mkdir()
+                (folder / ra.RACE_FILE).write_text(
+                    json.dumps(ra.record(AGENT_SEED, c)), encoding="utf-8", newline="\n"
+                )
+                page = out / "races" / f"agents-{c}.html"
+                page.write_text(
+                    export(folder, home="../index.html"), encoding="utf-8", newline="\n"
+                )
+                pages.append(page)
     home = out / "index.html"
-    home.write_text(index(results, races, outbreak, vendor), encoding="utf-8", newline="\n")
+    home.write_text(index(results, races, outbreak, vendor, agents), encoding="utf-8", newline="\n")
     (out / ".nojekyll").write_text("", encoding="utf-8")
     return [home, *pages]

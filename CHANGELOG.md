@@ -27,6 +27,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The agent race (v7.0 G5): `reflex race agents` and `reflex race bench --release 7.0`, in
   seconds, with `manual`, `react-v6`, `react-v7` and `hardened`. Published in
   [docs/results-v7.0.md](docs/results-v7.0.md) with its false containments and losses; pinned.
+- Arc's ninth view, Agents (v7.0 G6): an inventory's agents, who can steer them and their
+  risks, or an agent race with every false containment. The showroom adds the agent race's
+  scoreboard and Arc on each contender.
 
 ## [6.0.0] - 2026-12-17
 

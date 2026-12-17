@@ -51,6 +51,12 @@ VENDOR_SOURCES = {
     "loot": "loot.jsonl",
     "vendor_race": "vendor-race.json",
 }
+# v7.0: an agent inventory (reflex agents inventory) or an agent race. A gap only in the Agents
+# view.
+AGENT_SOURCES = {
+    "agents": "agents.json",
+    "agent_race": "agent-race.json",
+}
 # A race's contender and the policy it ran (race/engine.py); others have no single policy file.
 RACE_POLICIES = {
     "react-v3": ("react", "example.yaml"),
@@ -110,7 +116,12 @@ class Builder:
         self.found: dict[str, list[Any]] = {}
 
     def _load(self, kind: str) -> list[Any]:
-        name = SOURCES.get(kind) or OUTBREAK_SOURCES.get(kind) or VENDOR_SOURCES[kind]
+        name = (
+            SOURCES.get(kind)
+            or OUTBREAK_SOURCES.get(kind)
+            or VENDOR_SOURCES.get(kind)
+            or AGENT_SOURCES[kind]
+        )
         rows: list[Any] = []
         for path in _find(self.root, name):
             try:
@@ -133,7 +144,7 @@ class Builder:
     def build(self, policy: Path | None = None) -> dict[str, Any]:
         for kind in SOURCES:
             self._load(kind)
-        for kind in (*OUTBREAK_SOURCES, *VENDOR_SOURCES):
+        for kind in (*OUTBREAK_SOURCES, *VENDOR_SOURCES, *AGENT_SOURCES):
             self._load(kind)
         races = self.found["race"]
         race = races[0] if races else None
@@ -141,6 +152,8 @@ class Builder:
         ob_race = ob_races[0] if ob_races else None
         v_races = [r for r in self.found["vendor_race"] if isinstance(r, dict)]
         v_race = v_races[0] if v_races and not race and not ob_race else None
+        a_races = [r for r in self.found["agent_race"] if isinstance(r, dict)]
+        a_race = a_races[0] if a_races and not race and not ob_race and not v_race else None
         outbreak = _outbreak(self.found, ob_race, self.found["actions"])
         caps = _caps(policy) if policy else (_race_caps(race) if race else None)
         alerts = self.found["alerts"]
@@ -149,7 +162,9 @@ class Builder:
         bundle = {
             "schema": SCHEMA,
             "reflex_version": __version__,
-            "title": _v_title(v_race)
+            "title": _a_title(a_race)
+            if a_race
+            else _v_title(v_race)
             if v_race
             else _title(race, alerts)
             if race or not ob_race
@@ -157,6 +172,7 @@ class Builder:
             "simulated": race is not None
             or ob_race is not None
             or v_race is not None
+            or a_race is not None
             or any(bool(c.get("synthetic")) for c in self.found["cases"]),
             "read": self.read,
             "not_read": [k for k in SOURCES if not self.found[k]],
@@ -171,18 +187,25 @@ class Builder:
             "caps": caps,
             "timeline": timeline,
             "lineage": _lineage(race, self.found["decisions"], self.found["asks"], actions),
-            "arc": _v_arc(v_race)
+            "arc": _a_arc(a_race)
+            if a_race
+            else _v_arc(v_race)
             if v_race
             else _ob_arc(ob_race)
             if ob_race and not race
             else _arc(race, alerts, actions, self.found["cases"]),
             "outbreak": outbreak,
             "vendor": _vendor(self.found, v_race),
+            "agents": _agents(self.found, a_race),
             "untrusted_note": UNTRUSTED_NOTE,
         }
         vendor = bundle["vendor"]
         if isinstance(vendor, dict) and not (race or ob_race or v_race or alerts):
             bundle["title"] = "Third party: " + str(vendor["name"] or "grants")
+        agents = bundle["agents"]
+        idle = not (race or ob_race or v_race or a_race or alerts or isinstance(vendor, dict))
+        if isinstance(agents, dict) and idle:
+            bundle["title"] = f"Agents: {len(agents['agents'])} found"
         out: dict[str, Any] = _inert(clean(bundle))
         return out
 
@@ -839,6 +862,172 @@ def _vendor_race(r: dict[str, Any]) -> dict[str, Any]:
         "events": events,
         "notice": _at(r, r.get("notice")),
         "first_alert": _at(r, r.get("first_alert")),
+        "gaps": [],
+        "outcome": outcome,
+    }
+
+
+# -- v7.0: AI agents ------------------------------------------------------------------------------
+
+
+def _at_s(r: dict[str, Any], second: Any) -> str | None:
+    t0 = _ts(r.get("t0"))
+    if t0 is None or not isinstance(second, int):
+        return None
+    return _iso(t0 + timedelta(seconds=second))
+
+
+def _a_title(r: dict[str, Any]) -> str:
+    return f"Agent race: {r.get('contender')}, seed {r.get('seed')}"
+
+
+def _a_arc(r: dict[str, Any]) -> list[dict[str, Any]]:
+    """The arc of an agent race: the agent steered, the first credential used, the first
+    alert, the first credential switched off, and everything stolen dead."""
+    s = r.get("stages") or {}
+    first = s.get("steered")
+
+    def stage(name: str, key: str, note: str, unknown: str) -> dict[str, Any]:
+        value = s.get(key)
+        if key == "all_dead" and isinstance(value, int) and isinstance(first, int):
+            value = first + value
+        at = _at_s(r, value)
+        if at is None:
+            return {"stage": name, "at": None, "grade": "unknown", "note": unknown}
+        return {"stage": name, "at": at, "grade": "confirmed", "note": note}
+
+    return [
+        stage(
+            "leak",
+            "steered",
+            "The agent is steered and hands over what it holds.",
+            "The attacker never steered an agent.",
+        ),
+        stage("first use", "first_use", "The first stolen credential used.", "None was used."),
+        stage(
+            "alert",
+            "first_alert",
+            "The first alert that leads to the steered agent.",
+            "Nothing alerted: people waited for the report.",
+        ),
+        stage(
+            "contain",
+            "first_contain",
+            "The first stolen credential switched off.",
+            "Nothing stolen was switched off.",
+        ),
+        stage(
+            "dark",
+            "all_dead",
+            "Nothing stolen still worked.",
+            "Something stolen still worked at the end.",
+        ),
+    ]
+
+
+def _agents(found: dict[str, list[Any]], race: dict[str, Any] | None) -> dict[str, Any] | None:
+    if race is not None:
+        return _agent_race(race)
+    inv = next((x for x in found["agents"] if isinstance(x, dict)), None)
+    if inv is None or inv.get("kind") != "agents":
+        return None
+    rows = [
+        {
+            "id": a.get("id"),
+            "where": a.get("where"),
+            "source": a.get("source"),
+            "name": a.get("name"),
+            "steered_by": a.get("steered_by"),
+            "injectable": bool(a.get("injectable")),
+            "token": a.get("token"),
+            "triggers": a.get("triggers") or [],
+            "holds": [
+                {
+                    "label": h.get("label"),
+                    "shown": h.get("display") or h.get("credential"),
+                    "grade": h.get("grade"),
+                    "literal": bool(h.get("literal")),
+                }
+                for h in a.get("holds") or []
+                if isinstance(h, dict)
+            ],
+            "refs": a.get("refs") or [],
+            "risks": [r for r in a.get("risks") or [] if isinstance(r, dict)],
+        }
+        for a in inv.get("agents") or []
+        if isinstance(a, dict)
+    ]
+    return {"source": "files", "agents": rows, "gaps": list(inv.get("gaps") or [])}
+
+
+def _agent_race(r: dict[str, Any]) -> dict[str, Any]:
+    creds = [
+        {
+            "id": c.get("id"),
+            "kind": c.get("kind"),
+            "origin": c.get("origin"),
+            "stolen": _at_s(r, c.get("stolen_at")),
+            "used": _at_s(r, c.get("used_at")),
+            "dead": _at_s(r, c.get("dead_at")),
+            "down": [
+                [_at_s(r, d[0]), _at_s(r, d[1])]
+                for d in c.get("down") or []
+                if isinstance(d, list) and len(d) == 2
+            ],
+            "how": c.get("how"),
+        }
+        for c in r.get("credentials") or []
+        if isinstance(c, dict)
+    ]
+    footholds = [
+        {
+            "id": f.get("id"),
+            "by": f.get("by"),
+            "made": _at_s(r, f.get("made_at")),
+            "removed": _at_s(r, f.get("removed_at")),
+        }
+        for f in r.get("footholds_made") or []
+        if isinstance(f, dict)
+    ]
+    outcome = {
+        k: r.get(k)
+        for k in (
+            "keys_stolen",
+            "keys_used",
+            "aws_used",
+            "attacker_minutes",
+            "footholds",
+            "footholds_left",
+            "false_containments",
+            "outsider_alerts",
+            "seconds_to_all_dead",
+            "still_working",
+        )
+    }
+    events = [
+        {"at": _at_s(r, e.get("second")), "who": e.get("who"), "what": e.get("what")}
+        for e in r.get("timeline") or []
+        if isinstance(e, dict)
+    ]
+    false = [
+        {
+            "agent": x.get("agent"),
+            "at": _at_s(r, x.get("at")),
+            "undone": _at_s(r, x.get("undone_at")),
+        }
+        for x in r.get("false") or []
+        if isinstance(x, dict)
+    ]
+    return {
+        "source": "race",
+        "name": f"{r.get('contender')}, seed {r.get('seed')}",
+        "agents": [a for a in r.get("agents_run") or [] if isinstance(a, dict)],
+        "credentials": creds,
+        "footholds": footholds,
+        "false": false,
+        "events": events,
+        "steered": _at_s(r, r.get("steered_at")),
+        "first_alert": _at_s(r, r.get("first_alert")),
         "gaps": [],
         "outcome": outcome,
     }
