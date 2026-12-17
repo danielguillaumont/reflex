@@ -761,6 +761,57 @@ def mcp(
     serve(folder)
 
 
+@app.command()
+def console(
+    folder: Annotated[
+        Path,
+        typer.Argument(
+            help="A folder of Reflex output: Sense, Shadow or React files, a race, cases, debt.",
+            exists=True,
+        ),
+    ],
+    port: Annotated[int, typer.Option(help="Port on 127.0.0.1; 0 picks a free one.")] = 0,
+    policy: Annotated[
+        Path | None,
+        typer.Option(help="The policy file, to show its caps on the Queue view.", exists=True),
+    ] = None,
+    export: Annotated[
+        Path | None,
+        typer.Option(help="Write the console as one self-contained HTML file and exit."),
+    ] = None,
+    open_browser: Annotated[
+        bool, typer.Option("--open/--no-open", help="Open the page in the default browser.")
+    ] = True,
+) -> None:
+    """Arc: see FOLDER as one incident, in the browser (v4.0). Read-only and local: it serves
+    on 127.0.0.1 with a per-run token, answers only GET, and changes nothing. Every action it
+    shows is a command for you to run."""
+    from reflex_responder.console.server import Console, serve
+    from reflex_responder.console.server import export as export_page
+
+    if export is not None:
+        export.write_text(export_page(folder, policy), encoding="utf-8", newline="\n")
+        typer.echo(f"Wrote {export}. It opens offline and makes no request.")
+        return
+    if not 0 <= port <= 65535:
+        raise typer.BadParameter("--port: 0 to 65535.")
+    here = Console(folder, policy)
+
+    def ready(url: str) -> None:
+        typer.echo(f"Arc is on {url}")
+        typer.echo("Read-only, on this machine only. The link carries a token: don't share it.")
+        typer.echo("Ctrl-C to stop.")
+        if open_browser:
+            import webbrowser
+
+            webbrowser.open(url)
+
+    try:
+        serve(here, port, ready)
+    except KeyboardInterrupt:
+        typer.echo("Stopped.")
+
+
 logs_app = typer.Typer(help="Exported logs themselves (v3.0).", no_args_is_help=True)
 app.add_typer(logs_app, name="logs")
 
