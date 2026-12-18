@@ -51,7 +51,11 @@ And when a person is phished with a device code instead, Reflex lists what the a
 Entra, GitHub and AWS, evicts it in the order that holds (the device before the password reset)
 and proves from the logs that it's over.
 
-> **Honest status:** v8.0.0 is released. Reflex has **never been run against a real account**.
+And when there is no key at all because your deploys trust GitHub, Reflex lists every role a
+GitHub token can mint into, alerts when a repository the role never saw mints or a token is
+traded off the runners, and closes the trust before revoking what it minted.
+
+> **Honest status:** v9.0.0 is released. Reflex has **never been run against a real account**.
 > Everything is tested against fake, simulated cloud accounts, and every number in this repo
 > comes from that simulation. Live results are marked "not measured".
 
@@ -123,6 +127,7 @@ flowchart LR
 | Vendor | `reflex vendor` | A breached vendor's tokens: lists every third party's grants and reach, hunts its tokens in your logs, finds the keys in what was taken, and scopes it all for the outbreak plan |
 | Agents | `reflex agents` | AI agents holding keys: lists who can steer each one and what it holds, scopes an injection or an infected laptop, and prints the fix for each risk |
 | Sessions | `reflex sessions` | A phished person: what the attacker holds (devices, methods, sessions, OAuth tokens), the eviction steps in order, proof it's over, and a check that device code sign-in is blocked |
+| Trust | `reflex trust` | Deploys that trust GitHub instead of a key: every role a GitHub token can mint into, graded by reach, a check for the wide ones, and the close in order (narrow, revoke, review) with proof |
 | See | `reflex console` | Arc: all of the above as a local, read-only console |
 | Test | `reflex race` | Races simulated attackers against Reflex and publishes every result, losses included |
 
@@ -130,6 +135,20 @@ It covers **AWS**, **Microsoft Entra** and **GitHub**. It also recognises OpenAI
 Hugging Face API keys and npm and PyPI tokens, and writes a rotation plan for them.
 
 ## Results at a glance
+
+**The trust race (v9.0).** Three days against a simulated org whose deploys trust GitHub. A
+stolen GitHub token runs a workflow on a new branch, a token read out of a pull request run is
+traded from elsewhere, or someone registers the org's old name. 30 races each:
+
+| Response | Mints after a revoke | Footholds left | Closed (median) |
+|---|---|---|---|
+| Rotate the GitHub token and stored keys | 0 | 20 of 20 | never (28 of 30 races) |
+| Revoke the role's sessions; the trust stays | 2,393 | 17 of 17 | never (30 of 30 races) |
+| **v9.0: narrow the trust, then revoke, then review** | **0** | **0 of 20** | **1.8 h** |
+
+Revoking while the trust stays open is minted around within the hour. A narrowed trust also
+refused 132 of the org's own new deploys until a person added them, published as a cost. See
+[docs/results-v9.0.md](docs/results-v9.0.md).
 
 **The session race (v8.0).** A week of device code phishing against a simulated org. A person who
 approves the attacker's code hands over a session; the attacker registers a device whose token
@@ -244,6 +263,7 @@ GitHub Actions, and plain JavaScript and SVG for the console.
 | v6.0 | Third Party | A breached vendor's tokens: grants, Salesforce pulls, loot, the vendor race |
 | v7.0 | Agents | AI agents holding keys: inventory, injection scope, two detectors, hardening, the agent race |
 | v8.0 | Sessions | Phished people: scope, two detectors, eviction in order with proof, the device code check, the session race |
+| v9.0 | Trust | Keyless deploys: map and check GitHub trusts, two detectors, the close in order with proof, the trust race |
 
 Details and commands for each: [docs/versions.md](docs/versions.md) · release notes:
 [docs/release-notes/](docs/release-notes/) · the full plan: [BUILD_PLAN.md](BUILD_PLAN.md).
