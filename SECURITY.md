@@ -59,6 +59,13 @@ Especially welcome:
   a password. A way to make scope call a holding Confirmed without an incident, to mark a step
   before an earlier one, or to make `status` say over while something still works or a log is
   missing, is especially welcome.
+- **v9.0 adds no operation.** `trust/` reads exported IAM roles, Entra applications, CloudTrail
+  and sign-in logs, imports nothing that can reach a cloud, and runs no process. It never reads
+  or keeps an OIDC token, only the subject, audience and session key ID the logs give.
+  Narrowing a trust or deleting a federated credential is printed for a person; revoking a
+  role's sessions is v0.4's Tier 1 action. A way to make the printed narrowing widen a trust,
+  to mark a step before an earlier one, or to make `status` say held while a trust still mints
+  for the attacker or a log is missing, is especially welcome.
 - **Your credentials only.** Reflex is for investigating credentials that belong to your own
   organization, using a least-privilege responder identity.
 

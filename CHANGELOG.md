@@ -38,6 +38,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     on the org's own deploys and the deploys a narrowed trust refuses. Simulated.
 - `reflex trust map --before TIME`: the narrowed trust keeps only subjects first seen before
   the incident, so a subject the attacker used isn't kept.
+- The v9.0 release gate (v9.0 K6): `tests/test_v9_gate.py`, the release notes, README,
+  SECURITY.md and threat model rows.
 - Arc's Trust view, key T (v9.0 K5): every trust coloured by reach, the subjects each minted for
   and which the narrowed trust keeps, and the close steps in order. On a trust race: when the
   attacker had each role, every revoke and narrowing. The showroom gains the trust race.

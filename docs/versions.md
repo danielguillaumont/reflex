@@ -343,3 +343,39 @@ In the simulated session race, revoking sessions and resetting the password let 
 back in 46 times across 10 races and left 75 footholds; `react-v8` let it back in none and left
 none, with everyone evicted in a median 7.5 hours, but raised 15 alerts on people using device
 code for real, published as a loss. See [results-v8.0.md](results-v8.0.md).
+
+## v9.0: Trust
+
+**Trust:** when the credential isn't a key but a trust, because the deploy uses OpenID Connect.
+Reflex lists every AWS role and Entra application a GitHub token can mint into, fails the wide
+ones, alerts on a subject a role never saw and a token traded off the runners, and closes the
+trust before revoking what it minted, proving it from the logs after.
+
+```bash
+uv run reflex trust map cloudtrail.json signins.json --aws roles.json --entra entra.json \
+  --repos repos.json --before 2026-12-07T09:00:00Z --out trust/
+uv run reflex trust check --dir trust/
+uv run reflex trust close cloudtrail.json --dir trust/
+uv run reflex trust mark 1 --reason "narrowed the trust policy" --dir trust/
+uv run reflex trust status later-cloudtrail.json --dir trust/
+uv run reflex sense cloudtrail.json --oidc oidc.yaml
+uv run reflex race bench --release 9.0 --out race-bench-v9
+```
+
+- **Map:** reach (any, owner, repo, exact, unknown) and flags (pull requests, by name, a
+  repository that's gone, no audience, wildcards); who minted, from the logs; the narrowed
+  condition, which only removes reach. `--before` keeps the attacker's subject out of it.
+- **Check:** exit 5 on a trust open to any repository or an owner, pull requests, or a
+  repository that's gone; prints the narrowed condition. Never edits a trust.
+- **Signals:** `RFX-S-021` (new subject) and `RFX-S-022` (exchanged off the runners, with
+  `--oidc`); the example policy revokes the role's sessions on `RFX-S-022` (Tier 1, since v0.4)
+  and asks a person to close the trust on `RFX-S-021` (Tier 2).
+- **Close:** AWS: narrow, revoke, review; Entra: delete the credential, wait out its tokens,
+  review. `mark` refuses out of order; `status` exits 9 on a re-mint, an older session used after
+  the revoke, or a gap.
+- **Arc:** an eleventh view, Trust (key T), and the trust race on the showroom.
+
+In the simulated trust race, revoking the role's sessions with the trust open was minted around
+2,393 times across 30 races and never closed; `react-v9` let nothing mint after a revoke, left no
+foothold and closed every race in a median 1.8 hours, but refused 132 of the org's own new
+deploys and raised 42 alerts on them, published as a cost. See [results-v9.0.md](results-v9.0.md).
